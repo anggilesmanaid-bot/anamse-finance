@@ -1,22 +1,23 @@
 import React, { useMemo, useState } from 'react';
 import {
-  ArrowDownLeft,
-  ArrowLeft,
-  ArrowUpRight,
-  Building2,
-  Check,
-  ChevronDown,
-  ChevronRight,
-  Copy,
-  CreditCard,
-  Eye,
-  EyeOff,
-  Landmark,
-  Pencil,
-  PiggyBank,
-  Plus,
-  Trash2,
-} from 'lucide-react';
+  IOS27ArrowDownLeft,
+  IOS27ArrowLeft,
+  IOS27ArrowLeftRight,
+  IOS27ArrowUpRight,
+  IOS27Building,
+  IOS27Check,
+  IOS27ChevronDown,
+  IOS27ChevronRight,
+  IOS27Copy,
+  IOS27CreditCard,
+  IOS27Eye,
+  IOS27EyeOff,
+  IOS27Landmark,
+  IOS27Pencil,
+  IOS27PiggyBank,
+  IOS27Plus,
+  IOS27Trash,
+} from '../ui/IOS27Icon';
 import { useFinance } from '../../context/FinanceContext';
 import { formatCurrency, formatDateID, formatDayNameID } from '../../lib/format';
 import {
@@ -39,10 +40,10 @@ const KIND_TABS: { key: AccountKind | 'semua'; label: string }[] = [
 ];
 
 const KIND_ICON: Record<AccountKind, React.ComponentType<{ className?: string }>> = {
-  rekening: Landmark,
-  tabungan: PiggyBank,
-  aset_fisik: Building2,
-  kewajiban: CreditCard,
+  rekening: IOS27Landmark,
+  tabungan: IOS27PiggyBank,
+  aset_fisik: IOS27Building,
+  kewajiban: IOS27CreditCard,
 };
 
 export function FinanceView() {
@@ -56,6 +57,7 @@ export function FinanceView() {
     saveAccount,
     deleteAccount,
     setActiveTab,
+    openAddTxModal,
     updatePreferences,
     showToast,
   } = useFinance();
@@ -221,14 +223,14 @@ export function FinanceView() {
     <div className="space-y-6">
       {selectedAccount && showAccountInfo ? (
         /* Account Info Sub-page (Name, Account Number, Edit & Delete) */
-        <div className="space-y-5">
+        <div key="account-info" className="space-y-5 ios-page-enter">
           <div className="flex items-center justify-between gap-3">
             <button
               type="button"
               onClick={() => setShowAccountInfo(false)}
               className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-[#1C1C1E] hover:bg-[#2C2C2E] border border-white/[0.08] text-sm font-medium text-[#F5F5F7] transition-colors cursor-pointer"
             >
-              <ArrowLeft className="w-4 h-4" />
+              <IOS27ArrowLeft className="w-4 h-4 text-[#0088FF]" />
             </button>
           </div>
 
@@ -270,12 +272,12 @@ export function FinanceView() {
                 >
                   {copied ? (
                     <>
-                      <Check className="w-3.5 h-3.5 text-[#30D158]" />
-                      <span className="text-[#30D158]">Disalin</span>
+                      <IOS27Check className="w-3.5 h-3.5 text-[#34C759]" />
+                      <span className="text-[#34C759]">Disalin</span>
                     </>
                   ) : (
                     <>
-                      <Copy className="w-3.5 h-3.5" />
+                      <IOS27Copy className="w-3.5 h-3.5 text-[#0088FF]" />
                       <span>Salin</span>
                     </>
                   )}
@@ -305,7 +307,7 @@ export function FinanceView() {
               onClick={() => openEdit(selectedAccount)}
               className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-[#1C1C1E] hover:bg-[#2C2C2E] border border-white/[0.1] text-sm font-semibold text-[#F5F5F7] transition-colors cursor-pointer"
             >
-              <Pencil className="w-4 h-4" />
+              <IOS27Pencil className="w-4 h-4 text-[#0088FF]" />
               <span>Edit</span>
             </button>
             <button
@@ -313,14 +315,14 @@ export function FinanceView() {
               onClick={() => void handleDeleteSelected(selectedAccount)}
               className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-[#FF453A]/14 hover:bg-[#FF453A]/22 border border-[#FF453A]/25 text-sm font-semibold text-[#FF453A] transition-colors cursor-pointer"
             >
-              <Trash2 className="w-4 h-4" />
+              <IOS27Trash className="w-4 h-4" />
               <span>Hapus</span>
             </button>
           </div>
         </div>
       ) : selectedAccount ? (
         /* Account Card Detail + Per-Account Transaction History */
-        <div className="space-y-5">
+        <div key={`account-detail-${selectedAccount.id}`} className="space-y-5 ios-page-enter">
           {/* Detail Top Navigation */}
           <div className="flex items-center justify-between gap-3">
             <button
@@ -332,7 +334,7 @@ export function FinanceView() {
               }}
               className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-[#1C1C1E] hover:bg-[#2C2C2E] border border-white/[0.08] text-sm font-medium text-[#F5F5F7] transition-colors cursor-pointer"
             >
-              <ArrowLeft className="w-4 h-4" />
+              <IOS27ArrowLeft className="w-4 h-4 text-[#0088FF]" />
             </button>
           </div>
 
@@ -390,9 +392,9 @@ export function FinanceView() {
                     type="button"
                     onClick={toggleHideBalances}
                     aria-label={profile.hideBalances ? 'Tampilkan saldo' : 'Sembunyikan saldo'}
-                    className="w-8 h-8 rounded-full bg-black/25 hover:bg-black/40 border border-white/15 text-white/85 hover:text-white flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                    className="p-1 text-white/85 hover:text-white flex items-center justify-center transition-opacity hover:opacity-80 cursor-pointer shrink-0"
                   >
-                    {profile.hideBalances ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                    {profile.hideBalances ? <IOS27EyeOff className="w-4 h-4" /> : <IOS27Eye className="w-4 h-4" />}
                   </button>
                 </div>
               </div>
@@ -409,7 +411,7 @@ export function FinanceView() {
                 className="inline-flex items-center gap-1 px-2.5 py-1 -mr-1.5 rounded-lg bg-white/12 hover:bg-white/22 text-[11px] font-semibold tracking-wide text-white whitespace-nowrap shrink-0 transition-colors cursor-pointer"
               >
                 <span>Lihat Rekening</span>
-                <ChevronRight className="w-3.5 h-3.5" />
+                <IOS27ChevronRight className="w-3.5 h-3.5 text-[#64D2FF]" />
               </button>
             </div>
           </div>
@@ -418,8 +420,15 @@ export function FinanceView() {
           <div className="grid grid-cols-2 gap-3">
             <div className="apple-card rounded-2xl p-3.5 sm:p-4 flex flex-col gap-1.5 min-w-0">
               <div className="flex items-center gap-2 min-w-0">
-                <span className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-[#30D158]/15 text-[#30D158] flex items-center justify-center shrink-0">
-                  <ArrowDownLeft className="w-3.5 h-3.5" />
+                <span
+                  className="w-6 h-6 sm:w-7 sm:h-7 rounded-[26.5%] text-[#34C759] flex items-center justify-center shrink-0"
+                  style={{
+                    background: 'linear-gradient(155deg, rgba(52,199,89,0.28) 0%, rgba(52,199,89,0.12) 100%)',
+                    border: '1px solid rgba(52,199,89,0.34)',
+                    boxShadow: 'inset 0 1px 0.5px rgba(255,255,255,0.28)',
+                  }}
+                >
+                  <IOS27ArrowDownLeft className="w-3.5 h-3.5" />
                 </span>
                 <p className="text-[11px] sm:text-xs text-[#A1A1A6] whitespace-nowrap">Uang Masuk</p>
               </div>
@@ -429,8 +438,15 @@ export function FinanceView() {
             </div>
             <div className="apple-card rounded-2xl p-3.5 sm:p-4 flex flex-col gap-1.5 min-w-0">
               <div className="flex items-center gap-2 min-w-0">
-                <span className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-[#FF453A]/15 text-[#FF453A] flex items-center justify-center shrink-0">
-                  <ArrowUpRight className="w-3.5 h-3.5" />
+                <span
+                  className="w-6 h-6 sm:w-7 sm:h-7 rounded-[26.5%] text-[#FF453A] flex items-center justify-center shrink-0"
+                  style={{
+                    background: 'linear-gradient(155deg, rgba(255,59,48,0.28) 0%, rgba(255,59,48,0.12) 100%)',
+                    border: '1px solid rgba(255,69,58,0.34)',
+                    boxShadow: 'inset 0 1px 0.5px rgba(255,255,255,0.28)',
+                  }}
+                >
+                  <IOS27ArrowUpRight className="w-3.5 h-3.5" />
                 </span>
                 <p className="text-[11px] sm:text-xs text-[#A1A1A6] whitespace-nowrap">Uang Keluar</p>
               </div>
@@ -573,14 +589,14 @@ export function FinanceView() {
       ) : (
         <>
           {/* Segmented Filter Tabs + Tambah Item */}
-          <div className="flex items-center gap-1 p-1 rounded-2xl bg-[#1C1C1E] border border-white/[0.08] overflow-x-auto no-scrollbar">
-            <div className="flex items-center gap-1 shrink-0">
+          <div className="flex items-center gap-1.5 p-1 rounded-2xl bg-[#1C1C1E] border border-white/[0.08]">
+            <div className="flex items-center gap-1 flex-1 min-w-0 overflow-x-auto no-scrollbar">
               {KIND_TABS.map((t) => (
                 <button
                   key={t.key}
                   type="button"
                   onClick={() => setFinanceFilterKind(t.key)}
-                  className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  className={`px-3.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     financeFilterKind === t.key
                       ? 'bg-[#2C2C2E] text-[#F5F5F7]'
                       : 'text-[#8E8E93] hover:text-[#F5F5F7]'
@@ -589,14 +605,23 @@ export function FinanceView() {
                   {t.label}
                 </button>
               ))}
+              <button
+                type="button"
+                onClick={() => openAddTxModal('konversi')}
+                title="Konversi Rekening ke Tunai & Sebaliknya"
+                className="sm:ml-auto inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-white/[0.08] hover:bg-white/[0.14] text-[#F5F5F7] text-xs sm:text-sm font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <IOS27ArrowLeftRight className="w-3.5 h-3.5 text-[#0088FF] shrink-0" />
+                <span>Konversi</span>
+              </button>
             </div>
             <button
               type="button"
               onClick={() => openAdd()}
-              className="ml-auto inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl accent-bg text-white text-xs sm:text-sm font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl accent-bg text-white text-xs sm:text-sm font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
-              <Plus className="w-4 h-4 shrink-0" />
-              <span>Tambah Item</span>
+              <IOS27Plus className="w-4 h-4 shrink-0" />
+              <span>Tambah</span>
             </button>
           </div>
 
@@ -645,14 +670,23 @@ export function FinanceView() {
                         />
                       ) : (
                         <span
-                          className="w-11 h-11 flex items-center justify-center shrink-0 text-white shadow-sm"
+                          className="relative overflow-hidden w-11 h-11 flex items-center justify-center shrink-0 text-white"
                           style={{
-                            borderRadius: '34%',
-                            background: `linear-gradient(145deg, ${item.color} 0%, ${item.color}CC 100%)`,
-                            boxShadow: `0 4px 12px ${item.color}38, inset 0 1px 0 rgba(255,255,255,0.34)`,
+                            borderRadius: '26.5%',
+                            background: `linear-gradient(160deg, ${item.color}F2 0%, ${item.color}B8 100%)`,
+                            border: '1px solid rgba(255,255,255,0.28)',
+                            boxShadow: `0 6px 14px ${item.color}40, inset 0 1px 1px rgba(255,255,255,0.52), inset 0 -1px 1px rgba(0,0,0,0.22)`,
                           }}
                         >
-                          <Icon className="w-5 h-5" />
+                          <span
+                            aria-hidden="true"
+                            className="pointer-events-none absolute inset-0"
+                            style={{
+                              background:
+                                'linear-gradient(145deg, rgba(255,255,255,0.34) 0%, rgba(255,255,255,0.06) 44%, rgba(255,255,255,0) 60%)',
+                            }}
+                          />
+                          <Icon className="relative z-10 w-5 h-5 drop-shadow-[0_1px_2px_rgba(0,0,0,0.28)]" />
                         </span>
                       )}
                       <div className="min-w-0 flex-1">
@@ -671,7 +705,7 @@ export function FinanceView() {
                       </div>
                     </div>
 
-                    <ChevronRight className="w-5 h-5 text-[#636366] shrink-0" />
+                    <IOS27ChevronRight className="w-5 h-5 text-[#636366] shrink-0" />
                   </div>
                 );
               })}
@@ -759,7 +793,7 @@ export function FinanceView() {
                     ) : (
                       <span className="text-[#8E8E93] truncate">Pilih bank / tunai</span>
                     )}
-                    <ChevronDown
+                    <IOS27ChevronDown
                       className={`w-4 h-4 text-[#8E8E93] shrink-0 transition-transform duration-150 ${
                         bankDropdownOpen ? 'rotate-180' : ''
                       }`}
@@ -801,7 +835,7 @@ export function FinanceView() {
                               />
                               <span className="text-sm font-medium truncate">{bank.label}</span>
                             </span>
-                            {isSelected && <Check className="w-4 h-4 accent-text shrink-0" />}
+                            {isSelected && <IOS27Check className="w-4 h-4 accent-text shrink-0" />}
                           </button>
                         );
                       })}
@@ -869,24 +903,6 @@ export function FinanceView() {
               placeholder="Catatan singkat (opsional)"
               className="apple-input w-full rounded-xl px-3.5 py-2.5 text-sm"
             />
-          </div>
-
-          <div>
-            <label className="block text-xs font-medium text-[#A1A1A6] mb-2">Warna Identitas</label>
-            <div className="flex items-center gap-2.5 flex-wrap">
-              {ACCOUNT_COLORS.map((hex) => (
-                <button
-                  key={hex}
-                  type="button"
-                  onClick={() => setColor(hex)}
-                  aria-label={`Pilih warna ${hex}`}
-                  className={`w-7 h-7 rounded-full transition-transform cursor-pointer ${
-                    color === hex ? 'scale-110 ring-2 ring-white ring-offset-2 ring-offset-[#1C1C1E]' : ''
-                  }`}
-                  style={{ backgroundColor: hex }}
-                />
-              ))}
-            </div>
           </div>
 
           <div className="flex items-center justify-end gap-2.5 pt-3">

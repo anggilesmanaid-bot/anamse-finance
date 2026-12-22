@@ -5,6 +5,7 @@ import {
   deleteDoc,
   doc,
   getDoc,
+  getDocs,
   limit,
   onSnapshot,
   query,
@@ -13,6 +14,7 @@ import {
   updateDoc,
   where,
   writeBatch,
+  type DocumentReference,
 } from 'firebase/firestore';
 import { auth, db, googleProvider, handleFirestoreError, OperationType } from '../lib/firebase';
 import {
@@ -24,11 +26,17 @@ import {
   formatMonthShort,
   sanitizeIdSegment,
   shiftMonthISO,
+  todayISO,
 } from '../lib/format';
 import {
+  DATE_REGEX,
   FIELD_LIMITS,
+  HEX_COLOR_REGEX,
+  MONTH_REGEX,
   type AccentColor,
   type AccountKind,
+  type AddTransactionMode,
+  type ArtaBackupPayload,
   type BudgetItem,
   type CategoryItem,
   type CurrencyCode,
@@ -41,6 +49,7 @@ import {
   type LiabilityDebtKind,
   type MainTab,
   type MemberItem,
+  type ProfileSubView,
   type QuickMenuKey,
   type RecurringFrequency,
   type RecurringItem,
@@ -80,6 +89,13 @@ interface FinanceContextValue {
   feedbackList: FeedbackItem[];
   activeTab: MainTab;
   setActiveTab: (tab: MainTab) => void;
+  addTxModalOpen: boolean;
+  addTxInitialMode: AddTransactionMode;
+  openAddTxModal: (mode?: AddTransactionMode) => void;
+  closeAddTxModal: () => void;
+  profileSubView: ProfileSubView | null;
+  openProfileSubView: (view: ProfileSubView, returnTab?: MainTab) => void;
+  closeProfileSubView: () => void;
   activeQuickMenu: QuickMenuKey | null;
   openQuickMenu: (key: QuickMenuKey | null) => void;
   financeFilterKind: AccountKind | 'semua';
@@ -108,14 +124,29 @@ interface FinanceContextValue {
   signOutUser: () => Promise<void>;
   updatePreferences: (patch: Partial<Pick<UserProfile, 'displayName' | 'email' | 'phoneNumber' | 'photoURL' | 'accentColor' | 'themeMode' | 'hideBalances' | 'compactNumbers' | 'monthlyTarget' | 'currency'>>) => Promise<void>;
   seedDemoData: () => Promise<void>;
+  resetAllData: (mode: 'empty' | 'demo') => Promise<void>;
+  restoreBackupData: (backup: ArtaBackupPayload) => Promise<void>;
 
   // CRUD actions
   saveAccount: (payload: Omit<FinanceAccount, 'id' | 'ownerId'>, existingId?: string) => Promise<void>;
+  convertAccountCash: (payload: {
+    direction: 'to_cash' | 'to_bank';
+    bankAccountId: string;
+    cashAccountId?: string;
+    amount: number;
+  }) => Promise<boolean>;
+  sellPhysicalAsset: (payload: {
+    assetId: string;
+    salePrice: number;
+    targetAccountId?: string;
+    date: string;
+    note?: string;
+  }) => Promise<boolean>;
   deleteAccount: (id: string) => Promise<void>;
   saveDebt: (payload: Omit<DebtItem, 'id' | 'ownerId'>, existingId?: string) => Promise<void>;
   recordDebtPayment: (debt: DebtItem, addAmount: number) => Promise<void>;
   deleteDebt: (id: string) => Promise<void>;
-  saveTransaction: (payload: Omit<TransactionItem, 'id' | 'ownerId'>, existingId?: string, updateAccountBalance?: boolean) => Promise<void>;
+  saveTransaction: (payload: Omit<TransactionItem, 'id' | 'ownerId'>, existingId?: string, updateAccountBalance?: boolean) => Promise<boolean>;
   deleteTransaction: (id: string) => Promise<void>;
   saveCategory: (payload: Omit<CategoryItem, 'id' | 'ownerId'>, existingId?: string) => Promise<void>;
   deleteCategory: (id: string) => Promise<void>;
@@ -207,10 +238,48 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
   const [budgets, setBudgets] = useState<BudgetItem[]>(guestSeed.budgets);
   const [feedbackList, setFeedbackList] = useState<FeedbackItem[]>([]);
 
-  const [activeTab, setActiveTab] = useState<MainTab>('beranda');
+  const [activeTab, setActiveTabState] = useState<MainTab>('beranda');
+  const [addTxModalOpen, setAddTxModalOpen] = useState(false);
+  const [addTxInitialMode, setAddTxInitialMode] = useState<AddTransactionMode>('pengeluaran');
+  const [profileSubView, setProfileSubView] = useState<ProfileSubView | null>(null);
+  const [profileSubViewReturnTab, setProfileSubViewReturnTab] = useState<MainTab>('profil');
   const [activeQuickMenu, setActiveQuickMenu] = useState<QuickMenuKey | null>(null);
   const [financeFilterKind, setFinanceFilterKind] = useState<AccountKind | 'semua'>('semua');
   const [toast, setToast] = useState<ToastMessage | null>(null);
+
+  const openAddTxModal = useCallback((mode: AddTransactionMode = 'pengeluaran') => {
+    setAddTxInitialMode(mode);
+    setAddTxModalOpen(true);
+  }, []);
+
+  const closeAddTxModal = useCallback(() => {
+    setAddTxModalOpen(false);
+  }, []);
+
+  const setActiveTab = useCallback((tab: MainTab) => {
+    if (tab === 'tambah') {
+      setAddTxInitialMode('pengeluaran');
+      setAddTxModalOpen(true);
+      return;
+    }
+    setProfileSubView(null);
+    setProfileSubViewReturnTab('profil');
+    setActiveTabState(tab);
+  }, []);
+
+  const openProfileSubView = useCallback((view: ProfileSubView, returnTab: MainTab = 'profil') => {
+    setProfileSubViewReturnTab(returnTab);
+    setProfileSubView(view);
+    setActiveTabState('profil');
+  }, []);
+
+  const closeProfileSubView = useCallback(() => {
+    setProfileSubView(null);
+    if (profileSubViewReturnTab !== 'profil') {
+      setActiveTabState(profileSubViewReturnTab);
+    }
+    setProfileSubViewReturnTab('profil');
+  }, [profileSubViewReturnTab]);
 
   const showToast = useCallback((text: string, tone: ToastMessage['tone'] = 'success') => {
     setToast({ id: Date.now(), text, tone });
@@ -294,6 +363,8 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
             ownerId: uid,
             displayName: String(d.displayName || user?.displayName || 'Pengguna Arta'),
             email: typeof d.email === 'string' ? d.email : user?.email || undefined,
+            phoneNumber: typeof d.phoneNumber === 'string' ? d.phoneNumber : undefined,
+            photoURL: typeof d.photoURL === 'string' ? d.photoURL : undefined,
             accentColor: resolvedAccent,
             themeMode: d.themeMode === 'light' ? 'light' : 'dark',
             hideBalances: Boolean(d.hideBalances),
@@ -368,6 +439,9 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
         note: String(d.note || ''),
         color: String(d.color || '#0A84FF'),
       };
+      if (typeof d.photoURL === 'string' && d.photoURL.length > 0 && d.photoURL.length <= FIELD_LIMITS.photoURL) {
+        acc.photoURL = d.photoURL;
+      }
       if (d.debtKind === 'utang' || d.debtKind === 'piutang') {
         acc.debtKind = d.debtKind as LiabilityDebtKind;
       }
@@ -513,9 +587,9 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
         ...patch,
         themeMode: (patch.themeMode ?? profile.themeMode) === 'light' ? 'light' : 'dark',
         displayName: (patch.displayName ?? profile.displayName).trim().slice(0, FIELD_LIMITS.displayName) || 'Pengguna Arta',
-        email: patch.email !== undefined ? patch.email.trim() : profile.email,
-        phoneNumber: patch.phoneNumber !== undefined ? patch.phoneNumber.trim() : profile.phoneNumber,
-        photoURL: patch.photoURL !== undefined ? patch.photoURL.trim() : profile.photoURL,
+        email: patch.email !== undefined ? patch.email.trim().slice(0, FIELD_LIMITS.email) : profile.email,
+        phoneNumber: patch.phoneNumber !== undefined ? patch.phoneNumber.trim().slice(0, FIELD_LIMITS.phoneNumber) : profile.phoneNumber,
+        photoURL: patch.photoURL !== undefined ? patch.photoURL.trim().slice(0, FIELD_LIMITS.photoURL) : profile.photoURL,
         monthlyTarget: Math.max(0, Number(patch.monthlyTarget ?? profile.monthlyTarget) || 0),
       };
       setProfile(next);
@@ -658,6 +732,301 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     }
   }, [uid, showToast]);
 
+  const clearFirestoreUserCollections = useCallback(async (targetUid: string) => {
+    const subcollections = [
+      'accounts',
+      'debts',
+      'transactions',
+      'categories',
+      'members',
+      'recurring',
+      'budgets',
+      'feedback',
+    ];
+    const refsToDelete: DocumentReference[] = [];
+    for (const sub of subcollections) {
+      const path = `users/${targetUid}/${sub}`;
+      const snap = await getDocs(query(collection(db, path), where('ownerId', '==', targetUid)));
+      snap.forEach((d) => refsToDelete.push(d.ref));
+    }
+    for (let i = 0; i < refsToDelete.length; i += 400) {
+      const batch = writeBatch(db);
+      refsToDelete.slice(i, i + 400).forEach((ref) => batch.delete(ref));
+      await batch.commit();
+    }
+  }, []);
+
+  const resetAllData = useCallback(
+    async (mode: 'empty' | 'demo') => {
+      if (!uid) {
+        if (mode === 'empty') {
+          setAccounts([]);
+          setDebts([]);
+          setTransactions([]);
+          setCategories([]);
+          setMembers([]);
+          setRecurring([]);
+          setBudgets([]);
+          setFeedbackList([]);
+          setProfile((p) => ({ ...p, seeded: false }));
+          showToast('Semua data keuangan berhasil direset menjadi kosong', 'info');
+        } else {
+          const demo = buildDemoDataset('guest');
+          setAccounts(demo.accounts);
+          setDebts(demo.debts);
+          setTransactions(demo.transactions);
+          setCategories(demo.categories);
+          setMembers(demo.members);
+          setRecurring(demo.recurring);
+          setBudgets(demo.budgets);
+          setFeedbackList([]);
+          setProfile((p) => ({ ...p, seeded: true }));
+          showToast('Data berhasil direset ke data contoh awal', 'success');
+        }
+        return;
+      }
+
+      try {
+        await clearFirestoreUserCollections(uid);
+        if (mode === 'empty') {
+          await updateDoc(doc(db, 'users', uid), { seeded: false, updatedAt: serverTimestamp() });
+          setProfile((p) => ({ ...p, seeded: false }));
+          showToast('Semua data akun berhasil direset menjadi kosong', 'info');
+        } else {
+          await seedDemoData();
+        }
+      } catch (err) {
+        handleFirestoreError(err, OperationType.WRITE, `users/${uid}`);
+      }
+    },
+    [uid, clearFirestoreUserCollections, seedDemoData, showToast]
+  );
+
+  const restoreBackupData = useCallback(
+    async (backup: ArtaBackupPayload) => {
+      const targetOwner = uid || 'guest';
+      const fallbackDate = currentMonthISO() + '-01';
+
+      const nextAccounts: FinanceAccount[] = (Array.isArray(backup.accounts) ? backup.accounts : [])
+        .slice(0, 60)
+        .filter((a) => a && typeof a.name === 'string' && a.name.trim().length > 0)
+        .map((a, idx) => {
+          const kind: AccountKind =
+            a.kind === 'rekening' || a.kind === 'tabungan' || a.kind === 'aset_fisik' || a.kind === 'kewajiban'
+              ? a.kind
+              : 'rekening';
+          const out: FinanceAccount = {
+            id: sanitizeIdSegment(`acc_${idx}`),
+            ownerId: targetOwner,
+            kind,
+            name: String(a.name).trim().slice(0, FIELD_LIMITS.accountName),
+            institution: String(a.institution || '').trim().slice(0, FIELD_LIMITS.institution),
+            accountNumber: String(a.accountNumber || '').replace(/[^0-9\s-]/g, '').trim().slice(0, FIELD_LIMITS.accountNumber),
+            balance: Math.max(0, Number(a.balance) || 0),
+            note: String(a.note || '').trim().slice(0, FIELD_LIMITS.note),
+            color: HEX_COLOR_REGEX.test(String(a.color || '')) ? String(a.color) : '#0A84FF',
+          };
+          if (a.debtKind === 'utang' || a.debtKind === 'piutang') out.debtKind = a.debtKind;
+          if (typeof a.principalAmount === 'number' && Number.isFinite(a.principalAmount)) {
+            out.principalAmount = Math.max(0, a.principalAmount);
+          }
+          if (typeof a.paidAmount === 'number' && Number.isFinite(a.paidAmount)) {
+            out.paidAmount = Math.max(0, a.paidAmount);
+          }
+          if (typeof a.dueDate === 'string' && DATE_REGEX.test(a.dueDate)) {
+            out.dueDate = a.dueDate;
+          }
+          if (Array.isArray(a.installmentHistory)) {
+            out.installmentHistory = a.installmentHistory.slice(0, 30);
+          }
+          return out;
+        });
+
+      const nextDebts: DebtItem[] = (Array.isArray(backup.debts) ? backup.debts : [])
+        .slice(0, 80)
+        .filter((d) => d && typeof d.personName === 'string' && d.personName.trim().length > 0)
+        .map((d, idx) => {
+          const amount = Math.max(1, Number(d.amount) || 1);
+          const paidAmount = Math.min(amount, Math.max(0, Number(d.paidAmount) || 0));
+          return {
+            id: sanitizeIdSegment(`debt_${idx}`),
+            ownerId: targetOwner,
+            kind: d.kind === 'hutang' ? 'hutang' : 'piutang',
+            personName: String(d.personName).trim().slice(0, FIELD_LIMITS.personName),
+            amount,
+            paidAmount,
+            dueDate: DATE_REGEX.test(String(d.dueDate || '')) ? String(d.dueDate) : fallbackDate,
+            status: d.status === 'lunas' || paidAmount >= amount ? 'lunas' : 'aktif',
+            note: String(d.note || '').trim().slice(0, FIELD_LIMITS.note),
+          };
+        });
+
+      const nextTransactions: TransactionItem[] = (Array.isArray(backup.transactions) ? backup.transactions : [])
+        .slice(0, 200)
+        .filter((t) => t && typeof t.title === 'string' && t.title.trim().length > 0)
+        .map((t, idx) => ({
+          id: sanitizeIdSegment(`tx_${idx}`),
+          ownerId: targetOwner,
+          type: t.type === 'pemasukan' ? 'pemasukan' : 'pengeluaran',
+          title: String(t.title).trim().slice(0, FIELD_LIMITS.txTitle),
+          amount: Math.max(1, Number(t.amount) || 1),
+          categoryName: String(t.categoryName || 'Lainnya').trim().slice(0, FIELD_LIMITS.categoryName) || 'Lainnya',
+          accountName: String(t.accountName || '').trim().slice(0, FIELD_LIMITS.accountName),
+          memberName: String(t.memberName || '').trim().slice(0, FIELD_LIMITS.memberName),
+          date: DATE_REGEX.test(String(t.date || '')) ? String(t.date) : fallbackDate,
+          note: String(t.note || '').trim().slice(0, FIELD_LIMITS.note),
+        }));
+
+      const nextCategories: CategoryItem[] = (Array.isArray(backup.categories) ? backup.categories : [])
+        .slice(0, 60)
+        .filter((c) => c && typeof c.name === 'string' && c.name.trim().length > 0)
+        .map((c, idx) => ({
+          id: sanitizeIdSegment(`cat_${idx}`),
+          ownerId: targetOwner,
+          name: String(c.name).trim().slice(0, FIELD_LIMITS.categoryName),
+          type: c.type === 'pemasukan' ? 'pemasukan' : 'pengeluaran',
+          icon: String(c.icon || 'Tag').trim().slice(0, 40) || 'Tag',
+          color: HEX_COLOR_REGEX.test(String(c.color || '')) ? String(c.color) : '#0A84FF',
+        }));
+
+      const nextMembers: MemberItem[] = (Array.isArray(backup.members) ? backup.members : [])
+        .slice(0, 30)
+        .filter((m) => m && typeof m.name === 'string' && m.name.trim().length > 0)
+        .map((m, idx) => ({
+          id: sanitizeIdSegment(`mem_${idx}`),
+          ownerId: targetOwner,
+          name: String(m.name).trim().slice(0, FIELD_LIMITS.memberName),
+          relation: String(m.relation || 'Keluarga').trim().slice(0, FIELD_LIMITS.relation) || 'Keluarga',
+          monthlyAllowance: Math.max(0, Number(m.monthlyAllowance) || 0),
+        }));
+
+      const nextRecurring: RecurringItem[] = (Array.isArray(backup.recurring) ? backup.recurring : [])
+        .slice(0, 40)
+        .filter((r) => r && typeof r.title === 'string' && r.title.trim().length > 0)
+        .map((r, idx) => ({
+          id: sanitizeIdSegment(`rec_${idx}`),
+          ownerId: targetOwner,
+          title: String(r.title).trim().slice(0, FIELD_LIMITS.recurringTitle),
+          type: r.type === 'pemasukan' ? 'pemasukan' : 'pengeluaran',
+          amount: Math.max(1, Number(r.amount) || 1),
+          categoryName: String(r.categoryName || 'Lainnya').trim().slice(0, FIELD_LIMITS.categoryName) || 'Lainnya',
+          accountName: String(r.accountName || '').trim().slice(0, FIELD_LIMITS.accountName),
+          frequency:
+            r.frequency === 'harian' || r.frequency === 'mingguan' || r.frequency === 'bulanan' || r.frequency === 'tahunan'
+              ? r.frequency
+              : 'bulanan',
+          nextDate: DATE_REGEX.test(String(r.nextDate || '')) ? String(r.nextDate) : fallbackDate,
+          active: Boolean(r.active),
+        }));
+
+      const nextBudgets: BudgetItem[] = (Array.isArray(backup.budgets) ? backup.budgets : [])
+        .slice(0, 50)
+        .filter((b) => b && typeof b.categoryName === 'string' && b.categoryName.trim().length > 0)
+        .map((b, idx) => ({
+          id: sanitizeIdSegment(`bdg_${idx}`),
+          ownerId: targetOwner,
+          categoryName: String(b.categoryName).trim().slice(0, FIELD_LIMITS.categoryName),
+          limitAmount: Math.max(1, Number(b.limitAmount) || 1),
+          month: MONTH_REGEX.test(String(b.month || '')) ? String(b.month) : currentMonthISO(),
+        }));
+
+      if (!uid) {
+        setAccounts(nextAccounts);
+        setDebts(nextDebts);
+        setTransactions(nextTransactions.sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id)));
+        setCategories(nextCategories);
+        setMembers(nextMembers);
+        setRecurring(nextRecurring);
+        setBudgets(nextBudgets);
+        if (backup.profile) {
+          await updatePreferences(backup.profile);
+        }
+        showToast('Data berhasil dipulihkan dari file backup', 'success');
+        return;
+      }
+
+      try {
+        await clearFirestoreUserCollections(uid);
+        const writes: Array<{ ref: DocumentReference; data: Record<string, unknown> }> = [];
+
+        nextAccounts.forEach((item) => {
+          const payload: Record<string, unknown> = {
+            ownerId: uid,
+            kind: item.kind,
+            name: item.name,
+            institution: item.institution,
+            accountNumber: item.accountNumber || '',
+            balance: item.balance,
+            note: item.note,
+            color: item.color,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          };
+          if (typeof item.photoURL === 'string' && item.photoURL.length <= FIELD_LIMITS.photoURL) {
+            payload.photoURL = item.photoURL;
+          }
+          if (item.debtKind) payload.debtKind = item.debtKind;
+          if (typeof item.principalAmount === 'number') payload.principalAmount = item.principalAmount;
+          if (typeof item.paidAmount === 'number') payload.paidAmount = item.paidAmount;
+          if (item.dueDate) payload.dueDate = item.dueDate;
+          if (item.installmentHistory) payload.installmentHistory = item.installmentHistory;
+          writes.push({ ref: doc(db, `users/${uid}/accounts`, item.id), data: payload });
+        });
+        nextDebts.forEach((item) =>
+          writes.push({
+            ref: doc(db, `users/${uid}/debts`, item.id),
+            data: { ...item, ownerId: uid, createdAt: serverTimestamp(), updatedAt: serverTimestamp() },
+          })
+        );
+        nextTransactions.forEach((item) =>
+          writes.push({
+            ref: doc(db, `users/${uid}/transactions`, item.id),
+            data: { ...item, ownerId: uid, createdAt: serverTimestamp(), updatedAt: serverTimestamp() },
+          })
+        );
+        nextCategories.forEach((item) =>
+          writes.push({
+            ref: doc(db, `users/${uid}/categories`, item.id),
+            data: { ...item, ownerId: uid, createdAt: serverTimestamp(), updatedAt: serverTimestamp() },
+          })
+        );
+        nextMembers.forEach((item) =>
+          writes.push({
+            ref: doc(db, `users/${uid}/members`, item.id),
+            data: { ...item, ownerId: uid, createdAt: serverTimestamp(), updatedAt: serverTimestamp() },
+          })
+        );
+        nextRecurring.forEach((item) =>
+          writes.push({
+            ref: doc(db, `users/${uid}/recurring`, item.id),
+            data: { ...item, ownerId: uid, createdAt: serverTimestamp(), updatedAt: serverTimestamp() },
+          })
+        );
+        nextBudgets.forEach((item) =>
+          writes.push({
+            ref: doc(db, `users/${uid}/budgets`, item.id),
+            data: { ...item, ownerId: uid, createdAt: serverTimestamp(), updatedAt: serverTimestamp() },
+          })
+        );
+
+        for (let i = 0; i < writes.length; i += 400) {
+          const batch = writeBatch(db);
+          writes.slice(i, i + 400).forEach((w) => batch.set(w.ref, w.data));
+          await batch.commit();
+        }
+        await updateDoc(doc(db, 'users', uid), { seeded: true, updatedAt: serverTimestamp() });
+        setProfile((p) => ({ ...p, seeded: true }));
+        if (backup.profile) {
+          await updatePreferences(backup.profile);
+        }
+        showToast('Data berhasil dipulihkan ke akun Anda', 'success');
+      } catch (err) {
+        handleFirestoreError(err, OperationType.WRITE, `users/${uid}`);
+      }
+    },
+    [uid, clearFirestoreUserCollections, updatePreferences, showToast]
+  );
+
   // CRUD: Accounts
   const saveAccount = useCallback(
     async (payload: Omit<FinanceAccount, 'id' | 'ownerId'>, existingId?: string) => {
@@ -673,6 +1042,13 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
         note: payload.note.trim().slice(0, FIELD_LIMITS.note),
         color: /^#[0-9a-fA-F]{6}$/.test(payload.color) ? payload.color : '#0A84FF',
       };
+      if (typeof payload.photoURL === 'string') {
+        if (payload.photoURL.length > FIELD_LIMITS.photoURL) {
+          showToast('Ukuran foto aset terlalu besar', 'error');
+          return;
+        }
+        clean.photoURL = payload.photoURL;
+      }
       if (payload.debtKind === 'utang' || payload.debtKind === 'piutang') {
         clean.debtKind = payload.debtKind;
       }
@@ -723,6 +1099,282 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       }
     },
     [uid, showToast]
+  );
+
+  const convertAccountCash = useCallback(
+    async ({
+      direction,
+      bankAccountId,
+      cashAccountId,
+      amount,
+    }: {
+      direction: 'to_cash' | 'to_bank';
+      bankAccountId: string;
+      cashAccountId?: string;
+      amount: number;
+    }): Promise<boolean> => {
+      const cleanAmount = Math.max(0, Number(amount) || 0);
+      if (cleanAmount <= 0) {
+        showToast('Masukkan nominal konversi yang valid', 'error');
+        return false;
+      }
+
+      const bankAcc = accounts.find(
+        (a) => a.id === bankAccountId && (a.kind === 'rekening' || a.kind === 'tabungan')
+      );
+      if (!bankAcc) {
+        showToast('Pilih rekening sumber/tujuan terlebih dahulu', 'error');
+        return false;
+      }
+
+      const isCashName = (a: FinanceAccount) =>
+        (a.kind === 'rekening' || a.kind === 'tabungan') &&
+        /(tunai|cash|dompet tunai|uang tunai)/i.test(`${a.name} ${a.institution}`);
+
+      const cashAcc =
+        (cashAccountId ? accounts.find((a) => a.id === cashAccountId) : undefined) ??
+        accounts.find(isCashName);
+
+      if (direction === 'to_cash') {
+        if (cleanAmount > bankAcc.balance) {
+          showToast(`Saldo ${bankAcc.name} tidak mencukupi`, 'error');
+          return false;
+        }
+        const nextBankBalance = Math.max(0, bankAcc.balance - cleanAmount);
+        const newCashId = sanitizeIdSegment('acc');
+
+        if (!uid) {
+          setAccounts((prev) => {
+            const updated = prev.map((a) => {
+              if (a.id === bankAcc.id) return { ...a, balance: nextBankBalance };
+              if (cashAcc && a.id === cashAcc.id) return { ...a, balance: a.balance + cleanAmount };
+              return a;
+            });
+            if (!cashAcc) {
+              updated.push({
+                id: newCashId,
+                ownerId: 'guest',
+                kind: 'rekening',
+                name: 'Dompet Tunai',
+                institution: 'Tunai',
+                accountNumber: '',
+                balance: cleanAmount,
+                note: 'Saldo uang tunai',
+                color: '#30D158',
+              });
+            }
+            return updated;
+          });
+          showToast(`Berhasil konversi dari ${bankAcc.name} ke Tunai`, 'success');
+          return true;
+        }
+
+        try {
+          const batch = writeBatch(db);
+          batch.update(doc(db, `users/${uid}/accounts/${bankAcc.id}`), {
+            balance: nextBankBalance,
+            updatedAt: serverTimestamp(),
+          });
+          if (cashAcc) {
+            batch.update(doc(db, `users/${uid}/accounts/${cashAcc.id}`), {
+              balance: cashAcc.balance + cleanAmount,
+              updatedAt: serverTimestamp(),
+            });
+          } else {
+            batch.set(doc(db, `users/${uid}/accounts/${newCashId}`), {
+              ownerId: uid,
+              kind: 'rekening',
+              name: 'Dompet Tunai',
+              institution: 'Tunai',
+              accountNumber: '',
+              balance: cleanAmount,
+              note: 'Saldo uang tunai',
+              color: '#30D158',
+              createdAt: serverTimestamp(),
+              updatedAt: serverTimestamp(),
+            });
+          }
+          await batch.commit();
+          showToast(`Berhasil konversi dari ${bankAcc.name} ke Tunai`, 'success');
+          return true;
+        } catch (err) {
+          handleFirestoreError(err, OperationType.WRITE, `users/${uid}/accounts`);
+          return false;
+        }
+      } else {
+        if (!cashAcc) {
+          showToast('Akun Tunai belum ada. Lakukan konversi Rekening ke Tunai terlebih dahulu.', 'error');
+          return false;
+        }
+        if (cleanAmount > cashAcc.balance) {
+          showToast(`Saldo ${cashAcc.name} tidak mencukupi`, 'error');
+          return false;
+        }
+        const nextCashBalance = Math.max(0, cashAcc.balance - cleanAmount);
+        const nextBankBalance = bankAcc.balance + cleanAmount;
+
+        if (!uid) {
+          setAccounts((prev) =>
+            prev.map((a) => {
+              if (a.id === cashAcc.id) return { ...a, balance: nextCashBalance };
+              if (a.id === bankAcc.id) return { ...a, balance: nextBankBalance };
+              return a;
+            })
+          );
+          showToast(`Berhasil konversi dari ${cashAcc.name} ke ${bankAcc.name}`, 'success');
+          return true;
+        }
+
+        try {
+          const batch = writeBatch(db);
+          batch.update(doc(db, `users/${uid}/accounts/${cashAcc.id}`), {
+            balance: nextCashBalance,
+            updatedAt: serverTimestamp(),
+          });
+          batch.update(doc(db, `users/${uid}/accounts/${bankAcc.id}`), {
+            balance: nextBankBalance,
+            updatedAt: serverTimestamp(),
+          });
+          await batch.commit();
+          showToast(`Berhasil konversi dari ${cashAcc.name} ke ${bankAcc.name}`, 'success');
+          return true;
+        } catch (err) {
+          handleFirestoreError(err, OperationType.WRITE, `users/${uid}/accounts`);
+          return false;
+        }
+      }
+    },
+    [accounts, uid, showToast]
+  );
+
+  const sellPhysicalAsset = useCallback(
+    async ({
+      assetId,
+      salePrice,
+      targetAccountId,
+      date,
+      note,
+    }: {
+      assetId: string;
+      salePrice: number;
+      targetAccountId?: string;
+      date: string;
+      note?: string;
+    }): Promise<boolean> => {
+      const asset = accounts.find((a) => a.id === assetId && a.kind === 'aset_fisik');
+      if (!asset) {
+        showToast('Aset tidak ditemukan', 'error');
+        return false;
+      }
+
+      const cleanPrice = Math.max(0, Number(salePrice) || 0);
+      if (cleanPrice <= 0) {
+        showToast('Masukkan harga jual yang valid', 'error');
+        return false;
+      }
+
+      const cleanDate = DATE_REGEX.test(date) ? date : todayISO();
+      const targetAcc = targetAccountId
+        ? accounts.find(
+            (a) => a.id === targetAccountId && (a.kind === 'rekening' || a.kind === 'tabungan')
+          )
+        : undefined;
+
+      const matchedIncomeCategory = categories.find(
+        (c) => c.type === 'pemasukan' && /(aset|investasi|jual|lain)/i.test(c.name)
+      );
+      const categoryName = (matchedIncomeCategory?.name || 'Penjualan Aset').slice(
+        0,
+        FIELD_LIMITS.categoryName
+      );
+      const txId = sanitizeIdSegment('tx');
+      const txTitle = `Penjualan ${asset.name}`.trim().slice(0, FIELD_LIMITS.txTitle);
+      const diff = cleanPrice - asset.balance;
+      const autoNote =
+        diff === 0
+          ? `Terjual sesuai nilai tercatat`
+          : diff > 0
+            ? `Untung ${diff.toLocaleString('id-ID')} dari nilai tercatat`
+            : `Selisih ${Math.abs(diff).toLocaleString('id-ID')} di bawah nilai tercatat`;
+      const txNote = (note?.trim() || autoNote).slice(0, FIELD_LIMITS.note);
+      const accountName = targetAcc ? targetAcc.name.slice(0, FIELD_LIMITS.accountName) : '';
+
+      if (!uid) {
+        setAccounts((prev) =>
+          prev
+            .filter((a) => a.id !== asset.id)
+            .map((a) =>
+              targetAcc && a.id === targetAcc.id
+                ? { ...a, balance: Math.max(0, a.balance + cleanPrice) }
+                : a
+            )
+        );
+        setTransactions((prev) => [
+          {
+            id: txId,
+            ownerId: 'guest',
+            type: 'pemasukan',
+            title: txTitle,
+            amount: cleanPrice,
+            categoryName,
+            accountName,
+            memberName: '',
+            date: cleanDate,
+            note: txNote,
+          },
+          ...prev,
+        ]);
+        showToast(
+          targetAcc
+            ? `${asset.name} terjual & masuk ke ${targetAcc.name}`
+            : `${asset.name} berhasil dijual`,
+          'success'
+        );
+        return true;
+      }
+
+      try {
+        const batch = writeBatch(db);
+        const txRef = doc(db, `users/${uid}/transactions/${txId}`);
+        batch.set(txRef, {
+          ownerId: uid,
+          type: 'pemasukan',
+          title: txTitle,
+          amount: cleanPrice,
+          categoryName,
+          accountName,
+          memberName: '',
+          date: cleanDate,
+          note: txNote,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+
+        if (targetAcc) {
+          const targetRef = doc(db, `users/${uid}/accounts/${targetAcc.id}`);
+          batch.update(targetRef, {
+            balance: Math.max(0, targetAcc.balance + cleanPrice),
+            updatedAt: serverTimestamp(),
+          });
+        }
+
+        const assetRef = doc(db, `users/${uid}/accounts/${asset.id}`);
+        batch.delete(assetRef);
+
+        await batch.commit();
+        showToast(
+          targetAcc
+            ? `${asset.name} terjual & masuk ke ${targetAcc.name}`
+            : `${asset.name} berhasil dijual`,
+          'success'
+        );
+        return true;
+      } catch (err) {
+        handleFirestoreError(err, OperationType.WRITE, `users/${uid}/accounts/${asset.id}`);
+        return false;
+      }
+    },
+    [accounts, categories, uid, showToast]
   );
 
   const deleteAccount = useCallback(
@@ -838,7 +1490,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       payload: Omit<TransactionItem, 'id' | 'ownerId'>,
       existingId?: string,
       updateAccountBalance = false
-    ) => {
+    ): Promise<boolean> => {
       const clean = {
         type: payload.type,
         title: payload.title.trim().slice(0, FIELD_LIMITS.txTitle),
@@ -872,7 +1524,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
           );
         }
         showToast(existingId ? 'Transaksi diperbarui' : 'Transaksi dicatat', 'success');
-        return;
+        return true;
       }
 
       const path = `users/${uid}/transactions/${id}`;
@@ -900,8 +1552,10 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
           await batch.commit();
         }
         showToast(existingId ? 'Transaksi diperbarui' : 'Transaksi dicatat', 'success');
+        return true;
       } catch (err) {
         handleFirestoreError(err, existingId ? OperationType.UPDATE : OperationType.CREATE, path);
+        return false;
       }
     },
     [accounts, uid, showToast]
@@ -1372,6 +2026,13 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     feedbackList,
     activeTab,
     setActiveTab,
+    addTxModalOpen,
+    addTxInitialMode,
+    openAddTxModal,
+    closeAddTxModal,
+    profileSubView,
+    openProfileSubView,
+    closeProfileSubView,
     activeQuickMenu,
     openQuickMenu: setActiveQuickMenu,
     financeFilterKind,
@@ -1385,7 +2046,11 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     signOutUser,
     updatePreferences,
     seedDemoData,
+    resetAllData,
+    restoreBackupData,
     saveAccount,
+    convertAccountCash,
+    sellPhysicalAsset,
     deleteAccount,
     saveDebt,
     recordDebtPayment,

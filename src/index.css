@@ -9,6 +9,8 @@
     --accent-soft: rgba(221, 25, 34, 0.16);
     --accent-hover: #EE2A33;
     --accent-text: #FF4750;
+    --accent-gradient: linear-gradient(135deg, #DD1922 0%, #9F0F16 58%, #6E0A0E 100%);
+    --accent-gradient-hover: linear-gradient(135deg, #EC222B 0%, #B4121A 54%, #820B10 100%);
     --surface-canvas: #090B10;
     --surface-sidebar: rgba(22, 25, 34, 0.62);
     --surface-card: rgba(30, 34, 46, 0.58);
@@ -26,6 +28,8 @@
     --accent-soft: rgba(221, 25, 34, 0.16);
     --accent-hover: #EE2A33;
     --accent-text: #FF4750;
+    --accent-gradient: linear-gradient(135deg, #DD1922 0%, #9F0F16 58%, #6E0A0E 100%);
+    --accent-gradient-hover: linear-gradient(135deg, #EC222B 0%, #B4121A 54%, #820B10 100%);
   }
 
   [data-accent="blue"] {
@@ -88,7 +92,7 @@
     background-color: var(--surface-canvas);
     color: var(--text-primary);
     font-family: var(--font-sans);
-    font-size: 14px;
+    font-size: 13px;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     color-scheme: dark;
@@ -208,6 +212,38 @@ html.light .liquid-glass-active-pill {
   border: none;
   border-color: transparent;
   box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+}
+
+.ios-modal-backdrop {
+  background-color: rgba(0, 0, 0, 0.56);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+html.light .ios-modal-backdrop {
+  background-color: rgba(15, 23, 42, 0.34);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.ios-modal-surface {
+  background-color: rgba(24, 26, 34, 0.94);
+  backdrop-filter: blur(36px) saturate(190%);
+  -webkit-backdrop-filter: blur(36px) saturate(190%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow:
+    0 28px 64px rgba(0, 0, 0, 0.65),
+    0 6px 20px rgba(0, 0, 0, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+html.light .ios-modal-surface {
+  background-color: rgba(255, 255, 255, 0.95);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  box-shadow:
+    0 24px 56px rgba(15, 23, 42, 0.18),
+    0 4px 16px rgba(15, 23, 42, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
 }
 
 .apple-input {
@@ -405,10 +441,12 @@ html.light .apple-input::placeholder {
 
 .accent-bg {
   background-color: var(--accent);
+  background-image: var(--accent-gradient, none);
 }
 
 .accent-bg:hover {
   background-color: var(--accent-hover);
+  background-image: var(--accent-gradient-hover, none);
 }
 
 .accent-text {
@@ -450,26 +488,41 @@ html.light .apple-input::placeholder {
 
 /* iOS 27 Fluid Spring Motion and Animations */
 :root {
-  --ios-spring: cubic-bezier(0.16, 1, 0.3, 1);
-  --ios-spring-bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ios-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --ios-spring-bounce: cubic-bezier(0.32, 1.28, 0.52, 1);
 }
 
 .ios-transition {
-  transition: all 0.35s var(--ios-spring);
+  transition:
+    transform 320ms var(--ios-spring),
+    opacity 260ms var(--ios-spring),
+    background-color 240ms ease,
+    border-color 240ms ease,
+    box-shadow 320ms var(--ios-spring);
 }
 
 .ios-press {
-  transition: transform 0.2s var(--ios-spring), opacity 0.2s ease, background-color 0.2s ease;
+  transition:
+    transform 240ms var(--ios-spring),
+    opacity 200ms ease,
+    background-color 220ms ease;
 }
 
 .ios-press:active {
-  transform: scale(0.97);
+  transform: scale(0.965);
+}
+
+.ios-nav-indicator {
+  transition:
+    transform 380ms var(--ios-spring-bounce),
+    opacity 220ms var(--ios-spring);
+  will-change: transform, opacity;
 }
 
 @keyframes iosFadeIn {
   from {
     opacity: 0;
-    transform: translateY(8px) scale(0.98);
+    transform: translateY(8px) scale(0.985);
   }
   to {
     opacity: 1;
@@ -477,7 +530,129 @@ html.light .apple-input::placeholder {
   }
 }
 
-.ios-animate-in {
-  animation: iosFadeIn 0.4s var(--ios-spring) forwards;
+@keyframes iosPageEnter {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
+@keyframes iosBackdropEnter {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes iosSheetEnter {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.955);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes iosToastDrop {
+  from {
+    opacity: 0;
+    transform: translateY(-14px) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes iosPopCheck {
+  from {
+    opacity: 0;
+    transform: scale(0.68);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.ios-animate-in {
+  animation: iosFadeIn 320ms var(--ios-spring) backwards;
+}
+
+.ios-page-enter {
+  animation: iosPageEnter 340ms var(--ios-spring) backwards;
+}
+
+.ios-backdrop-enter {
+  animation: iosBackdropEnter 220ms var(--ios-spring) backwards;
+}
+
+.ios-sheet-enter {
+  animation: iosSheetEnter 340ms var(--ios-spring-bounce) backwards;
+}
+
+.ios-toast-enter {
+  animation: iosToastDrop 340ms var(--ios-spring-bounce) backwards;
+}
+
+.ios-check-pop {
+  animation: iosPopCheck 420ms var(--ios-spring-bounce) backwards;
+}
+
+@keyframes iosShake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-8px); }
+  40% { transform: translateX(8px); }
+  60% { transform: translateX(-5px); }
+  80% { transform: translateX(5px); }
+}
+
+.ios-shake {
+  animation: iosShake 380ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+@keyframes loginBubbleFloat {
+  0%, 100% { transform: translateY(0px) rotate(var(--bubble-tilt, 0deg)); }
+  50% { transform: translateY(-5px) rotate(var(--bubble-tilt, 0deg)); }
+}
+
+.login-bubble-float {
+  animation: loginBubbleFloat 4.8s ease-in-out infinite;
+  will-change: transform;
+}
+
+@keyframes loginMascotFloat {
+  0%, 100% { transform: perspective(900px) translateY(0px) rotateY(-2deg) scale(1); }
+  50% { transform: perspective(900px) translateY(-6px) rotateY(2deg) scale(1.018); }
+}
+
+.login-mascot-float {
+  animation: loginMascotFloat 5.2s ease-in-out infinite;
+  will-change: transform;
+}
+
+@keyframes loginMascotWave {
+  0%, 100% { transform: rotate(0deg) translateY(0px); }
+  25% { transform: rotate(1.1deg) translateY(-2px); }
+  50% { transform: rotate(-1.2deg) translateY(0px); }
+  75% { transform: rotate(1deg) translateY(-2px); }
+}
+
+.login-mascot-wave {
+  animation: loginMascotWave 0.72s ease-in-out infinite;
+  transform-origin: 50% 82%;
+  will-change: transform;
+}
+
+button,
+[role="button"] {
+  transition-timing-function: var(--ios-spring);
+}

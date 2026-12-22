@@ -10,6 +10,9 @@ export type QuickMenuKey =
   | 'personalisasi'
   | 'feedback';
 
+export type ProfileSubView = 'aset_fisik' | 'kewajiban' | 'penyimpanan' | 'keamanan';
+export type AddTransactionMode = 'pengeluaran' | 'pemasukan' | 'konversi';
+
 export type AccentColor = 'red' | 'blue' | 'emerald' | 'indigo' | 'amber' | 'rose';
 export type ThemeMode = 'dark' | 'light';
 export type CurrencyCode = 'IDR' | 'USD' | 'SGD';
@@ -29,6 +32,8 @@ export const ACCOUNT_NUMBER_REGEX = /^[0-9\s-]*$/;
 export const FIELD_LIMITS = {
   displayName: 80,
   email: 120,
+  phoneNumber: 30,
+  photoURL: 100000,
   accountName: 80,
   accountNumber: 40,
   institution: 60,
@@ -52,14 +57,14 @@ export const ACCENT_OPTIONS: { key: AccentColor; label: string; hex: string }[] 
 ];
 
 export const ACCOUNT_COLORS = [
-  '#0A84FF',
-  '#30D158',
-  '#5E5CE6',
-  '#FF9F0A',
-  '#FF453A',
-  '#64D2FF',
-  '#BF5AF2',
-  '#FF375F',
+  '#0088FF',
+  '#34C759',
+  '#5856D6',
+  '#FF9500',
+  '#FF3B30',
+  '#32ADE6',
+  '#AF52DE',
+  '#FF2D55',
 ];
 
 export interface UserProfile {
@@ -99,6 +104,7 @@ export interface FinanceAccount {
   balance: number;
   note: string;
   color: string;
+  photoURL?: string;
   debtKind?: LiabilityDebtKind;
   principalAmount?: number;
   paidAmount?: number;
@@ -198,3 +204,16 @@ export const FEEDBACK_TOPIC_LABELS: Record<FeedbackTopic, string> = {
   bug: 'Laporan Bug',
   lainnya: 'Lainnya',
 };
+
+export interface ArtaBackupPayload {
+  version: number;
+  exportedAt: string;
+  profile?: Partial<Pick<UserProfile, 'accentColor' | 'themeMode' | 'currency' | 'monthlyTarget' | 'compactNumbers'>>;
+  accounts: FinanceAccount[];
+  debts: DebtItem[];
+  transactions: TransactionItem[];
+  categories: CategoryItem[];
+  members: MemberItem[];
+  recurring: RecurringItem[];
+  budgets: BudgetItem[];
+}

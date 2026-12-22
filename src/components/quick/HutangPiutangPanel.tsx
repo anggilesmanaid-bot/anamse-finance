@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { CheckCheck, Plus, Trash2 } from 'lucide-react';
+import { IOS27CheckCheck, IOS27Plus, IOS27Trash } from '../ui/IOS27Icon';
 import { useFinance } from '../../context/FinanceContext';
 import { formatCurrency, formatDateID, todayISO } from '../../lib/format';
 import { FIELD_LIMITS, type DebtItem, type DebtKind } from '../../types/finance';
@@ -133,7 +133,7 @@ export function HutangPiutangPanel() {
             disabled={saving}
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl accent-bg text-white text-xs font-medium cursor-pointer disabled:opacity-50"
           >
-            <Plus className="w-3.5 h-3.5" />
+            <IOS27Plus className="w-3.5 h-3.5" />
             Simpan
           </button>
         </div>
@@ -165,9 +165,9 @@ export function HutangPiutangPanel() {
                       <button
                         type="button"
                         onClick={() => void handlePayFull(d)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#30D158]/15 text-[#30D158] text-xs font-medium cursor-pointer whitespace-nowrap"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#34C759]/16 text-[#34C759] text-xs font-medium cursor-pointer whitespace-nowrap"
                       >
-                        <CheckCheck className="w-3.5 h-3.5" />
+                        <IOS27CheckCheck className="w-3.5 h-3.5" />
                         Lunas
                       </button>
                     )}
@@ -175,9 +175,9 @@ export function HutangPiutangPanel() {
                       type="button"
                       onClick={() => void deleteDebt(d.id)}
                       aria-label={`Hapus ${d.personName}`}
-                      className="w-8 h-8 rounded-lg hover:bg-[#FF453A]/15 text-[#8E8E93] hover:text-[#FF453A] flex items-center justify-center cursor-pointer"
+                      className="w-8 h-8 rounded-lg hover:bg-[#FF453A]/15 text-[#FF453A]/80 hover:text-[#FF453A] flex items-center justify-center cursor-pointer"
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
+                      <IOS27Trash className="w-3.5 h-3.5" />
                     </button>
                   </div>
                 </div>

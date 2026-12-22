@@ -9,30 +9,30 @@ import {
   YAxis,
 } from 'recharts';
 import {
-  ArrowDownRight,
-  ArrowUpRight,
-  Eye,
-  EyeOff,
-} from 'lucide-react';
+  IOS27ArrowDownRight,
+  IOS27ArrowUpRight,
+  IOS27Eye,
+  IOS27EyeOff,
+} from '../ui/IOS27Icon';
 import { useFinance } from '../../context/FinanceContext';
 import { currentMonthISO, formatCurrency, formatDateID, formatMonthLong, formatShortAxis } from '../../lib/format';
-import { ACCENT_OPTIONS, type QuickMenuKey } from '../../types/finance';
+import { ACCENT_OPTIONS, type ProfileSubView, type QuickMenuKey } from '../../types/finance';
 import { OneUICategoryBadge } from '../ui/CategoryIcon';
-import { AppleOSAppIcon } from '../ui/AppleOSIcon';
+import { AppleOSAppIcon, type AppleOSIconName } from '../ui/AppleOSIcon';
+import { getBankCardBackground } from '../ui/BankLogo';
 
 const QUICK_MENUS: {
-  key: QuickMenuKey;
+  key: string;
+  icon: AppleOSIconName;
   label: string;
   desc: string;
+  quickMenu?: QuickMenuKey;
+  subView?: ProfileSubView;
 }[] = [
-  { key: 'panduan', label: 'Panduan', desc: 'Cara pakai' },
-  { key: 'kategori', label: 'Kategori', desc: 'Atur pos' },
-  { key: 'anggota', label: 'Anggota', desc: 'Keluarga' },
-  { key: 'otomatis', label: 'Transaksi Otomatis', desc: 'Jadwal rutin' },
-  { key: 'hutang_piutang', label: 'Hutang Piutang', desc: 'Pinjaman' },
-  { key: 'anggaran', label: 'Anggaran', desc: 'Batas bulan' },
-  { key: 'personalisasi', label: 'Personalisasi', desc: 'Tema & format' },
-  { key: 'feedback', label: 'Feedback', desc: 'Kirim saran' },
+  { key: 'kategori', icon: 'kategori', label: 'Kategori', desc: 'Atur pos', quickMenu: 'kategori' },
+  { key: 'aset_fisik', icon: 'aset_fisik', label: 'Aset Fisik', desc: 'Emas & properti', subView: 'aset_fisik' },
+  { key: 'hutang_piutang', icon: 'hutang_piutang', label: 'Hutang Piutang', desc: 'Kewajiban & cicilan', subView: 'kewajiban' },
+  { key: 'anggaran', icon: 'anggaran', label: 'Anggaran', desc: 'Batas bulan', quickMenu: 'anggaran' },
 ];
 
 export function HomeView() {
@@ -50,6 +50,7 @@ export function HomeView() {
     categories,
     setActiveTab,
     openQuickMenu,
+    openProfileSubView,
     signInGoogle,
     updatePreferences,
   } = useFinance();
@@ -89,18 +90,49 @@ export function HomeView() {
 
   return (
     <div className="space-y-6 lg:space-y-7">
-      {/* 1. Hero Net Worth Card (Unified Liquid Glass Style) */}
-      <section className="apple-card relative overflow-hidden rounded-[24px]">
+      {/* 1. Hero Net Worth Card (Bank / Rekening Card Style) */}
+      <section
+        className="relative overflow-hidden rounded-[22px] border border-white/20 px-4 py-5 sm:px-6 sm:py-6 flex flex-col justify-between shadow-[0_16px_40px_rgba(0,0,0,0.42)]"
+        style={{
+          background: getBankCardBackground('', 'Arta', accentHex),
+        }}
+      >
+        {/* Soft specular sheen matching Rekening card */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-20 -right-16 w-56 h-56 rounded-full bg-white/20 blur-3xl"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-black/45 via-transparent to-white/10"
+        />
 
-        <div className="relative p-5 sm:p-6 flex flex-col lg:flex-row lg:items-end justify-between gap-5">
-          <div className="space-y-1.5 min-w-0">
-            <div className="flex items-center gap-2 text-xs font-medium text-[#A1A1A6]">
-              <span>Aset Bersih</span>
-              <span aria-hidden="true">·</span>
-              <span>{formatMonthLong(currentMonthISO())}</span>
-            </div>
-            <div className="flex items-center gap-2.5 flex-wrap">
-              <div className="text-[28px] sm:text-[38px] font-semibold tracking-tight leading-none text-[#F5F5F7] tabular-nums break-words">
+        {/* Top row: period label, Aset Bersih title, and white logo mark */}
+        <div className="relative flex items-center justify-between gap-4">
+          <div className="flex items-baseline gap-2 min-w-0">
+            <h2 className="text-base sm:text-lg font-semibold tracking-tight text-white truncate">
+              Aset Bersih
+            </h2>
+            <span aria-hidden="true" className="text-white/45 text-xs">·</span>
+            <p className="text-[11px] font-medium uppercase tracking-[0.1em] text-white/75 truncate">
+              {formatMonthLong(currentMonthISO())}
+            </p>
+          </div>
+
+          <span className="h-7 flex items-center justify-center shrink-0">
+            <img
+              src="/assets/aistudio/logo_anamsel_transparent.png"
+              alt="Logo Finance"
+              className="h-5 sm:h-6 w-auto object-contain select-none pointer-events-none brightness-0 invert opacity-95"
+            />
+          </span>
+        </div>
+
+        {/* Balance + Ratio Row */}
+        <div className="relative flex flex-col lg:flex-row lg:items-end justify-between gap-3 pt-2.5">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <div className="text-[24px] sm:text-[30px] font-semibold tracking-tight leading-none text-white tabular-nums break-words">
                 {fmt(netWorth)}
               </div>
               <button
@@ -108,27 +140,20 @@ export function HomeView() {
                 onClick={toggleHideBalances}
                 aria-label={profile.hideBalances ? 'Tampilkan saldo' : 'Sembunyikan saldo'}
                 title={profile.hideBalances ? 'Tampilkan saldo' : 'Sembunyikan saldo'}
-                className="min-h-[34px] min-w-[34px] rounded-xl bg-white/[0.08] hover:bg-white/[0.15] text-[#A1A1A6] hover:text-[#F5F5F7] flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                className="p-1 text-white/85 hover:text-white flex items-center justify-center transition-opacity hover:opacity-80 cursor-pointer shrink-0"
               >
-                {profile.hideBalances ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                {profile.hideBalances ? <IOS27EyeOff className="w-[17px] h-[17px]" /> : <IOS27Eye className="w-[17px] h-[17px]" />}
               </button>
             </div>
-            <p className="text-xs sm:text-sm text-[#A1A1A6] pt-1">
-              Total aset{' '}
-              <span className="text-[#F5F5F7] font-medium tabular-nums">{fmt(totalAset)}</span>
-              <span aria-hidden="true" className="mx-2 text-[#8E8E93]">−</span>
-              kewajiban{' '}
-              <span className="text-[#FF453A] font-medium tabular-nums">{fmt(totalKewajiban)}</span>
-            </p>
           </div>
 
           {/* Asset vs Liability Ratio Bar */}
-          <div className="w-full lg:w-[300px] shrink-0 space-y-2.5">
-            <div className="flex items-center justify-between text-xs">
-              <span className="text-[#A1A1A6]">Rasio Kekayaan</span>
-              <span className="text-[#F5F5F7] font-medium tabular-nums">{assetSharePct}% Aset</span>
+          <div className="w-full lg:w-[270px] shrink-0 space-y-1">
+            <div className="flex items-center justify-between text-[11px]">
+              <span className="text-white/75">Rasio Kekayaan</span>
+              <span className="text-white font-semibold tabular-nums">{assetSharePct}% Aset</span>
             </div>
-            <div className="h-2 rounded-full bg-white/[0.1] overflow-hidden flex">
+            <div className="h-1.5 rounded-full bg-white/15 overflow-hidden flex">
               <div
                 className="h-full transition-all duration-300"
                 style={{ width: `${assetSharePct}%`, backgroundColor: '#30D158' }}
@@ -138,65 +163,122 @@ export function HomeView() {
                 style={{ width: `${100 - assetSharePct}%`, backgroundColor: '#FF453A' }}
               />
             </div>
-            <div className="flex items-center justify-between text-[11px] text-[#8E8E93]">
+            <div className="flex items-center justify-between text-[10px] text-white/65">
               <span>Aset + Piutang</span>
               <span>Hutang & Kewajiban</span>
             </div>
           </div>
         </div>
+
+        {/* Bottom Footer Row matching Rekening card */}
+        <div className="relative flex items-center justify-between gap-3 pt-2.5 mt-2.5 border-t border-white/15">
+          <p className="text-[11px] sm:text-xs text-white/80 truncate">
+            Total aset{' '}
+            <span className="text-white font-semibold tabular-nums">{fmt(totalAset)}</span>
+            <span aria-hidden="true" className="mx-1.5 text-white/55">−</span>
+            kewajiban{' '}
+            <span className="text-[#FFD1CE] font-semibold tabular-nums">{fmt(totalKewajiban)}</span>
+          </p>
+        </div>
+      </section>
+
+      {/* 2. Quick Action Icon Menus */}
+      <section aria-label="Menu cepat" className="apple-card rounded-[24px] px-3.5 py-3 sm:px-5 sm:py-4">
+        <div className="flex items-center justify-between mb-2.5">
+          <h2 className="text-base font-semibold tracking-tight text-[#F5F5F7]">Menu Lainnya</h2>
+        </div>
+        <div className="grid grid-cols-4 gap-x-2 gap-y-3 sm:gap-x-5">
+          {QUICK_MENUS.map((item) => (
+            <button
+              key={item.key}
+              type="button"
+              onClick={() => {
+                if (item.subView) {
+                  openProfileSubView(item.subView, 'beranda');
+                } else if (item.quickMenu) {
+                  openQuickMenu(item.quickMenu);
+                }
+              }}
+              className="group flex flex-col items-center justify-start text-center gap-1.5 sm:gap-2 hover:opacity-90 active:scale-[0.96] transition-all cursor-pointer py-0.5"
+            >
+              <AppleOSAppIcon
+                name={item.icon}
+                sizeClass="w-[54px] h-[54px] sm:w-[64px] sm:h-[64px] lg:w-[70px] lg:h-[70px] transition-transform duration-200 group-hover:scale-[1.04]"
+              />
+              <div className="flex flex-col items-center min-w-0 max-w-full px-0.5">
+                <span className="text-[11px] sm:text-[13px] font-medium text-[#F5F5F7] leading-tight line-clamp-2">
+                  {item.label}
+                </span>
+              </div>
+            </button>
+          ))}
+        </div>
       </section>
 
       {/* 3. Monthly Income & Expense Summary + Financial Trend Chart */}
       <section className="apple-card rounded-[24px] p-4 sm:p-6 space-y-6">
-        <div className="grid grid-cols-3 gap-2 sm:gap-6 pb-5 border-b border-white/[0.08]">
-          <div className="flex items-start gap-2 sm:gap-3 min-w-0">
-            <span className="hidden md:flex w-9 h-9 rounded-xl bg-white/[0.08] text-[#A1A1A6] items-center justify-center shrink-0 mt-0.5">
-              <ArrowDownRight className="w-4 h-4" />
-            </span>
-            <div className="min-w-0">
-              <p className="text-[11px] sm:text-xs text-[#A1A1A6]">
-                <span className="sm:hidden">Pemasukan</span>
-                <span className="hidden sm:inline">Pemasukan Bulan Ini</span>
-              </p>
-              <p className="text-[clamp(10.5px,2.9vw,14px)] sm:text-base lg:text-xl font-semibold tracking-tight text-[#30D158] tabular-nums mt-0.5 whitespace-nowrap">
-                {fmt(monthlyIncome, { showSign: true }).replace('Rp ', 'Rp')}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-start gap-2 sm:gap-3 min-w-0 border-l border-white/[0.08] pl-2 sm:border-l-0 sm:pl-0">
-            <span className="hidden md:flex w-9 h-9 rounded-xl bg-white/[0.08] text-[#A1A1A6] items-center justify-center shrink-0 mt-0.5">
-              <ArrowUpRight className="w-4 h-4" />
-            </span>
-            <div className="min-w-0">
-              <p className="text-[11px] sm:text-xs text-[#A1A1A6]">
-                <span className="sm:hidden">Pengeluaran</span>
-                <span className="hidden sm:inline">Pengeluaran Bulan Ini</span>
-              </p>
-              <p className="text-[clamp(10.5px,2.9vw,14px)] sm:text-base lg:text-xl font-semibold tracking-tight text-[#FF453A] tabular-nums mt-0.5 whitespace-nowrap">
-                {(profile.hideBalances ? fmt(monthlyExpense) : `−${fmt(monthlyExpense)}`).replace('Rp ', 'Rp')}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-start gap-2 sm:gap-3 min-w-0 border-l border-white/[0.08] pl-2 sm:pl-6">
-            <div className="min-w-0">
-              <p className="text-[11px] sm:text-xs text-[#A1A1A6]">
-                <span className="sm:hidden">Selisih</span>
-                <span className="hidden sm:inline">Selisih Arus Kas</span>
-              </p>
-              <p
-                className={`text-[clamp(10.5px,2.9vw,14px)] sm:text-base lg:text-xl font-semibold tracking-tight tabular-nums mt-0.5 whitespace-nowrap ${
-                  monthlyNet >= 0 ? 'text-[#F5F5F7]' : 'text-[#FF453A]'
-                }`}
+        <div className="space-y-3 pb-4 border-b border-white/[0.08]">
+          <div className="grid grid-cols-2 gap-3 sm:gap-6">
+            <div className="flex items-start gap-2.5 sm:gap-3 min-w-0">
+              <span
+                className="hidden sm:flex w-8 h-8 lg:w-9 lg:h-9 rounded-[26.5%] items-center justify-center shrink-0 mt-0.5 text-[#34C759]"
+                style={{
+                  background: 'linear-gradient(155deg, rgba(52,199,89,0.28) 0%, rgba(52,199,89,0.12) 100%)',
+                  border: '1px solid rgba(52,199,89,0.34)',
+                  boxShadow: 'inset 0 1px 0.5px rgba(255,255,255,0.28)',
+                }}
               >
-                {fmt(monthlyNet, { showSign: true }).replace('Rp ', 'Rp')}
-              </p>
-              <p className="text-[10px] sm:text-[11px] text-[#8E8E93] mt-0.5">
-                <span className="sm:hidden">{monthlyIncome > 0 ? `Simpan ${savingRatePct}%` : '—'}</span>
-                <span className="hidden sm:inline">Rasio simpan {monthlyIncome > 0 ? `${savingRatePct}%` : '—'}</span>
-              </p>
+                <IOS27ArrowDownRight className="w-4 h-4" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-xs text-[#A1A1A6]">
+                  <span className="sm:hidden">Pemasukan</span>
+                  <span className="hidden sm:inline">Pemasukan Bulan Ini</span>
+                </p>
+                <p className="text-[15px] sm:text-lg lg:text-xl font-semibold tracking-tight leading-snug text-[#30D158] tabular-nums mt-0.5 break-words">
+                  {fmt(monthlyIncome, { showSign: true })}
+                </p>
+              </div>
             </div>
+
+            <div className="flex items-start gap-2.5 sm:gap-3 min-w-0 border-l border-black/[0.08] dark:border-white/[0.08] pl-3 sm:pl-6">
+              <span
+                className="hidden sm:flex w-8 h-8 lg:w-9 lg:h-9 rounded-[26.5%] items-center justify-center shrink-0 mt-0.5 text-[#FF453A]"
+                style={{
+                  background: 'linear-gradient(155deg, rgba(255,59,48,0.28) 0%, rgba(255,59,48,0.12) 100%)',
+                  border: '1px solid rgba(255,69,58,0.34)',
+                  boxShadow: 'inset 0 1px 0.5px rgba(255,255,255,0.28)',
+                }}
+              >
+                <IOS27ArrowUpRight className="w-4 h-4" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-xs text-[#A1A1A6]">
+                  <span className="sm:hidden">Pengeluaran</span>
+                  <span className="hidden sm:inline">Pengeluaran Bulan Ini</span>
+                </p>
+                <p className="text-[15px] sm:text-lg lg:text-xl font-semibold tracking-tight leading-snug text-[#FF453A] tabular-nums mt-0.5 break-words">
+                  {profile.hideBalances ? fmt(monthlyExpense) : `−${fmt(monthlyExpense)}`}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="pt-2.5 border-t border-black/[0.07] dark:border-white/[0.06] flex flex-col items-center text-center">
+            <div className="flex items-center justify-center gap-1.5 text-xs text-[#A1A1A6]">
+              <span>Selisih Arus Kas</span>
+              <span aria-hidden="true" className="text-[#8E8E93]">·</span>
+              <span className="text-[#8E8E93]">
+                Rasio simpan {monthlyIncome > 0 ? `${savingRatePct}%` : '—'}
+              </span>
+            </div>
+            <p
+              className={`text-base sm:text-lg lg:text-xl font-semibold tracking-tight leading-snug tabular-nums mt-0.5 break-words ${
+                monthlyNet >= 0 ? 'text-[#F5F5F7]' : 'text-[#FF453A]'
+              }`}
+            >
+              {fmt(monthlyNet, { showSign: true })}
+            </p>
           </div>
         </div>
 
@@ -374,29 +456,7 @@ export function HomeView() {
         </div>
       </section>
 
-      {/* 4. Eight Quick Action Icon Menus */}
-      <section aria-label="Menu cepat">
-        <div className="flex items-center justify-between mb-3 px-1">
-          <h2 className="text-base font-semibold tracking-tight text-[#F5F5F7]">Menu Lainnya</h2>
-        </div>
-        <div className="grid grid-cols-4 sm:grid-cols-4 lg:grid-cols-8 gap-2.5 sm:gap-3">
-          {QUICK_MENUS.map((item) => (
-            <button
-              key={item.key}
-              type="button"
-              onClick={() => openQuickMenu(item.key)}
-              className="flex flex-col items-center justify-center text-center gap-1.5 hover:opacity-85 active:scale-[0.97] transition-all cursor-pointer py-1"
-            >
-              <AppleOSAppIcon name={item.key} sizeClass="w-12 h-12" />
-              <span className="text-[11px] font-medium text-[#F5F5F7] leading-tight line-clamp-2">
-                {item.label}
-              </span>
-            </button>
-          ))}
-        </div>
-      </section>
-
-      {/* 5. Recent Transactions Peek */}
+      {/* 4. Recent Transactions Peek */}
       <section className="apple-card rounded-[24px] overflow-hidden">
         <div className="flex items-center justify-between px-5 sm:px-6 py-4 border-b border-white/[0.08]">
           <h2 className="text-base font-semibold tracking-tight text-[#F5F5F7]">Transaksi Terbaru</h2>

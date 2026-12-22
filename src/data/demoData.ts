@@ -27,7 +27,7 @@ export function buildDemoDataset(ownerId: string) {
       accountNumber: '8271 0492 3110',
       balance: 28500000,
       note: 'Rekening operasional harian & gaji',
-      color: '#0A84FF',
+      color: '#0088FF',
     },
     {
       id: 'acc_mandiri',
@@ -38,7 +38,7 @@ export function buildDemoDataset(ownerId: string) {
       accountNumber: '1320 0084 7712 9',
       balance: 14250000,
       note: 'Pembayaran tagihan & e-wallet',
-      color: '#64D2FF',
+      color: '#32ADE6',
     },
     {
       id: 'acc_darurat',
@@ -48,7 +48,7 @@ export function buildDemoDataset(ownerId: string) {
       institution: 'Bibit RDPU',
       balance: 65000000,
       note: 'Target 6x pengeluaran bulanan',
-      color: '#30D158',
+      color: '#34C759',
     },
     {
       id: 'acc_liburan',
@@ -58,7 +58,7 @@ export function buildDemoDataset(ownerId: string) {
       institution: 'Jago Kantong',
       balance: 48000000,
       note: 'Dana muka renovasi 2027',
-      color: '#5E5CE6',
+      color: '#5856D6',
     },
     {
       id: 'acc_emas',
@@ -68,7 +68,7 @@ export function buildDemoDataset(ownerId: string) {
       institution: 'Logam Mulia',
       balance: 41250000,
       note: 'Disimpan di brankas pribadi',
-      color: '#FF9F0A',
+      color: '#FF9500',
     },
     {
       id: 'acc_motor',
@@ -78,7 +78,7 @@ export function buildDemoDataset(ownerId: string) {
       institution: 'Kendaraan',
       balance: 32000000,
       note: 'Estimasi nilai pasar tahun ini',
-      color: '#BF5AF2',
+      color: '#AF52DE',
     },
     {
       id: 'acc_cc',
@@ -88,7 +88,7 @@ export function buildDemoDataset(ownerId: string) {
       institution: 'BCA Card',
       balance: 4650000,
       note: 'Tagihan jatuh tempo tanggal 25',
-      color: '#FF453A',
+      color: '#FF3B30',
       debtKind: 'utang',
       principalAmount: 6500000,
       paidAmount: 1850000,
@@ -112,7 +112,7 @@ export function buildDemoDataset(ownerId: string) {
       institution: '0% 12 Bulan',
       balance: 12000000,
       note: 'Sisa 6x angsuran bulanan',
-      color: '#FF375F',
+      color: '#FF2D55',
       debtKind: 'utang',
       principalAmount: 24000000,
       paidAmount: 12000000,
@@ -175,14 +175,14 @@ export function buildDemoDataset(ownerId: string) {
   ];
 
   const categories: CategoryItem[] = [
-    { id: 'cat_gaji', ownerId, name: 'Gaji', type: 'pemasukan', icon: 'Briefcase', color: '#30D158' },
-    { id: 'cat_freelance', ownerId, name: 'Proyek', type: 'pemasukan', icon: 'Laptop', color: '#64D2FF' },
-    { id: 'cat_makan', ownerId, name: 'Makanan', type: 'pengeluaran', icon: 'Utensils', color: '#FF9F0A' },
-    { id: 'cat_transport', ownerId, name: 'Transportasi', type: 'pengeluaran', icon: 'Car', color: '#0A84FF' },
-    { id: 'cat_tagihan', ownerId, name: 'Tagihan', type: 'pengeluaran', icon: 'Zap', color: '#FF453A' },
-    { id: 'cat_belanja', ownerId, name: 'Belanja', type: 'pengeluaran', icon: 'ShoppingBag', color: '#BF5AF2' },
-    { id: 'cat_kesehatan', ownerId, name: 'Kesehatan', type: 'pengeluaran', icon: 'HeartPulse', color: '#FF375F' },
-    { id: 'cat_hiburan', ownerId, name: 'Hiburan', type: 'pengeluaran', icon: 'Film', color: '#5E5CE6' },
+    { id: 'cat_gaji', ownerId, name: 'Gaji', type: 'pemasukan', icon: 'Briefcase', color: '#34C759' },
+    { id: 'cat_freelance', ownerId, name: 'Proyek', type: 'pemasukan', icon: 'Laptop', color: '#32ADE6' },
+    { id: 'cat_makan', ownerId, name: 'Makanan', type: 'pengeluaran', icon: 'Utensils', color: '#FF9500' },
+    { id: 'cat_transport', ownerId, name: 'Transportasi', type: 'pengeluaran', icon: 'Car', color: '#0088FF' },
+    { id: 'cat_tagihan', ownerId, name: 'Tagihan', type: 'pengeluaran', icon: 'Zap', color: '#FF3B30' },
+    { id: 'cat_belanja', ownerId, name: 'Belanja', type: 'pengeluaran', icon: 'ShoppingBag', color: '#AF52DE' },
+    { id: 'cat_kesehatan', ownerId, name: 'Kesehatan', type: 'pengeluaran', icon: 'HeartPulse', color: '#FF2D55' },
+    { id: 'cat_hiburan', ownerId, name: 'Hiburan', type: 'pengeluaran', icon: 'Film', color: '#5856D6' },
   ];
 
   const members: MemberItem[] = [

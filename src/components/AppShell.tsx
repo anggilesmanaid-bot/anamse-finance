@@ -63,13 +63,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const {
     activeTab,
     setActiveTab,
+    addTxModalOpen,
     profile,
     user,
     isGuestMode,
     signInGoogle,
   } = useFinance();
 
-  const photoSrc = user?.photoURL || AVATAR_FALLBACK;
+  const photoSrc = profile.photoURL || user?.photoURL || AVATAR_FALLBACK;
 
   return (
     <>
@@ -97,20 +98,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <nav className="flex flex-col gap-1 flex-1" aria-label="Navigasi utama">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
-            const active = activeTab === item.key;
+            const active = activeTab === item.key || (item.key === 'tambah' && addTxModalOpen);
             if (item.key === 'tambah') {
               return (
                 <button
                   key={item.key}
                   type="button"
                   onClick={() => setActiveTab(item.key)}
-                  className={`mt-2 mb-2 flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                    active
-                      ? 'accent-bg text-white shadow-lg shadow-black/40'
-                      : 'accent-soft-bg accent-text hover:opacity-90'
+                  className={`mt-2 mb-2 flex items-center gap-3 px-4 py-2.5 rounded-full text-sm font-semibold text-white transition-all duration-200 whitespace-nowrap shrink-0 cursor-pointer bg-gradient-to-br from-[#DD1922] via-[#9F0F16] to-[#6E0A0E] shadow-[0_6px_20px_rgba(159,15,22,0.45),inset_0_1px_0.5px_rgba(255,255,255,0.28)] hover:brightness-110 active:scale-[0.96] ${
+                    active ? 'ring-2 ring-white/50' : ''
                   }`}
                 >
-                  <Icon className="w-[18px] h-[18px] shrink-0" />
+                  <Icon className="w-[18px] h-[18px] shrink-0 text-white" />
                   <span>{item.label}</span>
                 </button>
               );
@@ -120,13 +119,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 key={item.key}
                 type="button"
                 onClick={() => setActiveTab(item.key)}
-                className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all duration-200 whitespace-nowrap shrink-0 cursor-pointer active:scale-[0.97] ${
                   active
                     ? 'bg-white/[0.1] text-[#F5F5F7]'
                     : 'text-[#A1A1A6] hover:text-[#F5F5F7] hover:bg-white/[0.05]'
                 }`}
               >
-                <Icon className={`w-[18px] h-[18px] shrink-0 ${active ? 'accent-text' : ''}`} />
+                <Icon className={`w-[18px] h-[18px] shrink-0 transition-transform duration-200 ${active ? 'accent-text scale-105' : ''}`} />
                 <span>{item.label}</span>
               </button>
             );
@@ -229,20 +228,35 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         aria-label="Navigasi bawah"
         className="lg:hidden fixed bottom-safe-float left-4 right-4 max-w-[344px] mx-auto z-40 rounded-full liquid-glass-nav overflow-hidden"
       >
-        <div className="grid grid-cols-5 items-center h-[54px] p-[5px]">
+        <div className="relative grid grid-cols-5 items-center h-[54px] p-[5px]">
+          {/* Gliding iOS 27 Liquid Glass active pill */}
+          <div aria-hidden="true" className="absolute inset-[5px] pointer-events-none">
+            <div
+              className={`w-1/5 h-full rounded-full liquid-glass-active-pill ios-nav-indicator ${
+                addTxModalOpen ? 'opacity-0' : 'opacity-100'
+              }`}
+              style={{
+                transform: `translate3d(${Math.max(
+                  0,
+                  NAV_ITEMS.findIndex((i) => i.key === activeTab)
+                ) * 100}%, 0, 0)`,
+              }}
+            />
+          </div>
+
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
-            const active = activeTab === item.key;
+            const active = activeTab === item.key || (item.key === 'tambah' && addTxModalOpen);
 
             const renderNavIcon = () => {
               if (item.key === 'beranda' && active) {
-                return <SolidHomeIcon className="w-[21px] h-[21px] text-[#1C1C1E] dark:text-white" />;
+                return <SolidHomeIcon className="w-[21px] h-[21px] text-[#1C1C1E] dark:text-white transition-transform duration-200 scale-105" />;
               }
               if (item.key === 'histori') {
                 return (
                   <TransactionReceiptIcon
-                    className={`w-[20px] h-[20px] transition-colors ${
-                      active ? 'text-[#1C1C1E] dark:text-white' : 'text-[#6C6C70] dark:text-white/80'
+                    className={`w-[20px] h-[20px] transition-all duration-200 ${
+                      active ? 'text-[#1C1C1E] dark:text-white scale-105' : 'text-[#6C6C70] dark:text-white/80'
                     }`}
                     strokeWidth={active ? 2.25 : 1.9}
                   />
@@ -251,18 +265,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               if (item.key === 'tambah') {
                 return (
                   <Plus
-                    className={`w-[22px] h-[22px] transition-colors ${
-                      active ? 'text-[#1C1C1E] dark:text-white' : 'text-[#6C6C70] dark:text-white/80'
-                    }`}
-                    strokeWidth={active ? 2.5 : 2}
+                    className="w-[22px] h-[22px] text-white transition-transform duration-200"
+                    strokeWidth={2.5}
                   />
                 );
               }
               if (item.key === 'profil') {
                 return (
                   <User
-                    className={`w-[20px] h-[20px] transition-colors ${
-                      active ? 'text-[#1C1C1E] dark:text-white' : 'text-[#6C6C70] dark:text-white/80'
+                    className={`w-[20px] h-[20px] transition-all duration-200 ${
+                      active ? 'text-[#1C1C1E] dark:text-white scale-105' : 'text-[#6C6C70] dark:text-white/80'
                     }`}
                     fill={active ? 'currentColor' : 'none'}
                     strokeWidth={active ? 1.8 : 1.9}
@@ -272,8 +284,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               if (item.key === 'keuangan') {
                 return (
                   <Wallet
-                    className={`w-[20px] h-[20px] transition-colors ${
-                      active ? 'text-[#1C1C1E] dark:text-white' : 'text-[#6C6C70] dark:text-white/80'
+                    className={`w-[20px] h-[20px] transition-all duration-200 ${
+                      active ? 'text-[#1C1C1E] dark:text-white scale-105' : 'text-[#6C6C70] dark:text-white/80'
                     }`}
                     fill={active ? 'currentColor' : 'none'}
                     fillOpacity={active ? 0.2 : 0}
@@ -283,12 +295,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               }
               return (
                 <Icon
-                  className={`w-[20px] h-[20px] ${
-                    active ? 'text-[#1C1C1E] dark:text-white' : 'text-[#6C6C70] dark:text-white/80'
+                  className={`w-[20px] h-[20px] transition-transform duration-200 ${
+                    active ? 'text-[#1C1C1E] dark:text-white scale-105' : 'text-[#6C6C70] dark:text-white/80'
                   }`}
                 />
               );
             };
+
+            const isAdd = item.key === 'tambah';
 
             return (
               <button
@@ -298,10 +312,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 aria-label={item.label}
                 aria-current={active ? 'page' : undefined}
                 title={item.label}
-                className={`relative flex items-center justify-center h-[44px] min-w-[40px] rounded-full cursor-pointer transition-all duration-200 ease-out active:scale-95 ${
-                  active
-                    ? 'liquid-glass-active-pill text-[#1C1C1E] dark:text-white'
-                    : 'text-[#6C6C70] dark:text-white/80 hover:text-[#1C1C1E] dark:hover:text-white hover:bg-black/[0.05] dark:hover:bg-white/[0.06]'
+                className={`relative z-10 flex items-center justify-center h-[44px] min-w-[40px] rounded-full cursor-pointer transition-all duration-200 active:scale-[0.92] ${
+                  isAdd
+                    ? `bg-gradient-to-br from-[#DD1922] via-[#9F0F16] to-[#6E0A0E] text-white shadow-[0_4px_16px_rgba(159,15,22,0.48),inset_0_1px_0.5px_rgba(255,255,255,0.3)] hover:brightness-110 ${
+                        active ? 'ring-2 ring-white/65' : ''
+                      }`
+                    : active
+                      ? 'text-[#1C1C1E] dark:text-white'
+                      : 'text-[#6C6C70] dark:text-white/80 hover:text-[#1C1C1E] dark:hover:text-white'
                 }`}
               >
                 {renderNavIcon()}

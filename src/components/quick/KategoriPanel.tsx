@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { IOS27Pencil, IOS27Plus, IOS27Trash } from '../ui/IOS27Icon';
 import { useFinance } from '../../context/FinanceContext';
 import {
   ACCOUNT_COLORS,
@@ -108,9 +108,17 @@ export function KategoriPanel() {
               aria-label={`Ikon ${ic}`}
               className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors cursor-pointer ${
                 icon === ic
-                  ? 'accent-soft-bg accent-text border accent-border'
+                  ? 'border border-white/25 text-white'
                   : 'bg-[#1C1C1E] text-[#A1A1A6] hover:text-[#F5F5F7]'
               }`}
+              style={
+                icon === ic
+                  ? {
+                      background: `linear-gradient(155deg, ${color} 0%, ${color}C4 100%)`,
+                      boxShadow: `0 4px 10px ${color}40`,
+                    }
+                  : undefined
+              }
             >
               <CategoryIcon name={ic} className="w-3.5 h-3.5" />
             </button>
@@ -137,7 +145,7 @@ export function KategoriPanel() {
             disabled={saving}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl accent-bg text-white text-xs font-medium cursor-pointer disabled:opacity-50 whitespace-nowrap"
           >
-            <Plus className="w-3.5 h-3.5" />
+            <IOS27Plus className="w-3.5 h-3.5" />
             {editing ? 'Simpan' : 'Tambah'}
           </button>
         </div>
@@ -171,17 +179,17 @@ export function KategoriPanel() {
                     setColor(cat.color);
                   }}
                   aria-label={`Edit ${cat.name}`}
-                  className="w-8 h-8 rounded-lg hover:bg-white/[0.1] text-[#8E8E93] hover:text-[#F5F5F7] flex items-center justify-center cursor-pointer"
+                  className="w-8 h-8 rounded-lg hover:bg-[#0088FF]/15 text-[#0088FF]/85 hover:text-[#0088FF] flex items-center justify-center cursor-pointer"
                 >
-                  <Pencil className="w-3.5 h-3.5" />
+                  <IOS27Pencil className="w-3.5 h-3.5" />
                 </button>
                 <button
                   type="button"
                   onClick={() => void deleteCategory(cat.id)}
                   aria-label={`Hapus ${cat.name}`}
-                  className="w-8 h-8 rounded-lg hover:bg-[#FF453A]/15 text-[#8E8E93] hover:text-[#FF453A] flex items-center justify-center cursor-pointer"
+                  className="w-8 h-8 rounded-lg hover:bg-[#FF453A]/15 text-[#FF453A]/80 hover:text-[#FF453A] flex items-center justify-center cursor-pointer"
                 >
-                  <Trash2 className="w-3.5 h-3.5" />
+                  <IOS27Trash className="w-3.5 h-3.5" />
                 </button>
               </div>
             </div>

@@ -1,7 +1,7 @@
 import React from 'react';
 import type { QuickMenuKey } from '../../types/finance';
 
-// AppleOS SF Symbols inspired rounded squircle container
+// iOS 27 Liquid Glass continuous-curvature squircle container
 export function AppleOSSquircle({
   gradientFrom,
   gradientTo,
@@ -15,14 +15,33 @@ export function AppleOSSquircle({
 }) {
   return (
     <span
-      className={`relative inline-flex items-center justify-center shrink-0 select-none ${sizeClass}`}
+      className={`relative inline-flex items-center justify-center shrink-0 select-none overflow-hidden ${sizeClass}`}
       style={{
-        borderRadius: '26%',
-        background: `linear-gradient(145deg, ${gradientFrom} 0%, ${gradientTo} 100%)`,
-        boxShadow: '0 8px 20px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.35)',
+        borderRadius: '26.5%',
+        background: `linear-gradient(155deg, ${gradientFrom} 0%, ${gradientTo} 100%)`,
+        border: '1px solid rgba(255, 255, 255, 0.34)',
+        boxShadow: `0 10px 22px -6px ${gradientTo}66, inset 0 1px 1px rgba(255, 255, 255, 0.68), inset 0 -1.5px 2px rgba(0, 0, 0, 0.24)`,
       }}
     >
-      <span className="relative z-10 text-white flex items-center justify-center">
+      {/* iOS 27 Liquid Glass diagonal specular refraction */}
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0"
+        style={{
+          background:
+            'linear-gradient(150deg, rgba(255, 255, 255, 0.42) 0%, rgba(255, 255, 255, 0.12) 38%, transparent 58%)',
+        }}
+      />
+      {/* Subtle bottom rim bloom */}
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-1 bottom-0.5 h-1.5 rounded-full opacity-35 blur-[2px]"
+        style={{ background: 'rgba(255, 255, 255, 0.7)' }}
+      />
+      <span
+        className="relative z-10 text-white flex items-center justify-center w-[56%] h-[56%]"
+        style={{ filter: 'drop-shadow(0 1.5px 3px rgba(0, 0, 0, 0.26))' }}
+      >
         {children}
       </span>
     </span>
@@ -35,139 +54,254 @@ export type AppleOSIconName =
   | 'security'
   | 'aset_fisik'
   | 'kewajiban'
+  | 'penyimpanan'
   | 'ekspor'
   | 'seed';
 
 const APPLEOS_GRADIENTS: Record<AppleOSIconName, [string, string]> = {
-  panduan: ['#32ADE6', '#007AFF'],
-  kategori: ['#AF52DE', '#5856D6'],
-  anggota: ['#0A84FF', '#0040DD'],
-  otomatis: ['#30D158', '#248A3D'],
-  hutang_piutang: ['#FF9F0A', '#FF7A00'],
-  anggaran: ['#FF375F', '#D70015'],
-  personalisasi: ['#5E5CE6', '#3634A3'],
-  feedback: ['#FF6482', '#FF2D55'],
-  info: ['#64D2FF', '#0062D2'],
-  security: ['#30D158', '#148232'],
-  aset_fisik: ['#FFD60A', '#C69200'],
-  kewajiban: ['#FF453A', '#B60500'],
-  ekspor: ['#32ADE6', '#0B68C4'],
-  seed: ['#BF5AF2', '#8940C2'],
+  panduan: ['#FFB340', '#FF6B00'],      // Apple Books / Tips Amber-Orange
+  kategori: ['#BF5AF2', '#5856D6'],     // Apple Purple -> Indigo
+  anggota: ['#5AC8FA', '#0088FF'],      // Apple Sky Cyan -> System Blue
+  otomatis: ['#2CE6C8', '#009E96'],     // Apple Mint-Teal
+  hutang_piutang: ['#FF8A3D', '#E8440A'], // Apple Coral-Tangerine
+  anggaran: ['#FF4F7B', '#D7003A'],     // Apple Fitness Crimson-Pink
+  personalisasi: ['#7D7AFF', '#4438CA'], // Apple Iris-Indigo
+  feedback: ['#FF6496', '#E01850'],     // Apple Heart Rose-Pink
+  info: ['#64D2FF', '#0070E0'],         // Apple Account Sky-Azure
+  security: ['#34C759', '#198C3C'],     // Apple Security System Green
+  aset_fisik: ['#FFE042', '#D48C00'],   // Apple Bullion Gold
+  kewajiban: ['#FF453A', '#C91D14'],    // Apple Wallet System Red
+  penyimpanan: ['#5AC8FA', '#007AFF'],  // Apple Storage / iCloud Sky-Blue
+  ekspor: ['#5AC8FA', '#0088FF'],       // Apple Files / AirDrop Cyan-Blue
+  seed: ['#CA72FF', '#7B32D0'],         // Apple Developer Royal Purple
 };
 
 export function AppleOSAppIcon({
   name,
   sizeClass = 'w-11 h-11',
+  tone = 'default',
 }: {
   name: AppleOSIconName;
   sizeClass?: string;
+  tone?: 'default' | 'gray';
 }) {
-  const [from, to] = APPLEOS_GRADIENTS[name];
+  const [defaultFrom, defaultTo] = APPLEOS_GRADIENTS[name];
+  const from = tone === 'gray' ? '#98989D' : defaultFrom;
+  const to = tone === 'gray' ? '#636366' : defaultTo;
 
   const renderGlyph = () => {
     switch (name) {
       case 'panduan':
         return (
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5">
-            <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1-2.5-2.5Z" />
-            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z" />
-            <path d="M8 7h8" />
-            <path d="M8 11h6" />
+          <svg viewBox="0 0 24 24" fill="none" className="w-full h-full">
+            <path
+              d="M3.5 5.5C3.5 4.1 4.6 3 6 3h5.5v16.5H6c-1.4 0-2.5.7-2.5 1.5V5.5z"
+              fill="#FFFFFF"
+            />
+            <path
+              d="M20.5 5.5C20.5 4.1 19.4 3 18 3h-5.5v16.5H18c1.4 0 2.5.7 2.5 1.5V5.5z"
+              fill="#FFFFFF"
+              fillOpacity="0.62"
+            />
+            <path d="M14.8 3h3.2v7.8l-1.6-1.2-1.6 1.2V3z" fill="#FFE566" />
           </svg>
         );
       case 'kategori':
         return (
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5">
-            <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82Z" />
-            <line x1="7" y1="7" x2="7.01" y2="7" />
+          <svg viewBox="0 0 24 24" fill="none" className="w-full h-full">
+            <path
+              d="M9.5 3.5H18a2.5 2.5 0 0 1 2.5 2.5v8.5L13 21.5 5.5 14l4-10.5z"
+              fill="#FFFFFF"
+              fillOpacity="0.45"
+            />
+            <path
+              d="M3.5 5.5A2 2 0 0 1 5.5 3.5h5.8c.7 0 1.4.3 1.9.8l7 7a2.2 2.2 0 0 1 0 3.1l-4.8 4.8a2.2 2.2 0 0 1-3.1 0l-7-7c-.5-.5-.8-1.2-.8-1.9V5.5z"
+              fill="#FFFFFF"
+            />
+            <circle cx="8.2" cy="8.2" r="1.65" fill={to} />
           </svg>
         );
       case 'anggota':
         return (
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5">
-            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
-            <circle cx="9" cy="7" r="4" />
-            <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
-            <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+          <svg viewBox="0 0 24 24" fill="none" className="w-full h-full">
+            <circle cx="16.5" cy="8.2" r="3.1" fill="#FFFFFF" fillOpacity="0.58" />
+            <path
+              d="M12.2 19.5c0-2.9 2.1-4.8 4.8-4.8s4.5 1.9 4.5 4.8v.5h-9.3v-.5z"
+              fill="#FFFFFF"
+              fillOpacity="0.58"
+            />
+            <circle cx="9.2" cy="7.5" r="3.8" fill="#FFFFFF" />
+            <path
+              d="M2.8 19.8c0-3.6 2.8-6 6.4-6s6.4 2.4 6.4 6v.7H2.8v-.7z"
+              fill="#FFFFFF"
+            />
           </svg>
         );
       case 'otomatis':
         return (
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5">
-            <path d="M21.5 2v6h-6" />
-            <path d="M21.34 15.57a10 10 0 1 1-.57-8.38l5.73-5.73" />
+          <svg viewBox="0 0 24 24" fill="none" className="w-full h-full">
+            <path
+              d="M4.8 10.4A7.6 7.6 0 0 1 17.5 6.8"
+              stroke="#FFFFFF"
+              strokeWidth="2.8"
+              strokeLinecap="round"
+            />
+            <path d="M18.6 3.5v4.8h-4.8l4.8-4.8z" fill="#FFFFFF" />
+            <path
+              d="M19.2 13.6A7.6 7.6 0 0 1 6.5 17.2"
+              stroke="#FFFFFF"
+              strokeOpacity="0.72"
+              strokeWidth="2.8"
+              strokeLinecap="round"
+            />
+            <path d="M5.4 20.5v-4.8h4.8l-4.8 4.8z" fill="#FFFFFF" fillOpacity="0.72" />
+            <circle cx="12" cy="12" r="2.3" fill="#FFF394" />
           </svg>
         );
       case 'hutang_piutang':
         return (
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5">
-            <line x1="12" y1="1" x2="12" y2="23" />
-            <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
+          <svg viewBox="0 0 24 24" fill="none" className="w-full h-full">
+            <rect x="3" y="6.5" width="18" height="11" rx="3" fill="#FFFFFF" fillOpacity="0.38" />
+            <rect x="2.5" y="5" width="19" height="12" rx="3.2" fill="#FFFFFF" />
+            <circle cx="12" cy="11" r="3" fill={to} />
+            <circle cx="6.2" cy="11" r="1.1" fill={to} fillOpacity="0.55" />
+            <circle cx="17.8" cy="11" r="1.1" fill={to} fillOpacity="0.55" />
+            <rect x="6" y="18.2" width="12" height="2.2" rx="1.1" fill="#FFFFFF" fillOpacity="0.82" />
           </svg>
         );
       case 'anggaran':
         return (
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5">
-            <circle cx="12" cy="12" r="10" />
-            <circle cx="12" cy="12" r="6" />
-            <circle cx="12" cy="12" r="2" />
+          <svg viewBox="0 0 24 24" fill="none" className="w-full h-full">
+            <circle cx="12" cy="12" r="9.5" fill="#FFFFFF" />
+            <circle cx="12" cy="12" r="6" fill={to} fillOpacity="0.75" />
+            <circle cx="12" cy="12" r="3" fill="#FFFFFF" />
+            <path d="M12 12L20 4" stroke="#FFE566" strokeWidth="2.4" strokeLinecap="round" />
+            <circle cx="12" cy="12" r="1.6" fill="#FFE566" />
           </svg>
         );
       case 'personalisasi':
         return (
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5">
-            <circle cx="12" cy="12" r="3" />
-            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
+          <svg viewBox="0 0 24 24" fill="none" className="w-full h-full">
+            <path
+              d="M12 2.8C6.9 2.8 2.8 6.8 2.8 11.8c0 4.8 3.7 8.6 8.4 8.6 1.3 0 2.2-.9 2.2-2.1 0-.6-.2-1.1-.6-1.5-.3-.4-.5-.9-.5-1.4 0-1.2 1-2.1 2.2-2.1h2.4c2.7 0 4.8-2 4.8-4.6C21.7 5.3 17.5 2.8 12 2.8z"
+              fill="#FFFFFF"
+            />
+            <circle cx="7" cy="10.5" r="1.65" fill="#FF3B30" />
+            <circle cx="10" cy="6.6" r="1.65" fill="#FFCC00" />
+            <circle cx="14.8" cy="6.6" r="1.65" fill="#34C759" />
+            <circle cx="17.5" cy="10" r="1.65" fill="#32ADE6" />
           </svg>
         );
       case 'feedback':
         return (
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5">
-            <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />
+          <svg viewBox="0 0 24 24" fill="none" className="w-full h-full">
+            <path
+              d="M3.5 6.8A3.3 3.3 0 0 1 6.8 3.5h10.4a3.3 3.3 0 0 1 3.3 3.3v7.4a3.3 3.3 0 0 1-3.3 3.3H10L5.5 21v-3.5h1.3A3.3 3.3 0 0 1 3.5 14.2V6.8z"
+              fill="#FFFFFF"
+            />
+            <path
+              d="M12 14.2s-4-2.5-4-5.2c0-1.3 1-2.3 2.2-2.3.8 0 1.4.4 1.8 1.1.4-.7 1-1.1 1.8-1.1 1.2 0 2.2 1 2.2 2.3 0 2.7-4 5.2-4 5.2z"
+              fill={to}
+            />
           </svg>
         );
       case 'info':
         return (
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5">
-            <circle cx="12" cy="12" r="10" />
-            <line x1="12" y1="16" x2="12" y2="12" />
-            <line x1="12" y1="8" x2="12.01" y2="8" />
+          <svg viewBox="0 0 24 24" fill="none" className="w-full h-full">
+            <rect x="2.5" y="4.5" width="19" height="15" rx="3.8" fill="#FFFFFF" />
+            <circle cx="8.4" cy="10.4" r="2.2" fill={to} />
+            <path d="M5 16c.5-1.9 1.8-2.8 3.4-2.8s2.9.9 3.4 2.8H5z" fill={to} />
+            <rect x="13.5" y="9" width="5.2" height="2" rx="1" fill={to} fillOpacity="0.65" />
+            <rect x="13.5" y="13" width="4" height="2" rx="1" fill={to} fillOpacity="0.45" />
           </svg>
         );
       case 'security':
         return (
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5">
-            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+          <svg viewBox="0 0 24 24" fill="none" className="w-full h-full">
+            <path
+              d="M12 2.2l8.5 3.6v6c0 5.4-3.6 9.5-8.5 11-4.9-1.5-8.5-5.6-8.5-11v-6L12 2.2z"
+              fill="#FFFFFF"
+            />
+            <path
+              d="M8.5 12.2l2.4 2.4 4.8-5"
+              stroke={to}
+              strokeWidth="2.6"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
           </svg>
         );
       case 'aset_fisik':
         return (
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5">
-            <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
-            <polyline points="9 22 9 12 15 12 15 22" />
+          <svg viewBox="0 0 24 24" fill="none" className="w-full h-full">
+            <path
+              d="M14 9.5h5.2c1 0 1.8.8 1.8 1.8V20H14V9.5z"
+              fill="#FFFFFF"
+              fillOpacity="0.62"
+            />
+            <rect x="3.5" y="3.5" width="11.5" height="16.5" rx="2.5" fill="#FFFFFF" />
+            <rect x="6.5" y="6.8" width="2.2" height="2.2" rx="0.5" fill={to} />
+            <rect x="10" y="6.8" width="2.2" height="2.2" rx="0.5" fill={to} />
+            <rect x="6.5" y="10.8" width="2.2" height="2.2" rx="0.5" fill={to} />
+            <rect x="10" y="10.8" width="2.2" height="2.2" rx="0.5" fill={to} />
+            <rect x="7.8" y="15.2" width="3" height="4.8" rx="0.9" fill={to} />
           </svg>
         );
       case 'kewajiban':
         return (
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5">
-            <rect x="1" y="4" width="22" height="16" rx="2" ry="2" />
-            <line x1="1" y1="10" x2="23" y2="10" />
+          <svg viewBox="0 0 24 24" fill="none" className="w-full h-full">
+            <rect x="2.5" y="4.8" width="19" height="14.4" rx="3.4" fill="#FFFFFF" />
+            <rect x="2.5" y="8.2" width="19" height="3.2" fill={to} fillOpacity="0.55" />
+            <rect x="5.5" y="14" width="5.5" height="2.2" rx="1" fill={to} />
+          </svg>
+        );
+      case 'penyimpanan':
+        return (
+          <svg viewBox="0 0 24 24" fill="none" className="w-full h-full">
+            <path
+              d="M4.2 12.8l2-6.3A2.4 2.4 0 0 1 8.5 4.8h7a2.4 2.4 0 0 1 2.3 1.7l2 6.3H4.2z"
+              fill="#FFFFFF"
+              fillOpacity="0.65"
+            />
+            <rect x="3" y="12.2" width="18" height="7" rx="2.6" fill="#FFFFFF" />
+            <rect x="5.8" y="14.7" width="6.2" height="2" rx="1" fill={to} fillOpacity="0.75" />
+            <circle cx="17.2" cy="15.7" r="1.25" fill={to} />
           </svg>
         );
       case 'ekspor':
         return (
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5">
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-            <polyline points="7 10 12 15 17 10" />
-            <line x1="12" y1="15" x2="12" y2="3" />
+          <svg viewBox="0 0 24 24" fill="none" className="w-full h-full">
+            <path d="M12 3.2v11.5" stroke="#FFFFFF" strokeWidth="2.8" strokeLinecap="round" />
+            <path
+              d="M7.6 10.6L12 15l4.4-4.4"
+              stroke="#FFFFFF"
+              strokeWidth="2.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+            <path
+              d="M4.2 15.8v2.5A2.5 2.5 0 0 0 6.7 20.8h10.6a2.5 2.5 0 0 0 2.5-2.5v-2.5"
+              stroke="#FFFFFF"
+              strokeOpacity="0.72"
+              strokeWidth="2.6"
+              strokeLinecap="round"
+            />
           </svg>
         );
       case 'seed':
         return (
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5">
-            <ellipse cx="12" cy="5" rx="9" ry="3" />
-            <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3" />
-            <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5" />
+          <svg viewBox="0 0 24 24" fill="none" className="w-full h-full">
+            <ellipse cx="12" cy="6.2" rx="8" ry="3.2" fill="#FFFFFF" />
+            <path
+              d="M4 6.2v5.4c0 1.8 3.6 3.2 8 3.2s8-1.4 8-3.2V6.2"
+              fill="#FFFFFF"
+              fillOpacity="0.65"
+            />
+            <path
+              d="M4 11.8v5.8c0 1.8 3.6 3.2 8 3.2s8-1.4 8-3.2v-5.8"
+              fill="#FFFFFF"
+              fillOpacity="0.88"
+            />
           </svg>
         );
     }
@@ -181,7 +315,6 @@ export function AppleOSAppIcon({
 }
 
 export function AppleOSCategoryBadge({
-  iconName,
   color,
   sizeClass = 'w-10 h-10',
 }: {
@@ -191,16 +324,25 @@ export function AppleOSCategoryBadge({
 }) {
   return (
     <span
-      className={`${sizeClass} flex items-center justify-center text-white shrink-0 shadow-sm`}
+      className={`${sizeClass} relative overflow-hidden flex items-center justify-center text-white shrink-0`}
       style={{
-        borderRadius: '26%',
-        background: `linear-gradient(145deg, ${color} 0%, ${color}DD 100%)`,
-        boxShadow: `0 4px 12px ${color}40, inset 0 1px 0 rgba(255,255,255,0.35)`,
+        borderRadius: '26.5%',
+        background: `linear-gradient(155deg, ${color} 0%, ${color}C4 100%)`,
+        border: '1px solid rgba(255, 255, 255, 0.34)',
+        boxShadow: `0 6px 14px ${color}4D, inset 0 1px 1px rgba(255,255,255,0.62), inset 0 -1px 1.5px rgba(0,0,0,0.2)`,
       }}
     >
-      <span className="w-4 h-4 flex items-center justify-center">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4">
-          <circle cx="12" cy="12" r="8" />
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0"
+        style={{
+          background:
+            'linear-gradient(150deg, rgba(255,255,255,0.4) 0%, rgba(255,255,255,0.1) 40%, transparent 58%)',
+        }}
+      />
+      <span className="relative z-10 w-4 h-4 flex items-center justify-center">
+        <svg viewBox="0 0 24 24" fill="currentColor" className="w-4 h-4">
+          <circle cx="12" cy="12" r="7" fillOpacity="0.9" />
         </svg>
       </span>
     </span>

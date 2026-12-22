@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Send, Star } from 'lucide-react';
+import { IOS27Send, IOS27Star } from '../ui/IOS27Icon';
 import { useFinance } from '../../context/FinanceContext';
 import {
   FEEDBACK_TOPIC_LABELS,
@@ -43,9 +43,9 @@ export function FeedbackPanel() {
                 aria-label={`Nilai ${star} bintang`}
                 className="w-10 h-10 rounded-xl bg-[#242426] hover:bg-[#2C2C2E] flex items-center justify-center transition-colors cursor-pointer"
               >
-                <Star
+                <IOS27Star
                   className={`w-5 h-5 ${
-                    star <= rating ? 'fill-[#FF9F0A] text-[#FF9F0A]' : 'text-[#48484A]'
+                    star <= rating ? 'text-[#FFCC00]' : 'text-[#48484A]'
                   }`}
                 />
               </button>
@@ -97,7 +97,7 @@ export function FeedbackPanel() {
           disabled={submitting}
           className="w-full h-11 rounded-xl accent-bg text-white text-sm font-medium flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
         >
-          <Send className="w-4 h-4" />
+          <IOS27Send className="w-4 h-4" />
           <span>{submitting ? 'Mengirim...' : 'Kirim Feedback'}</span>
         </button>
       </form>

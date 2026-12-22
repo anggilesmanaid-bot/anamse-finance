@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Play, Plus, Trash2 } from 'lucide-react';
+import { IOS27Play, IOS27Plus, IOS27Trash } from '../ui/IOS27Icon';
 import { useFinance } from '../../context/FinanceContext';
 import { formatCurrency, formatDateID, todayISO } from '../../lib/format';
 import {
@@ -161,7 +161,7 @@ export function OtomatisPanel() {
             disabled={saving}
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl accent-bg text-white text-xs font-medium cursor-pointer disabled:opacity-50 whitespace-nowrap"
           >
-            <Plus className="w-3.5 h-3.5" />
+            <IOS27Plus className="w-3.5 h-3.5" />
             Simpan
           </button>
         </div>
@@ -198,7 +198,7 @@ export function OtomatisPanel() {
                     onClick={() => void runRecurringNow(r)}
                     className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg accent-soft-bg accent-text text-xs font-medium cursor-pointer whitespace-nowrap"
                   >
-                    <Play className="w-3 h-3" />
+                    <IOS27Play className="w-3 h-3" />
                     Catat
                   </button>
                   <button
@@ -215,9 +215,9 @@ export function OtomatisPanel() {
                     type="button"
                     onClick={() => void deleteRecurring(r.id)}
                     aria-label={`Hapus ${r.title}`}
-                    className="w-8 h-8 rounded-lg hover:bg-[#FF453A]/15 text-[#8E8E93] hover:text-[#FF453A] flex items-center justify-center cursor-pointer"
+                    className="w-8 h-8 rounded-lg hover:bg-[#FF453A]/15 text-[#FF453A]/80 hover:text-[#FF453A] flex items-center justify-center cursor-pointer"
                   >
-                    <Trash2 className="w-3.5 h-3.5" />
+                    <IOS27Trash className="w-3.5 h-3.5" />
                   </button>
                 </div>
               </div>

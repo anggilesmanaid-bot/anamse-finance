@@ -1,6 +1,6 @@
-import { Check, Moon, Sun } from 'lucide-react';
+import { IOS27Check, IOS27Moon, IOS27Sun } from '../ui/IOS27Icon';
 import { useFinance } from '../../context/FinanceContext';
-import { ACCENT_OPTIONS, type CurrencyCode, type ThemeMode } from '../../types/finance';
+import { type CurrencyCode, type ThemeMode } from '../../types/finance';
 
 export function PersonalisasiPanel() {
   const { profile, updatePreferences, showToast } = useFinance();
@@ -8,11 +8,6 @@ export function PersonalisasiPanel() {
   const handleThemeMode = async (themeMode: ThemeMode) => {
     await updatePreferences({ themeMode });
     showToast(`Mode tampilan diubah ke ${themeMode === 'light' ? 'Terang' : 'Gelap'}`, 'info');
-  };
-
-  const handleAccent = async (accent: typeof profile.accentColor) => {
-    await updatePreferences({ accentColor: accent });
-    showToast('Warna aksen diperbarui', 'info');
   };
 
   const handleCurrency = async (currency: CurrencyCode) => {
@@ -33,8 +28,8 @@ export function PersonalisasiPanel() {
         <div className="grid grid-cols-2 gap-2.5">
           {(
             [
-              { key: 'dark' as const, label: 'Gelap', desc: 'OLED Dark', Icon: Moon },
-              { key: 'light' as const, label: 'Terang', desc: 'Clean Light', Icon: Sun },
+              { key: 'dark' as const, label: 'Gelap', desc: 'OLED Dark', Icon: IOS27Moon },
+              { key: 'light' as const, label: 'Terang', desc: 'Clean Light', Icon: IOS27Sun },
             ]
           ).map(({ key, label, desc, Icon }) => {
             const active = profile.themeMode === key;
@@ -50,10 +45,14 @@ export function PersonalisasiPanel() {
                 }`}
               >
                 <span
-                  className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
-                    active
-                      ? 'accent-bg text-white'
-                      : 'bg-white/[0.08] text-[#A1A1A6]'
+                  className={`w-9 h-9 rounded-[26.5%] flex items-center justify-center shrink-0 border ${
+                    key === 'dark'
+                      ? active
+                        ? 'bg-[#5856D6] border-white/30 text-white shadow-sm'
+                        : 'bg-[#5856D6]/18 border-[#5856D6]/30 text-[#7D7AFF]'
+                      : active
+                        ? 'bg-[#FF9500] border-white/30 text-white shadow-sm'
+                        : 'bg-[#FF9500]/18 border-[#FF9500]/30 text-[#FF9F0A]'
                   }`}
                 >
                   <Icon className="w-4 h-4" />
@@ -64,42 +63,7 @@ export function PersonalisasiPanel() {
                   </p>
                   <p className="text-[11px] text-[#8E8E93] mt-0.5">{desc}</p>
                 </div>
-                {active && <Check className="w-4 h-4 accent-text shrink-0" />}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Accent Color Swatches */}
-      <div className="space-y-3 pt-4 border-t border-white/[0.08]">
-        <div>
-          <h3 className="text-sm font-semibold text-[#F5F5F7]">Warna Aksen</h3>
-          <p className="text-xs text-[#8E8E93] mt-0.5">
-            Pilih warna tombol dan sorotan aktif bernuansa AppleOS.
-          </p>
-        </div>
-        <div className="grid grid-cols-3 sm:grid-cols-6 gap-2.5">
-          {ACCENT_OPTIONS.map((opt) => {
-            const active = profile.accentColor === opt.key;
-            return (
-              <button
-                key={opt.key}
-                type="button"
-                onClick={() => void handleAccent(opt.key)}
-                className={`rounded-2xl p-3 flex flex-col items-center gap-2 border transition-colors cursor-pointer ${
-                  active
-                    ? 'bg-white/[0.08] border-white/25'
-                    : 'bg-[#242426] border-transparent hover:bg-white/[0.06]'
-                }`}
-              >
-                <span
-                  className="w-8 h-8 rounded-full flex items-center justify-center text-white"
-                  style={{ backgroundColor: opt.hex }}
-                >
-                  {active && <Check className="w-4 h-4" />}
-                </span>
-                <span className="text-[11px] font-medium text-[#F5F5F7]">{opt.label}</span>
+                {active && <IOS27Check className="w-4 h-4 accent-text shrink-0" />}
               </button>
             );
           })}

@@ -1,38 +1,51 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowLeft,
-  Banknote,
-  Building2,
-  Calendar,
-  ChevronRight,
-  CreditCard,
-  History,
-  Pencil,
-  Plus,
-  PlusCircle,
-  SlidersHorizontal,
-  Trash2,
-  UserRound,
-} from 'lucide-react';
+  IOS27AlertTriangle,
+  IOS27ArrowLeft,
+  IOS27Banknote,
+  IOS27Building,
+  IOS27Calendar,
+  IOS27Camera,
+  IOS27CheckCheck,
+  IOS27ChevronRight,
+  IOS27CreditCard,
+  IOS27Download,
+  IOS27HardDrive,
+  IOS27History,
+  IOS27Pencil,
+  IOS27Plus,
+  IOS27PlusCircle,
+  IOS27RotateCcw,
+  IOS27Sliders,
+  IOS27Trash,
+  IOS27Upload,
+  IOS27UserRound,
+  IOS27X,
+} from '../ui/IOS27Icon';
 import { AppleOSAppIcon } from '../ui/AppleOSIcon';
 import { useFinance } from '../../context/FinanceContext';
 import {
+  exportBackupJSON,
   exportTransactionsCSV,
   formatCurrency,
   formatDateID,
+  formatMonthLong,
   sanitizeIdSegment,
   todayISO,
 } from '../../lib/format';
 import {
   ACCOUNT_COLORS,
   FIELD_LIMITS,
+  type ArtaBackupPayload,
   type DebtInstallmentEntry,
   type FinanceAccount,
   type LiabilityDebtKind,
+  type ProfileSubView,
 } from '../../types/finance';
 import { Modal } from '../ui/Modal';
+import { SecurityView } from './SecurityView';
+import { useSecurity } from '../../context/SecurityContext';
 
-type ProfileAccountSubView = 'aset_fisik' | 'kewajiban';
 type LiabilityActionTab = 'bayar' | 'tambah' | 'sesuaikan' | null;
 
 function getLiabilityMetrics(item: FinanceAccount) {
@@ -47,6 +60,66 @@ function getLiabilityMetrics(item: FinanceAccount) {
   return { debtKind, principal, paid, remaining, pct };
 }
 
+function AssetPhotoThumb({
+  photoURL,
+  name,
+  color,
+  FallbackIcon,
+  className = 'w-11 h-11',
+  iconClassName = 'w-5 h-5',
+}: {
+  photoURL?: string;
+  name: string;
+  color: string;
+  FallbackIcon: React.ComponentType<{ className?: string }>;
+  className?: string;
+  iconClassName?: string;
+}) {
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [photoURL]);
+
+  if (photoURL && !failed) {
+    return (
+      <span
+        className={`relative overflow-hidden ${className} shrink-0 border border-white/[0.18] bg-[#242426] block shadow-[0_6px_14px_rgba(0,0,0,0.28)]`}
+        style={{ borderRadius: '24%' }}
+      >
+        <img
+          src={photoURL}
+          alt={name}
+          onError={() => setFailed(true)}
+          className="w-full h-full object-cover"
+        />
+      </span>
+    );
+  }
+
+  return (
+    <span
+      className={`relative overflow-hidden ${className} flex items-center justify-center shrink-0 text-white`}
+      style={{
+        borderRadius: '26.5%',
+        background: `linear-gradient(160deg, ${color}F2 0%, ${color}B8 100%)`,
+        border: '1px solid rgba(255,255,255,0.28)',
+        boxShadow: `0 6px 14px ${color}40, inset 0 1px 1px rgba(255,255,255,0.52), inset 0 -1px 1px rgba(0,0,0,0.22)`,
+      }}
+    >
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0"
+        style={{
+          background:
+            'linear-gradient(145deg, rgba(255,255,255,0.34) 0%, rgba(255,255,255,0.06) 44%, rgba(255,255,255,0) 60%)',
+        }}
+      />
+      <FallbackIcon className={`relative z-10 ${iconClassName} drop-shadow-[0_1px_2px_rgba(0,0,0,0.28)]`} />
+    </span>
+  );
+}
+
 export function ProfileView() {
   const {
     user,
@@ -55,22 +128,44 @@ export function ProfileView() {
     accounts,
     transactions,
     debts,
+    categories,
+    members,
+    recurring,
+    budgets,
     netWorth,
     totalAsetFisik,
-    totalKewajibanAkun,
+    totalKewajiban,
+    totalPiutang,
+    profileSubView,
+    openProfileSubView,
+    closeProfileSubView,
     signInGoogle,
     signOutUser,
     updatePreferences,
     seedDemoData,
+    resetAllData,
+    restoreBackupData,
     saveAccount,
+    sellPhysicalAsset,
     deleteAccount,
+    recordDebtPayment,
+    deleteDebt,
     openQuickMenu,
     showToast,
   } = useFinance();
 
+  const { anyLockEnabled, openLoginScreen } = useSecurity();
   const [infoOpen, setInfoOpen] = useState(false);
-  const [securityOpen, setSecurityOpen] = useState(false);
-  const [activeSubView, setActiveSubView] = useState<ProfileAccountSubView | null>(null);
+  const activeSubView = profileSubView;
+
+  // Penyimpanan (Mutasi, Backup & Reset) state
+  const [mutasiMonth, setMutasiMonth] = useState<string>('all');
+  const [mutasiType, setMutasiType] = useState<'semua' | 'pemasukan' | 'pengeluaran'>('semua');
+  const [mutasiAccount, setMutasiAccount] = useState<string>('all');
+  const [resetConfirmMode, setResetConfirmMode] = useState<'empty' | 'demo' | null>(null);
+  const [resetting, setResetting] = useState(false);
+  const [restoring, setRestoring] = useState(false);
+  const backupInputRef = useRef<HTMLInputElement>(null);
   const [itemModalOpen, setItemModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<FinanceAccount | null>(null);
   const [itemName, setItemName] = useState('');
@@ -78,9 +173,19 @@ export function ProfileView() {
   const [itemBalance, setItemBalance] = useState('');
   const [itemNote, setItemNote] = useState('');
   const [itemColor, setItemColor] = useState(ACCOUNT_COLORS[3]);
+  const [itemPhotoURL, setItemPhotoURL] = useState('');
+  const [itemPhotoFailed, setItemPhotoFailed] = useState(false);
+  const [uploadingAssetPhoto, setUploadingAssetPhoto] = useState(false);
+  const assetPhotoInputRef = useRef<HTMLInputElement>(null);
   const [itemDebtKind, setItemDebtKind] = useState<LiabilityDebtKind>('utang');
   const [itemDueDate, setItemDueDate] = useState('');
   const [savingItem, setSavingItem] = useState(false);
+  const [assetModalMode, setAssetModalMode] = useState<'form' | 'sell'>('form');
+  const [sellPrice, setSellPrice] = useState('');
+  const [sellTargetAccountId, setSellTargetAccountId] = useState('');
+  const [sellDate, setSellDate] = useState(todayISO());
+  const [sellNote, setSellNote] = useState('');
+  const [sellingAsset, setSellingAsset] = useState(false);
 
   // Kewajiban detail popup state
   const [selectedLiabilityId, setSelectedLiabilityId] = useState<string | null>(null);
@@ -108,6 +213,9 @@ export function ProfileView() {
   const [saving, setSaving] = useState(false);
   const [seeding, setSeeding] = useState(false);
   const [imgFailed, setImgFailed] = useState(false);
+  const [modalImgFailed, setModalImgFailed] = useState(false);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const photoInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     setDisplayName(profile.displayName);
@@ -115,6 +223,8 @@ export function ProfileView() {
     setPhotoURL(profile.photoURL || user?.photoURL || '');
     setPhoneNumber(profile.phoneNumber || '');
     setEmail(profile.email || user?.email || '');
+    setImgFailed(false);
+    setModalImgFailed(false);
   }, [profile.displayName, profile.monthlyTarget, profile.photoURL, profile.phoneNumber, profile.email, user]);
 
   const physicalAssets = useMemo(
@@ -127,14 +237,6 @@ export function ProfileView() {
     [accounts]
   );
 
-  const totalPiutangLiability = useMemo(
-    () =>
-      liabilityAccounts
-        .filter((a) => a.debtKind === 'piutang')
-        .reduce((sum, a) => sum + getLiabilityMetrics(a).remaining, 0),
-    [liabilityAccounts]
-  );
-
   const selectedLiability = useMemo(
     () =>
       selectedLiabilityId
@@ -143,15 +245,23 @@ export function ProfileView() {
     [liabilityAccounts, selectedLiabilityId]
   );
 
-  const openAddSubItem = (kind: ProfileAccountSubView) => {
+  const liquidAccounts = useMemo(
+    () => accounts.filter((a) => a.kind === 'rekening' || a.kind === 'tabungan'),
+    [accounts]
+  );
+
+  const openAddSubItem = (kind: ProfileSubView) => {
     setEditingItem(null);
     setItemName('');
     setItemInstitution('');
     setItemBalance('');
     setItemNote('');
+    setItemPhotoURL('');
+    setItemPhotoFailed(false);
     setItemDebtKind('utang');
     setItemDueDate('');
     setItemColor(kind === 'kewajiban' ? ACCOUNT_COLORS[4] : ACCOUNT_COLORS[3]);
+    setAssetModalMode('form');
     setItemModalOpen(true);
   };
 
@@ -161,10 +271,119 @@ export function ProfileView() {
     setItemInstitution(item.institution);
     setItemBalance(String(item.balance));
     setItemNote(item.note);
+    setItemPhotoURL(item.photoURL || '');
+    setItemPhotoFailed(false);
     setItemDebtKind(item.debtKind === 'piutang' ? 'piutang' : 'utang');
     setItemDueDate(item.dueDate || '');
     setItemColor(item.color);
+    setAssetModalMode('form');
     setItemModalOpen(true);
+  };
+
+  const handleOpenSellAsset = () => {
+    if (!editingItem) return;
+    setSellPrice(editingItem.balance > 0 ? String(editingItem.balance) : '');
+    setSellTargetAccountId(liquidAccounts[0]?.id || '');
+    setSellDate(todayISO());
+    setSellNote('');
+    setAssetModalMode('sell');
+  };
+
+  const handleAssetPhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    if (!file.type.startsWith('image/')) {
+      showToast('Pilih file gambar (JPG, PNG, atau WebP)', 'error');
+      return;
+    }
+    if (file.size > 6 * 1024 * 1024) {
+      showToast('Ukuran foto maksimal 6 MB', 'error');
+      return;
+    }
+
+    setUploadingAssetPhoto(true);
+    try {
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const objectUrl = URL.createObjectURL(file);
+        const img = new Image();
+        img.onload = () => {
+          URL.revokeObjectURL(objectUrl);
+          try {
+            const attempts: Array<{ maxDim: number; quality: number }> = [
+              { maxDim: 560, quality: 0.8 },
+              { maxDim: 460, quality: 0.68 },
+              { maxDim: 360, quality: 0.56 },
+              { maxDim: 280, quality: 0.45 },
+            ];
+            let result = '';
+            for (const step of attempts) {
+              const scale = Math.min(1, step.maxDim / Math.max(img.width || 1, img.height || 1));
+              const targetW = Math.max(1, Math.round((img.width || step.maxDim) * scale));
+              const targetH = Math.max(1, Math.round((img.height || step.maxDim) * scale));
+              const canvas = document.createElement('canvas');
+              canvas.width = targetW;
+              canvas.height = targetH;
+              const ctx = canvas.getContext('2d');
+              if (!ctx) {
+                reject(new Error('Canvas context unavailable'));
+                return;
+              }
+              ctx.drawImage(img, 0, 0, targetW, targetH);
+              result = canvas.toDataURL('image/jpeg', step.quality);
+              if (result.length <= FIELD_LIMITS.photoURL) break;
+            }
+            resolve(result);
+          } catch (err) {
+            reject(err);
+          }
+        };
+        img.onerror = () => {
+          URL.revokeObjectURL(objectUrl);
+          reject(new Error('Failed to load image'));
+        };
+        img.src = objectUrl;
+      });
+
+      if (dataUrl.length > FIELD_LIMITS.photoURL) {
+        showToast('Ukuran hasil foto terlalu besar, pilih gambar lain', 'error');
+        return;
+      }
+
+      setItemPhotoURL(dataUrl);
+      setItemPhotoFailed(false);
+    } catch {
+      showToast('Gagal memproses foto aset', 'error');
+    } finally {
+      setUploadingAssetPhoto(false);
+    }
+  };
+
+  const handleConfirmSellAsset = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingItem) return;
+    const price = Math.max(0, Number(sellPrice.replace(/[^\d.]/g, '')) || 0);
+    if (price <= 0) {
+      showToast('Masukkan harga jual yang valid', 'error');
+      return;
+    }
+    setSellingAsset(true);
+    try {
+      const ok = await sellPhysicalAsset({
+        assetId: editingItem.id,
+        salePrice: price,
+        targetAccountId: sellTargetAccountId || undefined,
+        date: sellDate,
+        note: sellNote,
+      });
+      if (ok) {
+        setAssetModalMode('form');
+        setItemModalOpen(false);
+      }
+    } finally {
+      setSellingAsset(false);
+    }
   };
 
   const openLiabilityDetail = (item: FinanceAccount) => {
@@ -212,7 +431,7 @@ export function ProfileView() {
 
   const handleSaveSubItem = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!activeSubView || !itemName.trim()) return;
+    if ((activeSubView !== 'aset_fisik' && activeSubView !== 'kewajiban') || !itemName.trim()) return;
     setSavingItem(true);
     try {
       const amount = Math.max(0, Number(itemBalance.replace(/[^\d.]/g, '')) || 0);
@@ -237,13 +456,14 @@ export function ProfileView() {
       } else {
         await saveAccount(
           {
-            kind: activeSubView,
+            kind: 'aset_fisik',
             name: itemName.trim(),
             institution: itemInstitution.trim(),
             accountNumber: '',
             balance: amount,
             note: itemNote.trim(),
             color: itemColor,
+            photoURL: itemPhotoURL,
           },
           editingItem?.id
         );
@@ -438,7 +658,126 @@ export function ProfileView() {
       return;
     }
     exportTransactionsCSV(transactions);
-    showToast('Backup CSV berhasil diunduh', 'success');
+    showToast('Mutasi CSV berhasil diunduh', 'success');
+  };
+
+  const handleDownloadFullBackup = () => {
+    const payload: ArtaBackupPayload = {
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      profile: {
+        accentColor: profile.accentColor,
+        themeMode: profile.themeMode,
+        currency: profile.currency,
+        monthlyTarget: profile.monthlyTarget,
+        compactNumbers: profile.compactNumbers,
+      },
+      accounts,
+      debts,
+      transactions,
+      categories,
+      members,
+      recurring,
+      budgets,
+    };
+    exportBackupJSON(payload);
+    showToast('File backup lengkap (JSON) berhasil diunduh', 'success');
+  };
+
+  const handleRestoreFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setRestoring(true);
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text) as ArtaBackupPayload;
+      if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.transactions) || !Array.isArray(parsed.accounts)) {
+        showToast('Format file backup tidak valid', 'error');
+        return;
+      }
+      await restoreBackupData(parsed);
+    } catch {
+      showToast('Gagal membaca file backup JSON', 'error');
+    } finally {
+      setRestoring(false);
+    }
+  };
+
+  const handleConfirmReset = async () => {
+    if (!resetConfirmMode) return;
+    setResetting(true);
+    try {
+      await resetAllData(resetConfirmMode);
+      setResetConfirmMode(null);
+    } finally {
+      setResetting(false);
+    }
+  };
+
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    if (!file.type.startsWith('image/')) {
+      showToast('Pilih file gambar (JPG, PNG, atau WebP)', 'error');
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      showToast('Ukuran foto maksimal 5 MB', 'error');
+      return;
+    }
+
+    setUploadingPhoto(true);
+    try {
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const objectUrl = URL.createObjectURL(file);
+        const img = new Image();
+        img.onload = () => {
+          URL.revokeObjectURL(objectUrl);
+          try {
+            const maxDim = 256;
+            const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+            const targetW = Math.max(1, Math.round((img.width || maxDim) * scale));
+            const targetH = Math.max(1, Math.round((img.height || maxDim) * scale));
+            const canvas = document.createElement('canvas');
+            canvas.width = targetW;
+            canvas.height = targetH;
+            const ctx = canvas.getContext('2d');
+            if (!ctx) {
+              reject(new Error('Canvas context unavailable'));
+              return;
+            }
+            ctx.drawImage(img, 0, 0, targetW, targetH);
+            let result = canvas.toDataURL('image/jpeg', 0.85);
+            if (result.length > FIELD_LIMITS.photoURL) {
+              result = canvas.toDataURL('image/jpeg', 0.65);
+            }
+            resolve(result);
+          } catch (err) {
+            reject(err);
+          }
+        };
+        img.onerror = () => {
+          URL.revokeObjectURL(objectUrl);
+          reject(new Error('Failed to load image'));
+        };
+        img.src = objectUrl;
+      });
+
+      if (dataUrl.length > FIELD_LIMITS.photoURL) {
+        showToast('Ukuran hasil foto terlalu besar, pilih gambar lain', 'error');
+        return;
+      }
+
+      setPhotoURL(dataUrl);
+      setModalImgFailed(false);
+    } catch {
+      showToast('Gagal memproses foto profil', 'error');
+    } finally {
+      setUploadingPhoto(false);
+    }
   };
 
   const fmt = (val: number) =>
@@ -447,24 +786,399 @@ export function ProfileView() {
       compact: profile.compactNumbers,
     });
 
-  const showPhoto = Boolean(user?.photoURL && !imgFailed);
+  const headerPhotoSrc = profile.photoURL || user?.photoURL || '';
+  const showPhoto = Boolean(headerPhotoSrc && !imgFailed);
+
+  const mutasiMonthOptions = useMemo(() => {
+    const set = new Set<string>();
+    transactions.forEach((t) => {
+      if (t.date.length >= 7) set.add(t.date.slice(0, 7));
+    });
+    return Array.from(set).sort((a, b) => b.localeCompare(a));
+  }, [transactions]);
+
+  const mutasiAccountOptions = useMemo(() => {
+    const set = new Set<string>();
+    transactions.forEach((t) => {
+      if (t.accountName) set.add(t.accountName);
+    });
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
+  }, [transactions]);
+
+  const filteredMutasi = useMemo(() => {
+    return transactions.filter((t) => {
+      if (mutasiMonth !== 'all' && !t.date.startsWith(mutasiMonth)) return false;
+      if (mutasiType !== 'semua' && t.type !== mutasiType) return false;
+      if (mutasiAccount !== 'all' && t.accountName !== mutasiAccount) return false;
+      return true;
+    });
+  }, [transactions, mutasiMonth, mutasiType, mutasiAccount]);
+
+  const mutasiIncome = useMemo(
+    () => filteredMutasi.filter((t) => t.type === 'pemasukan').reduce((s, t) => s + t.amount, 0),
+    [filteredMutasi]
+  );
+
+  const mutasiExpense = useMemo(
+    () => filteredMutasi.filter((t) => t.type === 'pengeluaran').reduce((s, t) => s + t.amount, 0),
+    [filteredMutasi]
+  );
+
+  if (activeSubView === 'keamanan') {
+    return <SecurityView onBack={closeProfileSubView} />;
+  }
+
+  if (activeSubView === 'penyimpanan') {
+    const totalStoredItems =
+      transactions.length +
+      accounts.length +
+      debts.length +
+      categories.length +
+      members.length +
+      recurring.length +
+      budgets.length;
+
+    return (
+      <div key="subview-penyimpanan" className="max-w-[540px] mx-auto space-y-5 pt-2 pb-6 ios-page-enter">
+        <div className="flex items-center justify-between gap-3">
+          <button
+            type="button"
+            onClick={closeProfileSubView}
+            aria-label="Kembali"
+            className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-[#1C1C1E] hover:bg-[#2C2C2E] border border-white/[0.08] text-sm font-medium text-[#F5F5F7] transition-colors cursor-pointer"
+          >
+            <IOS27ArrowLeft className="w-4 h-4 text-[#0088FF]" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              if (filteredMutasi.length === 0) {
+                showToast('Tidak ada mutasi sesuai filter untuk diunduh', 'info');
+                return;
+              }
+              const suffix = mutasiMonth === 'all' ? todayISO() : mutasiMonth;
+              exportTransactionsCSV(filteredMutasi, `arta-mutasi-${suffix}.csv`);
+              showToast('Mutasi berhasil diunduh', 'success');
+            }}
+            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl accent-bg text-white text-xs sm:text-sm font-medium transition-colors cursor-pointer whitespace-nowrap"
+          >
+            <IOS27Download className="w-4 h-4 shrink-0" />
+            <span>Download Mutasi</span>
+          </button>
+        </div>
+
+        {/* Ringkasan Penyimpanan */}
+        <section className="rounded-[24px] bg-[#1C1C1E] border border-white/[0.08] p-5 space-y-3">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <AppleOSAppIcon name="penyimpanan" sizeClass="w-11 h-11" />
+              <div>
+                <h2 className="text-base font-semibold text-[#F5F5F7]">Penyimpanan &amp; Mutasi</h2>
+                <p className="text-xs text-[#8E8E93] mt-0.5">
+                  {isGuestMode ? 'Penyimpanan Lokal Perangkat' : 'Tersinkron Cloud Firestore'}
+                </p>
+              </div>
+            </div>
+            <span className="text-xs font-semibold px-2.5 py-1 rounded-lg bg-[#0088FF]/15 text-[#0088FF] tabular-nums">
+              {totalStoredItems} data
+            </span>
+          </div>
+
+          <div className="grid grid-cols-4 gap-2 pt-2 border-t border-white/[0.06] text-center">
+            <div className="rounded-xl bg-[#242426] px-2 py-2">
+              <p className="text-sm font-semibold text-[#F5F5F7] tabular-nums">{transactions.length}</p>
+              <p className="text-[10px] text-[#8E8E93] mt-0.5">Mutasi</p>
+            </div>
+            <div className="rounded-xl bg-[#242426] px-2 py-2">
+              <p className="text-sm font-semibold text-[#F5F5F7] tabular-nums">{accounts.length}</p>
+              <p className="text-[10px] text-[#8E8E93] mt-0.5">Akun/Aset</p>
+            </div>
+            <div className="rounded-xl bg-[#242426] px-2 py-2">
+              <p className="text-sm font-semibold text-[#F5F5F7] tabular-nums">{debts.length}</p>
+              <p className="text-[10px] text-[#8E8E93] mt-0.5">Utang/Piutang</p>
+            </div>
+            <div className="rounded-xl bg-[#242426] px-2 py-2">
+              <p className="text-sm font-semibold text-[#F5F5F7] tabular-nums">{budgets.length + categories.length}</p>
+              <p className="text-[10px] text-[#8E8E93] mt-0.5">Pos &amp; Batas</p>
+            </div>
+          </div>
+        </section>
+
+        {/* Lihat & Download Mutasi */}
+        <section className="rounded-[24px] bg-[#1C1C1E] border border-white/[0.08] p-4 sm:p-5 space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-semibold text-[#F5F5F7]">Mutasi Transaksi</h3>
+              <p className="text-xs text-[#8E8E93] mt-0.5">
+                Lihat riwayat mutasi dan unduh laporan CSV
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                if (filteredMutasi.length === 0) {
+                  showToast('Tidak ada mutasi sesuai filter untuk diunduh', 'info');
+                  return;
+                }
+                const suffix = mutasiMonth === 'all' ? todayISO() : mutasiMonth;
+                exportTransactionsCSV(filteredMutasi, `arta-mutasi-${suffix}.csv`);
+                showToast('Mutasi CSV berhasil diunduh', 'success');
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#0088FF]/15 hover:bg-[#0088FF]/25 text-[#0088FF] text-xs font-semibold transition-colors cursor-pointer shrink-0"
+            >
+              <IOS27Download className="w-3.5 h-3.5" />
+              <span>Unduh CSV</span>
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <select
+              aria-label="Filter periode mutasi"
+              value={mutasiMonth}
+              onChange={(e) => setMutasiMonth(e.target.value)}
+              className="apple-input w-full rounded-xl px-3 py-2 text-xs sm:text-sm"
+            >
+              <option value="all" className="bg-[#1C1C1E]">Semua Periode</option>
+              {mutasiMonthOptions.map((m) => (
+                <option key={m} value={m} className="bg-[#1C1C1E]">
+                  {formatMonthLong(m)}
+                </option>
+              ))}
+            </select>
+
+            <select
+              aria-label="Filter akun mutasi"
+              value={mutasiAccount}
+              onChange={(e) => setMutasiAccount(e.target.value)}
+              className="apple-input w-full rounded-xl px-3 py-2 text-xs sm:text-sm"
+            >
+              <option value="all" className="bg-[#1C1C1E]">Semua Rekening</option>
+              {mutasiAccountOptions.map((acc) => (
+                <option key={acc} value={acc} className="bg-[#1C1C1E]">
+                  {acc}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-black/50 border border-white/[0.06]">
+            {([
+              { key: 'semua', label: 'Semua' },
+              { key: 'pemasukan', label: 'Pemasukan' },
+              { key: 'pengeluaran', label: 'Pengeluaran' },
+            ] as const).map((tab) => (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => setMutasiType(tab.key)}
+                className={`py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                  mutasiType === tab.key
+                    ? 'bg-[#2C2C2E] text-[#F5F5F7]'
+                    : 'text-[#8E8E93] hover:text-[#F5F5F7]'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5 rounded-2xl bg-[#242426] p-3">
+            <div>
+              <p className="text-[11px] text-[#8E8E93]">Mutasi Masuk</p>
+              <p className="text-xs sm:text-sm font-semibold text-[#30D158] tabular-nums mt-0.5">
+                {fmt(mutasiIncome)}
+              </p>
+            </div>
+            <div className="text-right">
+              <p className="text-[11px] text-[#8E8E93]">Mutasi Keluar</p>
+              <p className="text-xs sm:text-sm font-semibold text-[#FF453A] tabular-nums mt-0.5">
+                {fmt(mutasiExpense)}
+              </p>
+            </div>
+          </div>
+
+          {filteredMutasi.length === 0 ? (
+            <div className="rounded-2xl bg-[#242426] px-4 py-8 text-center text-xs text-[#8E8E93]">
+              Tidak ada mutasi transaksi yang cocok.
+            </div>
+          ) : (
+            <div className="rounded-2xl bg-[#242426] divide-y divide-white/[0.06] max-h-[290px] overflow-y-auto">
+              {filteredMutasi.map((tx) => {
+                const isIn = tx.type === 'pemasukan';
+                return (
+                  <div key={tx.id} className="px-3.5 py-3 flex items-center justify-between gap-3">
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs sm:text-sm font-medium text-[#F5F5F7] truncate">{tx.title}</p>
+                      <p className="text-[11px] text-[#8E8E93] truncate mt-0.5">
+                        {formatDateID(tx.date)} · {tx.categoryName}
+                        {tx.accountName ? ` · ${tx.accountName}` : ''}
+                      </p>
+                    </div>
+                    <span
+                      className={`text-xs sm:text-sm font-semibold tabular-nums whitespace-nowrap shrink-0 ${
+                        isIn ? 'text-[#30D158]' : 'text-[#F5F5F7]'
+                      }`}
+                    >
+                      {profile.hideBalances
+                        ? fmt(tx.amount)
+                        : `${isIn ? '+' : '−'}${fmt(tx.amount)}`}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+
+        {/* Backup & Pulihkan Data */}
+        <section className="rounded-[24px] bg-[#1C1C1E] border border-white/[0.08] p-4 sm:p-5 space-y-3">
+          <div className="flex items-center gap-2.5">
+            <IOS27HardDrive className="w-4 h-4 text-[#0088FF]" />
+            <div>
+              <h3 className="text-sm font-semibold text-[#F5F5F7]">Backup &amp; Pemulihan Data</h3>
+              <p className="text-xs text-[#8E8E93]">
+                Simpan seluruh data keuangan atau pulihkan dari file cadangan
+              </p>
+            </div>
+          </div>
+
+          <input
+            ref={backupInputRef}
+            type="file"
+            accept="application/json,.json"
+            onChange={(e) => void handleRestoreFile(e)}
+            className="sr-only"
+          />
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+            <button
+              type="button"
+              onClick={handleDownloadFullBackup}
+              className="flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-[#0088FF]/16 hover:bg-[#0088FF]/25 border border-[#0088FF]/25 text-[#0088FF] text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
+            >
+              <IOS27Download className="w-4 h-4 shrink-0" />
+              <span>Backup Data (JSON)</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleExport}
+              className="flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-white/[0.08] hover:bg-white/[0.14] text-[#F5F5F7] text-xs sm:text-sm font-medium transition-colors cursor-pointer"
+            >
+              <IOS27Download className="w-4 h-4 shrink-0 text-[#34C759]" />
+              <span>Semua Mutasi (CSV)</span>
+            </button>
+          </div>
+
+          <button
+            type="button"
+            disabled={restoring}
+            onClick={() => backupInputRef.current?.click()}
+            className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#242426] hover:bg-white/[0.1] text-[#F5F5F7] text-xs font-medium transition-colors cursor-pointer disabled:opacity-50"
+          >
+            <IOS27Upload className="w-3.5 h-3.5 text-[#5856D6]" />
+            <span>{restoring ? 'Memulihkan data...' : 'Pulihkan Data dari File Backup (.json)'}</span>
+          </button>
+        </section>
+
+        {/* Menu Reset Data */}
+        <section className="rounded-[24px] bg-[#1C1C1E] border border-white/[0.08] p-4 sm:p-5 space-y-3">
+          <div className="flex items-center gap-2.5">
+            <IOS27RotateCcw className="w-4 h-4 text-[#FF453A]" />
+            <div>
+              <h3 className="text-sm font-semibold text-[#F5F5F7]">Reset Data</h3>
+              <p className="text-xs text-[#8E8E93]">
+                Kosongkan seluruh data atau kembalikan ke data contoh awal
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+            <button
+              type="button"
+              onClick={() => setResetConfirmMode('demo')}
+              className="flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-[#FF9500]/15 hover:bg-[#FF9500]/25 border border-[#FF9500]/25 text-[#FF9500] text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
+            >
+              <IOS27RotateCcw className="w-4 h-4 shrink-0" />
+              <span>Reset ke Data Contoh</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setResetConfirmMode('empty')}
+              className="flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-[#FF453A]/15 hover:bg-[#FF453A]/25 border border-[#FF453A]/25 text-[#FF453A] text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
+            >
+              <IOS27Trash className="w-4 h-4 shrink-0" />
+              <span>Hapus Semua Data</span>
+            </button>
+          </div>
+        </section>
+
+        {/* Konfirmasi Reset Data */}
+        <Modal
+          open={Boolean(resetConfirmMode)}
+          onClose={() => setResetConfirmMode(null)}
+          title={resetConfirmMode === 'empty' ? 'Hapus Semua Data?' : 'Reset ke Data Contoh?'}
+          subtitle={
+            resetConfirmMode === 'empty'
+              ? 'Semua transaksi, rekening, tabungan, aset, kewajiban, dan anggaran akan dikosongkan.'
+              : 'Data saat ini akan diganti dengan data contoh awal aplikasi.'
+          }
+          maxWidthClass="max-w-md"
+        >
+          <div className="space-y-4">
+            <div className="rounded-2xl bg-[#FF453A]/12 border border-[#FF453A]/25 p-3.5 flex items-start gap-3">
+              <IOS27AlertTriangle className="w-5 h-5 text-[#FF453A] shrink-0 mt-0.5" />
+              <p className="text-xs text-[#F5F5F7] leading-relaxed">
+                Tindakan ini tidak dapat dibatalkan. Disarankan untuk mengunduh Backup Data (JSON) terlebih dahulu sebelum mereset.
+              </p>
+            </div>
+
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setResetConfirmMode(null)}
+                className="px-4 py-2.5 rounded-xl bg-white/[0.08] hover:bg-white/[0.14] text-xs sm:text-sm font-medium text-[#F5F5F7] cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={resetting}
+                onClick={() => void handleConfirmReset()}
+                className="px-4 py-2.5 rounded-xl bg-[#FF453A] hover:bg-[#FF453A]/90 text-xs sm:text-sm font-semibold text-white cursor-pointer disabled:opacity-50"
+              >
+                {resetting
+                  ? 'Memproses...'
+                  : resetConfirmMode === 'empty'
+                    ? 'Ya, Hapus Semua'
+                    : 'Ya, Reset Data'}
+              </button>
+            </div>
+          </div>
+        </Modal>
+      </div>
+    );
+  }
 
   if (activeSubView) {
     const isLiability = activeSubView === 'kewajiban';
     const items = isLiability ? liabilityAccounts : physicalAssets;
-    const totalValue = isLiability ? totalKewajibanAkun : totalAsetFisik;
-    const ItemIcon = isLiability ? CreditCard : Building2;
+    const totalValue = isLiability ? totalKewajiban : totalAsetFisik;
+    const ItemIcon = isLiability ? IOS27CreditCard : IOS27Building;
     const selectedMetrics = selectedLiability ? getLiabilityMetrics(selectedLiability) : null;
 
     return (
-      <div className="max-w-[540px] mx-auto space-y-5 pt-2 pb-6">
+      <div key={`subview-${activeSubView}`} className="max-w-[540px] mx-auto space-y-5 pt-2 pb-6 ios-page-enter">
         <div className="flex items-center justify-between gap-3">
           <button
             type="button"
-            onClick={() => setActiveSubView(null)}
+            onClick={closeProfileSubView}
+            aria-label="Kembali"
             className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-[#1C1C1E] hover:bg-[#2C2C2E] border border-white/[0.08] text-sm font-medium text-[#F5F5F7] transition-colors cursor-pointer"
           >
-            <ArrowLeft className="w-4 h-4" />
+            <IOS27ArrowLeft className="w-4 h-4 text-[#0088FF]" />
           </button>
 
           <button
@@ -472,14 +1186,14 @@ export function ProfileView() {
             onClick={() => openAddSubItem(activeSubView)}
             className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl accent-bg text-white text-xs sm:text-sm font-medium transition-colors cursor-pointer whitespace-nowrap"
           >
-            <Plus className="w-4 h-4 shrink-0" />
+            <IOS27Plus className="w-4 h-4 shrink-0" />
             <span>{isLiability ? 'Tambah Kewajiban' : 'Tambah Aset'}</span>
           </button>
         </div>
 
         <section className="rounded-[24px] bg-[#1C1C1E] border border-white/[0.08] p-5">
           <p className="text-xs font-medium text-[#8E8E93]">
-            {isLiability ? 'Total Utang Kewajiban' : 'Total Aset Fisik'}
+            {isLiability ? 'Total Kewajiban' : 'Total Aset Fisik'}
           </p>
           <p
             className={`text-xl sm:text-[24px] font-semibold tracking-tight tabular-nums mt-1 ${
@@ -489,16 +1203,22 @@ export function ProfileView() {
             {fmt(totalValue)}
           </p>
           <p className="text-xs text-[#A1A1A6] mt-1">
-            {items.length} {isLiability ? 'catatan' : 'aset tercatat'} ·{' '}
-            {isLiability
-              ? totalPiutangLiability > 0
-                ? `Piutang ${fmt(totalPiutangLiability)} menambah aset bersih`
-                : 'Otomatis mengurangi Aset Bersih'
-              : 'Otomatis dihitung ke Aset Bersih'}
+            {isLiability ? (
+              <>
+                {items.length} kewajiban · {debts.length} catatan hutang piutang ·{' '}
+                {totalPiutang > 0
+                  ? `Piutang ${fmt(totalPiutang)} menambah aset bersih`
+                  : 'Otomatis mengurangi Aset Bersih'}
+              </>
+            ) : (
+              <>
+                {items.length} aset tercatat · Otomatis dihitung ke Aset Bersih
+              </>
+            )}
           </p>
         </section>
 
-        {items.length === 0 ? (
+        {items.length === 0 && (!isLiability || debts.length === 0) ? (
           <div className="apple-card rounded-[24px] px-6 py-12 text-center">
             <p className="text-sm text-[#A1A1A6] mb-4">
               {isLiability
@@ -514,8 +1234,16 @@ export function ProfileView() {
             </button>
           </div>
         ) : isLiability ? (
-          <div className="space-y-3">
-            {items.map((item) => {
+          <div className="space-y-5">
+            {items.length > 0 && (
+              <div className="space-y-3">
+                <div className="flex items-center justify-between px-1">
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-[#8E8E93]">
+                    Kewajiban &amp; Cicilan
+                  </h3>
+                  <span className="text-[11px] text-[#8E8E93]">{items.length} item</span>
+                </div>
+                {items.map((item) => {
               const metrics = getLiabilityMetrics(item);
               const isPiutang = metrics.debtKind === 'piutang';
               return (
@@ -534,14 +1262,23 @@ export function ProfileView() {
                 >
                   <div className="flex items-center gap-3.5 min-w-0 flex-1">
                     <span
-                      className="w-11 h-11 flex items-center justify-center shrink-0 text-white shadow-sm"
+                      className="relative overflow-hidden w-11 h-11 flex items-center justify-center shrink-0 text-white"
                       style={{
-                        borderRadius: '34%',
-                        background: `linear-gradient(145deg, ${item.color} 0%, ${item.color}CC 100%)`,
-                        boxShadow: `0 4px 12px ${item.color}38, inset 0 1px 0 rgba(255,255,255,0.34)`,
+                        borderRadius: '26.5%',
+                        background: `linear-gradient(160deg, ${item.color}F2 0%, ${item.color}B8 100%)`,
+                        border: '1px solid rgba(255,255,255,0.28)',
+                        boxShadow: `0 6px 14px ${item.color}40, inset 0 1px 1px rgba(255,255,255,0.52), inset 0 -1px 1px rgba(0,0,0,0.22)`,
                       }}
                     >
-                      <ItemIcon className="w-5 h-5" />
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-0"
+                        style={{
+                          background:
+                            'linear-gradient(145deg, rgba(255,255,255,0.34) 0%, rgba(255,255,255,0.06) 44%, rgba(255,255,255,0) 60%)',
+                        }}
+                      />
+                      <ItemIcon className="relative z-10 w-5 h-5 drop-shadow-[0_1px_2px_rgba(0,0,0,0.28)]" />
                     </span>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2 min-w-0">
@@ -590,30 +1327,160 @@ export function ProfileView() {
                         {metrics.remaining === 0 ? 'Lunas' : `${metrics.pct}% terbayar`}
                       </span>
                     </div>
-                    <ChevronRight className="w-4 h-4 text-[#636366] shrink-0" />
+                    <IOS27ChevronRight className="w-4 h-4 text-[#636366] shrink-0" />
                   </div>
                 </div>
               );
             })}
+              </div>
+            )}
+
+            {/* Data Hutang & Piutang Personal */}
+            <div className="space-y-3">
+              <div className="flex items-center justify-between px-1">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-[#8E8E93]">
+                  Data Hutang &amp; Piutang
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => openQuickMenu('hutang_piutang')}
+                  className="text-xs font-medium text-[#0088FF] hover:opacity-80 transition-opacity cursor-pointer"
+                >
+                  + Kelola / Tambah
+                </button>
+              </div>
+
+              {debts.length === 0 ? (
+                <div className="rounded-2xl bg-[#1C1C1E] border border-white/[0.08] px-4 py-6 text-center">
+                  <p className="text-xs text-[#8E8E93] mb-3">
+                    Belum ada catatan hutang atau piutang personal.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => openQuickMenu('hutang_piutang')}
+                    className="px-3.5 py-2 rounded-xl bg-white/[0.08] hover:bg-white/[0.14] text-xs font-medium text-[#F5F5F7] transition-colors cursor-pointer"
+                  >
+                    Catat Hutang / Piutang
+                  </button>
+                </div>
+              ) : (
+                <div className="space-y-2.5">
+                  {debts.map((d) => {
+                    const remaining = Math.max(0, d.amount - d.paidAmount);
+                    const isPaid = d.status === 'lunas' || remaining === 0;
+                    const isPiutang = d.kind === 'piutang';
+                    return (
+                      <div
+                        key={d.id}
+                        className="rounded-2xl bg-[#1C1C1E] border border-white/[0.08] p-4 flex items-center justify-between gap-3"
+                      >
+                        <div className="flex items-center gap-3.5 min-w-0 flex-1">
+                          <span
+                            className="relative overflow-hidden w-11 h-11 flex items-center justify-center shrink-0 text-white"
+                            style={{
+                              borderRadius: '26.5%',
+                              background: isPiutang
+                                ? 'linear-gradient(160deg, #34C759F2 0%, #198C3CB8 100%)'
+                                : 'linear-gradient(160deg, #FF8A3DF2 0%, #E8440AB8 100%)',
+                              border: '1px solid rgba(255,255,255,0.28)',
+                              boxShadow: isPiutang
+                                ? '0 6px 14px rgba(52,199,89,0.28), inset 0 1px 1px rgba(255,255,255,0.52)'
+                                : '0 6px 14px rgba(255,138,61,0.28), inset 0 1px 1px rgba(255,255,255,0.52)',
+                            }}
+                          >
+                            <IOS27Banknote className="w-5 h-5" />
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span
+                                className={`text-[10px] font-semibold uppercase tracking-wide px-1.5 py-0.5 rounded-md shrink-0 ${
+                                  isPaid
+                                    ? 'bg-white/[0.08] text-[#8E8E93]'
+                                    : isPiutang
+                                      ? 'bg-[#30D158]/15 text-[#30D158]'
+                                      : 'bg-[#FF453A]/15 text-[#FF453A]'
+                                }`}
+                              >
+                                {isPaid ? 'Lunas' : isPiutang ? 'Piutang' : 'Hutang'}
+                              </span>
+                              <h4 className="text-sm font-semibold text-[#F5F5F7] truncate">
+                                {d.personName}
+                              </h4>
+                            </div>
+                            <p className="text-xs text-[#8E8E93] truncate mt-0.5">
+                              {d.note || 'Tanpa catatan'} · Tempo {formatDateID(d.dueDate)}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2 shrink-0">
+                          <div className="text-right">
+                            <span
+                              className={`block text-sm font-semibold tabular-nums ${
+                                isPaid
+                                  ? 'text-[#8E8E93] line-through'
+                                  : isPiutang
+                                    ? 'text-[#30D158]'
+                                    : 'text-[#FF453A]'
+                              }`}
+                            >
+                              {fmt(isPaid ? d.amount : remaining)}
+                            </span>
+                            <span className="block text-[11px] text-[#8E8E93] tabular-nums">
+                              {isPaid ? 'Selesai' : `Total ${fmt(d.amount)}`}
+                            </span>
+                          </div>
+                          {!isPaid && (
+                            <button
+                              type="button"
+                              onClick={() => void recordDebtPayment(d, remaining)}
+                              title="Tandai lunas"
+                              aria-label={`Tandai ${d.personName} lunas`}
+                              className="w-8 h-8 rounded-lg bg-[#30D158]/15 hover:bg-[#30D158]/25 text-[#30D158] flex items-center justify-center transition-colors cursor-pointer"
+                            >
+                              <IOS27CheckCheck className="w-4 h-4" />
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => void deleteDebt(d.id)}
+                            title="Hapus"
+                            aria-label={`Hapus ${d.personName}`}
+                            className="w-8 h-8 rounded-lg bg-[#FF453A]/15 hover:bg-[#FF453A]/25 text-[#FF453A] flex items-center justify-center transition-colors cursor-pointer"
+                          >
+                            <IOS27Trash className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           </div>
         ) : (
           <div className="space-y-3">
             {items.map((item) => (
               <div
                 key={item.id}
-                className="rounded-2xl bg-[#1C1C1E] border border-white/[0.08] p-4 flex items-center justify-between gap-3"
+                role="button"
+                tabIndex={0}
+                onClick={() => openEditSubItem(item)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    openEditSubItem(item);
+                  }
+                }}
+                className="rounded-2xl bg-[#1C1C1E] hover:bg-[#242426] active:bg-[#2C2C2E] border border-white/[0.08] p-4 flex items-center justify-between gap-3 transition-colors cursor-pointer text-left"
               >
                 <div className="flex items-center gap-3.5 min-w-0 flex-1">
-                  <span
-                    className="w-11 h-11 flex items-center justify-center shrink-0 text-white shadow-sm"
-                    style={{
-                      borderRadius: '34%',
-                      background: `linear-gradient(145deg, ${item.color} 0%, ${item.color}CC 100%)`,
-                      boxShadow: `0 4px 12px ${item.color}38, inset 0 1px 0 rgba(255,255,255,0.34)`,
-                    }}
-                  >
-                    <ItemIcon className="w-5 h-5" />
-                  </span>
+                  <AssetPhotoThumb
+                    photoURL={item.photoURL}
+                    name={item.name}
+                    color={item.color}
+                    FallbackIcon={ItemIcon}
+                  />
                   <div className="min-w-0 flex-1">
                     <h3 className="text-sm sm:text-base font-semibold text-[#F5F5F7] truncate">
                       {item.name}
@@ -633,19 +1500,25 @@ export function ProfileView() {
                   </span>
                   <button
                     type="button"
-                    onClick={() => openEditSubItem(item)}
-                    aria-label={`Edit ${item.name}`}
-                    className="w-8 h-8 rounded-lg bg-white/[0.07] hover:bg-white/[0.14] text-[#F5F5F7] flex items-center justify-center transition-colors cursor-pointer"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      openEditSubItem(item);
+                    }}
+                    aria-label={`Detail & edit ${item.name}`}
+                    className="w-8 h-8 rounded-lg bg-[#0088FF]/16 hover:bg-[#0088FF]/26 border border-[#0088FF]/25 text-[#0088FF] flex items-center justify-center transition-colors cursor-pointer"
                   >
-                    <Pencil className="w-3.5 h-3.5" />
+                    <IOS27Pencil className="w-3.5 h-3.5" />
                   </button>
                   <button
                     type="button"
-                    onClick={() => void deleteAccount(item.id)}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      void deleteAccount(item.id);
+                    }}
                     aria-label={`Hapus ${item.name}`}
                     className="w-8 h-8 rounded-lg bg-[#FF453A]/15 hover:bg-[#FF453A]/25 text-[#FF453A] flex items-center justify-center transition-colors cursor-pointer"
                   >
-                    <Trash2 className="w-3.5 h-3.5" />
+                    <IOS27Trash className="w-3.5 h-3.5" />
                   </button>
                 </div>
               </div>
@@ -710,7 +1583,7 @@ export function ProfileView() {
                 </div>
                 <div className="flex items-center justify-between px-4 py-2.5 text-xs sm:text-sm gap-3">
                   <span className="text-[#8E8E93] inline-flex items-center gap-1.5">
-                    <Calendar className="w-3.5 h-3.5" />
+                    <IOS27Calendar className="w-3.5 h-3.5 text-[#FF3B30]" />
                     <span>Jatuh Tempo</span>
                   </span>
                   <span className="font-medium text-[#F5F5F7] tabular-nums">
@@ -748,7 +1621,7 @@ export function ProfileView() {
                       : 'bg-[#242426] hover:bg-[#2C2C2E] border-white/[0.08] text-[#F5F5F7]'
                   }`}
                 >
-                  <Banknote className="w-4 h-4" />
+                  <IOS27Banknote className="w-4 h-4 text-[#34C759]" />
                   <span>Bayar</span>
                 </button>
                 <button
@@ -760,7 +1633,7 @@ export function ProfileView() {
                       : 'bg-[#242426] hover:bg-[#2C2C2E] border-white/[0.08] text-[#F5F5F7]'
                   }`}
                 >
-                  <PlusCircle className="w-4 h-4" />
+                  <IOS27PlusCircle className="w-4 h-4 text-[#0088FF]" />
                   <span>Tambah Utang/Piutang</span>
                 </button>
                 <button
@@ -772,7 +1645,7 @@ export function ProfileView() {
                       : 'bg-[#242426] hover:bg-[#2C2C2E] border-white/[0.08] text-[#F5F5F7]'
                   }`}
                 >
-                  <SlidersHorizontal className="w-4 h-4" />
+                  <IOS27Sliders className="w-4 h-4 text-[#FF9500]" />
                   <span>Sesuaikan Utang/Piutang</span>
                 </button>
               </div>
@@ -1122,7 +1995,7 @@ export function ProfileView() {
               <div className="space-y-2 pt-1">
                 <div className="flex items-center justify-between">
                   <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#F5F5F7]">
-                    <History className="w-3.5 h-3.5 text-[#8E8E93]" />
+                    <IOS27History className="w-3.5 h-3.5 text-[#5856D6]" />
                     <span>Riwayat Cicilan</span>
                   </span>
                   <span className="text-[11px] text-[#8E8E93]">
@@ -1182,177 +2055,412 @@ export function ProfileView() {
           )}
         </Modal>
 
-        {/* Modal Tambah Kewajiban / Tambah & Edit Aset Fisik */}
+        {/* Modal Tambah Kewajiban / Tambah, Detail & Jual Aset Fisik */}
         <Modal
           open={itemModalOpen}
-          onClose={() => setItemModalOpen(false)}
+          onClose={() => {
+            setAssetModalMode('form');
+            setItemModalOpen(false);
+          }}
           title={
-            editingItem
-              ? isLiability
-                ? 'Edit Kewajiban'
-                : 'Edit Aset Fisik'
-              : isLiability
-                ? 'Tambah Kewajiban'
-                : 'Tambah Aset Fisik'
+            !isLiability && assetModalMode === 'sell'
+              ? 'Jual Aset'
+              : editingItem
+                ? isLiability
+                  ? 'Edit Kewajiban'
+                  : 'Detail & Edit Aset'
+                : isLiability
+                  ? 'Tambah Kewajiban'
+                  : 'Tambah Aset Fisik'
           }
           subtitle={
-            isLiability
-              ? 'Catat utang atau piutang beserta nominal pokok dan jatuh tempo.'
-              : 'Catat emas, properti, kendaraan, atau aset berharga lainnya.'
+            !isLiability && assetModalMode === 'sell'
+              ? `Catat hasil penjualan ${editingItem?.name || 'aset'} ke histori pemasukan.`
+              : isLiability
+                ? 'Catat utang atau piutang beserta nominal pokok dan jatuh tempo.'
+                : editingItem
+                  ? 'Perbarui foto dan rincian aset, atau jual aset saat sudah dilepas.'
+                  : 'Catat emas, properti, kendaraan, atau aset berharga lainnya.'
           }
         >
-          <form onSubmit={(e) => void handleSaveSubItem(e)} className="space-y-4">
-            {isLiability && (
-              <div>
-                <label className="block text-xs font-medium text-[#A1A1A6] mb-1.5">Jenis</label>
-                <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-[#242426] p-1 border border-white/[0.06]">
-                  <button
-                    type="button"
-                    onClick={() => setItemDebtKind('utang')}
-                    className={`py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
-                      itemDebtKind === 'utang'
-                        ? 'bg-[#FF453A] text-white'
-                        : 'text-[#8E8E93] hover:text-[#F5F5F7]'
-                    }`}
-                  >
-                    Utang
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setItemDebtKind('piutang')}
-                    className={`py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
-                      itemDebtKind === 'piutang'
-                        ? 'bg-[#30D158] text-black'
-                        : 'text-[#8E8E93] hover:text-[#F5F5F7]'
-                    }`}
-                  >
-                    Piutang
-                  </button>
-                </div>
-              </div>
-            )}
+          {!isLiability && assetModalMode === 'sell' && editingItem ? (
+            (() => {
+              const numericSellPrice = Math.max(0, Number(sellPrice.replace(/[^\d.]/g, '')) || 0);
+              const priceDiff = numericSellPrice - editingItem.balance;
+              const isGain = priceDiff > 0;
+              const isLoss = priceDiff < 0;
+              return (
+                <form onSubmit={(e) => void handleConfirmSellAsset(e)} className="space-y-4">
+                  <div className="rounded-2xl bg-[#242426] border border-white/[0.08] p-3.5 flex items-center gap-3.5">
+                    <AssetPhotoThumb
+                      photoURL={itemPhotoURL || editingItem.photoURL}
+                      name={editingItem.name}
+                      color={editingItem.color}
+                      FallbackIcon={IOS27Building}
+                      className="w-12 h-12"
+                      iconClassName="w-5 h-5"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-semibold text-[#F5F5F7] truncate">{editingItem.name}</p>
+                      <p className="text-xs text-[#8E8E93] truncate mt-0.5">
+                        {editingItem.institution || 'Aset Fisik'}
+                      </p>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <p className="text-[11px] text-[#8E8E93]">Nilai Tercatat</p>
+                      <p className="text-sm font-semibold tabular-nums text-[#F5F5F7]">
+                        {fmt(editingItem.balance)}
+                      </p>
+                    </div>
+                  </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label htmlFor="sub-item-name" className="block text-xs font-medium text-[#A1A1A6] mb-1.5">
-                  {isLiability ? 'Nama Barang / Orang' : 'Nama Aset'}
-                </label>
-                <input
-                  id="sub-item-name"
-                  type="text"
-                  required
-                  maxLength={FIELD_LIMITS.accountName}
-                  value={itemName}
-                  onChange={(e) => setItemName(e.target.value)}
-                  placeholder={
-                    isLiability ? 'Contoh: Cicilan Laptop / Budi' : 'Contoh: Emas Antam 25g'
-                  }
-                  className="apple-input w-full rounded-xl px-3.5 py-2.5 text-sm"
-                />
-              </div>
-              <div>
-                <label htmlFor="sub-item-inst" className="block text-xs font-medium text-[#A1A1A6] mb-1.5">
-                  {isLiability ? 'Lembaga / Keterangan' : 'Institusi / Lokasi'}
-                </label>
-                <input
-                  id="sub-item-inst"
-                  type="text"
-                  maxLength={FIELD_LIMITS.institution}
-                  value={itemInstitution}
-                  onChange={(e) => setItemInstitution(e.target.value)}
-                  placeholder={
-                    isLiability ? 'Contoh: BCA Card / 0% 12 Bulan' : 'Contoh: Logam Mulia / Jakarta'
-                  }
-                  className="apple-input w-full rounded-xl px-3.5 py-2.5 text-sm"
-                />
-              </div>
-            </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label htmlFor="sell-asset-price" className="block text-xs font-medium text-[#A1A1A6] mb-1.5">
+                        Harga Jual (IDR)
+                      </label>
+                      <input
+                        id="sell-asset-price"
+                        type="number"
+                        min="1"
+                        step="any"
+                        required
+                        value={sellPrice}
+                        onChange={(e) => setSellPrice(e.target.value)}
+                        placeholder="0"
+                        className="apple-input w-full rounded-xl px-3.5 py-2.5 text-sm tabular-nums"
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="sell-asset-date" className="block text-xs font-medium text-[#A1A1A6] mb-1.5">
+                        Tanggal Jual
+                      </label>
+                      <input
+                        id="sell-asset-date"
+                        type="date"
+                        required
+                        value={sellDate}
+                        onChange={(e) => setSellDate(e.target.value)}
+                        className="apple-input w-full rounded-xl px-3.5 py-2.5 text-sm"
+                      />
+                    </div>
+                  </div>
 
-            <div className={`grid grid-cols-1 ${isLiability ? 'sm:grid-cols-2' : ''} gap-4`}>
-              <div>
-                <label htmlFor="sub-item-bal" className="block text-xs font-medium text-[#A1A1A6] mb-1.5">
-                  {isLiability ? 'Pokok (IDR)' : 'Nilai Perkiraan Saat Ini (IDR)'}
-                </label>
-                <input
-                  id="sub-item-bal"
-                  type="number"
-                  min="0"
-                  step="any"
-                  required
-                  value={itemBalance}
-                  onChange={(e) => setItemBalance(e.target.value)}
-                  placeholder="0"
-                  className="apple-input w-full rounded-xl px-3.5 py-2.5 text-sm tabular-nums"
-                />
-              </div>
-              {isLiability && (
+                  {numericSellPrice > 0 && (
+                    <div
+                      className={`rounded-xl px-3.5 py-2.5 border flex items-center justify-between gap-2 text-xs ${
+                        isGain
+                          ? 'bg-[#30D158]/10 border-[#30D158]/25 text-[#30D158]'
+                          : isLoss
+                            ? 'bg-[#FF453A]/10 border-[#FF453A]/25 text-[#FF453A]'
+                            : 'bg-white/[0.04] border-white/[0.08] text-[#A1A1A6]'
+                      }`}
+                    >
+                      <span className="font-medium">
+                        {isGain
+                          ? 'Potensi Keuntungan'
+                          : isLoss
+                            ? 'Selisih Rugi'
+                            : 'Sesuai Nilai Tercatat'}
+                      </span>
+                      <span className="font-semibold tabular-nums">
+                        {isGain ? '+' : isLoss ? '-' : ''}
+                        {fmt(Math.abs(priceDiff))}
+                      </span>
+                    </div>
+                  )}
+
+                  <div>
+                    <label htmlFor="sell-asset-account" className="block text-xs font-medium text-[#A1A1A6] mb-1.5">
+                      Masuk ke Rekening / Dompet
+                    </label>
+                    <select
+                      id="sell-asset-account"
+                      value={sellTargetAccountId}
+                      onChange={(e) => setSellTargetAccountId(e.target.value)}
+                      className="apple-input w-full rounded-xl px-3.5 py-2.5 text-sm"
+                    >
+                      <option value="" className="bg-[#1C1C1E]">Tidak dimasukkan ke rekening</option>
+                      {liquidAccounts.map((acc) => (
+                        <option key={acc.id} value={acc.id} className="bg-[#1C1C1E]">
+                          {acc.name} ({fmt(acc.balance)})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label htmlFor="sell-asset-note" className="block text-xs font-medium text-[#A1A1A6] mb-1.5">
+                      Catatan Penjualan
+                    </label>
+                    <input
+                      id="sell-asset-note"
+                      type="text"
+                      maxLength={FIELD_LIMITS.note}
+                      value={sellNote}
+                      onChange={(e) => setSellNote(e.target.value)}
+                      placeholder="Contoh: Pembeli / biaya admin (opsional)"
+                      className="apple-input w-full rounded-xl px-3.5 py-2.5 text-sm"
+                    />
+                  </div>
+
+                  <p className="text-[11px] text-[#8E8E93] leading-relaxed">
+                    Aset akan dihapus dari daftar aset fisik dan dicatat otomatis sebagai transaksi pemasukan.
+                  </p>
+
+                  <div className="flex items-center justify-end gap-2.5 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => setAssetModalMode('form')}
+                      className="px-4 py-2.5 rounded-xl bg-white/[0.08] hover:bg-white/[0.14] text-sm font-medium text-[#F5F5F7] transition-colors cursor-pointer"
+                    >
+                      Kembali
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={sellingAsset}
+                      className="px-5 py-2.5 rounded-xl bg-[#30D158] hover:bg-[#30D158]/90 text-black text-sm font-semibold transition-colors cursor-pointer disabled:opacity-50 inline-flex items-center gap-1.5"
+                    >
+                      <IOS27Banknote className="w-4 h-4" />
+                      {sellingAsset ? 'Memproses...' : 'Konfirmasi Jual'}
+                    </button>
+                  </div>
+                </form>
+              );
+            })()
+          ) : (
+            <form onSubmit={(e) => void handleSaveSubItem(e)} className="space-y-4">
+              {isLiability ? (
                 <div>
-                  <label htmlFor="sub-item-due" className="block text-xs font-medium text-[#A1A1A6] mb-1.5">
-                    Jatuh Tempo
+                  <label className="block text-xs font-medium text-[#A1A1A6] mb-1.5">Jenis</label>
+                  <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-[#242426] p-1 border border-white/[0.06]">
+                    <button
+                      type="button"
+                      onClick={() => setItemDebtKind('utang')}
+                      className={`py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                        itemDebtKind === 'utang'
+                          ? 'bg-[#FF453A] text-white'
+                          : 'text-[#8E8E93] hover:text-[#F5F5F7]'
+                      }`}
+                    >
+                      Utang
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setItemDebtKind('piutang')}
+                      className={`py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                        itemDebtKind === 'piutang'
+                          ? 'bg-[#30D158] text-black'
+                          : 'text-[#8E8E93] hover:text-[#F5F5F7]'
+                      }`}
+                    >
+                      Piutang
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div>
+                  <label className="block text-xs font-medium text-[#A1A1A6] mb-1.5">
+                    Foto Aset
                   </label>
                   <input
-                    id="sub-item-due"
-                    type="date"
-                    value={itemDueDate}
-                    onChange={(e) => setItemDueDate(e.target.value)}
+                    ref={assetPhotoInputRef}
+                    type="file"
+                    accept="image/*"
+                    onChange={(e) => void handleAssetPhotoUpload(e)}
+                    className="hidden"
+                  />
+                  <div className="rounded-2xl bg-[#242426] border border-white/[0.08] p-3 flex items-center gap-3.5">
+                    {itemPhotoURL && !itemPhotoFailed ? (
+                      <div className="relative w-16 h-16 rounded-xl overflow-hidden shrink-0 border border-white/[0.14] bg-[#1C1C1E]">
+                        <img
+                          src={itemPhotoURL}
+                          alt={itemName || 'Foto aset'}
+                          onError={() => setItemPhotoFailed(true)}
+                          className="w-full h-full object-cover"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setItemPhotoURL('');
+                            setItemPhotoFailed(false);
+                          }}
+                          aria-label="Hapus foto aset"
+                          className="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/70 hover:bg-[#FF453A] text-white flex items-center justify-center transition-colors cursor-pointer"
+                        >
+                          <IOS27X className="w-3 h-3" />
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => assetPhotoInputRef.current?.click()}
+                        disabled={uploadingAssetPhoto}
+                        aria-label="Unggah foto aset"
+                        className="w-16 h-16 rounded-xl shrink-0 border border-dashed border-white/[0.2] bg-white/[0.04] hover:bg-white/[0.08] text-[#A1A1A6] flex flex-col items-center justify-center gap-1 transition-colors cursor-pointer disabled:opacity-50"
+                      >
+                        <IOS27Camera className="w-5 h-5" />
+                      </button>
+                    )}
+
+                    <div className="min-w-0 flex-1 space-y-1.5">
+                      <p className="text-xs text-[#F5F5F7] font-medium truncate">
+                        {itemPhotoURL && !itemPhotoFailed
+                          ? 'Foto aset tersimpan'
+                          : 'Tambahkan foto bukti atau fisik aset'}
+                      </p>
+                      <p className="text-[11px] text-[#8E8E93]">
+                        JPG, PNG, atau WebP · otomatis dikompres
+                      </p>
+                      <div className="flex items-center gap-2 pt-0.5">
+                        <button
+                          type="button"
+                          onClick={() => assetPhotoInputRef.current?.click()}
+                          disabled={uploadingAssetPhoto}
+                          className="px-3 py-1.5 rounded-lg bg-white/[0.09] hover:bg-white/[0.15] text-xs font-medium text-[#F5F5F7] transition-colors cursor-pointer disabled:opacity-50 inline-flex items-center gap-1.5"
+                        >
+                          <IOS27Camera className="w-3.5 h-3.5" />
+                          {uploadingAssetPhoto
+                            ? 'Memproses...'
+                            : itemPhotoURL && !itemPhotoFailed
+                              ? 'Ganti Foto'
+                              : 'Pilih Foto'}
+                        </button>
+                        {itemPhotoURL && !itemPhotoFailed && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setItemPhotoURL('');
+                              setItemPhotoFailed(false);
+                            }}
+                            className="px-2.5 py-1.5 rounded-lg bg-[#FF453A]/14 hover:bg-[#FF453A]/24 text-xs font-medium text-[#FF453A] transition-colors cursor-pointer"
+                          >
+                            Hapus
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label htmlFor="sub-item-name" className="block text-xs font-medium text-[#A1A1A6] mb-1.5">
+                    {isLiability ? 'Nama Barang / Orang' : 'Nama Aset'}
+                  </label>
+                  <input
+                    id="sub-item-name"
+                    type="text"
+                    required
+                    maxLength={FIELD_LIMITS.accountName}
+                    value={itemName}
+                    onChange={(e) => setItemName(e.target.value)}
+                    placeholder={
+                      isLiability ? 'Contoh: Cicilan Laptop / Budi' : 'Contoh: Emas Antam 25g'
+                    }
                     className="apple-input w-full rounded-xl px-3.5 py-2.5 text-sm"
                   />
                 </div>
-              )}
-            </div>
-
-            <div>
-              <label htmlFor="sub-item-note" className="block text-xs font-medium text-[#A1A1A6] mb-1.5">
-                Catatan
-              </label>
-              <input
-                id="sub-item-note"
-                type="text"
-                maxLength={FIELD_LIMITS.note}
-                value={itemNote}
-                onChange={(e) => setItemNote(e.target.value)}
-                placeholder="Catatan singkat (opsional)"
-                className="apple-input w-full rounded-xl px-3.5 py-2.5 text-sm"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-[#A1A1A6] mb-2">Warna Identitas</label>
-              <div className="flex items-center gap-2.5 flex-wrap">
-                {ACCOUNT_COLORS.map((hex) => (
-                  <button
-                    key={hex}
-                    type="button"
-                    onClick={() => setItemColor(hex)}
-                    aria-label={`Pilih warna ${hex}`}
-                    className={`w-7 h-7 rounded-full transition-transform cursor-pointer ${
-                      itemColor === hex
-                        ? 'scale-110 ring-2 ring-white ring-offset-2 ring-offset-[#1C1C1E]'
-                        : ''
-                    }`}
-                    style={{ backgroundColor: hex }}
+                <div>
+                  <label htmlFor="sub-item-inst" className="block text-xs font-medium text-[#A1A1A6] mb-1.5">
+                    {isLiability ? 'Lembaga / Keterangan' : 'Institusi / Lokasi'}
+                  </label>
+                  <input
+                    id="sub-item-inst"
+                    type="text"
+                    maxLength={FIELD_LIMITS.institution}
+                    value={itemInstitution}
+                    onChange={(e) => setItemInstitution(e.target.value)}
+                    placeholder={
+                      isLiability ? 'Contoh: BCA Card / 0% 12 Bulan' : 'Contoh: Logam Mulia / Jakarta'
+                    }
+                    className="apple-input w-full rounded-xl px-3.5 py-2.5 text-sm"
                   />
-                ))}
+                </div>
               </div>
-            </div>
 
-            <div className="flex items-center justify-end gap-2.5 pt-3">
-              <button
-                type="button"
-                onClick={() => setItemModalOpen(false)}
-                className="px-4 py-2.5 rounded-xl bg-white/[0.08] hover:bg-white/[0.14] text-sm font-medium text-[#F5F5F7] transition-colors cursor-pointer"
-              >
-                Batal
-              </button>
-              <button
-                type="submit"
-                disabled={savingItem}
-                className="px-5 py-2.5 rounded-xl accent-bg text-white text-sm font-medium transition-colors cursor-pointer disabled:opacity-50"
-              >
-                {savingItem ? 'Menyimpan...' : editingItem ? 'Simpan Perubahan' : 'Tambahkan'}
-              </button>
-            </div>
-          </form>
+              <div className={`grid grid-cols-1 ${isLiability ? 'sm:grid-cols-2' : ''} gap-4`}>
+                <div>
+                  <label htmlFor="sub-item-bal" className="block text-xs font-medium text-[#A1A1A6] mb-1.5">
+                    {isLiability ? 'Pokok (IDR)' : 'Nilai Perkiraan Saat Ini (IDR)'}
+                  </label>
+                  <input
+                    id="sub-item-bal"
+                    type="number"
+                    min="0"
+                    step="any"
+                    required
+                    value={itemBalance}
+                    onChange={(e) => setItemBalance(e.target.value)}
+                    placeholder="0"
+                    className="apple-input w-full rounded-xl px-3.5 py-2.5 text-sm tabular-nums"
+                  />
+                </div>
+                {isLiability && (
+                  <div>
+                    <label htmlFor="sub-item-due" className="block text-xs font-medium text-[#A1A1A6] mb-1.5">
+                      Jatuh Tempo
+                    </label>
+                    <input
+                      id="sub-item-due"
+                      type="date"
+                      value={itemDueDate}
+                      onChange={(e) => setItemDueDate(e.target.value)}
+                      className="apple-input w-full rounded-xl px-3.5 py-2.5 text-sm"
+                    />
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <label htmlFor="sub-item-note" className="block text-xs font-medium text-[#A1A1A6] mb-1.5">
+                  Catatan
+                </label>
+                <input
+                  id="sub-item-note"
+                  type="text"
+                  maxLength={FIELD_LIMITS.note}
+                  value={itemNote}
+                  onChange={(e) => setItemNote(e.target.value)}
+                  placeholder={isLiability ? 'Catatan singkat (opsional)' : 'Kondisi, seri, atau lokasi simpan (opsional)'}
+                  className="apple-input w-full rounded-xl px-3.5 py-2.5 text-sm"
+                />
+              </div>
+
+              <div className="flex items-center justify-between gap-2.5 pt-3 flex-wrap">
+                {!isLiability && editingItem ? (
+                  <button
+                    type="button"
+                    onClick={handleOpenSellAsset}
+                    className="px-4 py-2.5 rounded-xl bg-[#30D158]/16 hover:bg-[#30D158]/26 border border-[#30D158]/30 text-[#30D158] text-sm font-semibold transition-colors cursor-pointer inline-flex items-center gap-1.5"
+                  >
+                    <IOS27Banknote className="w-4 h-4" />
+                    Jual
+                  </button>
+                ) : (
+                  <span />
+                )}
+
+                <div className="flex items-center gap-2.5 ml-auto">
+                  <button
+                    type="button"
+                    onClick={() => setItemModalOpen(false)}
+                    className="px-4 py-2.5 rounded-xl bg-white/[0.08] hover:bg-white/[0.14] text-sm font-medium text-[#F5F5F7] transition-colors cursor-pointer"
+                  >
+                    Batal
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={savingItem || uploadingAssetPhoto}
+                    className="px-5 py-2.5 rounded-xl accent-bg text-white text-sm font-medium transition-colors cursor-pointer disabled:opacity-50"
+                  >
+                    {savingItem ? 'Menyimpan...' : editingItem ? 'Simpan' : 'Tambahkan'}
+                  </button>
+                </div>
+              </div>
+            </form>
+          )}
         </Modal>
       </div>
     );
@@ -1362,9 +2470,9 @@ export function ProfileView() {
     <div className="max-w-[540px] mx-auto space-y-7 pt-2 pb-6">
       {/* Centered Apple Account style Header */}
       <section className="flex flex-col items-center text-center px-4">
-        {profile.photoURL || (showPhoto && user?.photoURL) ? (
+        {showPhoto ? (
           <img
-            src={profile.photoURL || user?.photoURL!}
+            src={headerPhotoSrc}
             alt={profile.displayName}
             referrerPolicy="no-referrer"
             onError={() => setImgFailed(true)}
@@ -1373,9 +2481,9 @@ export function ProfileView() {
         ) : (
           <div
             aria-hidden="true"
-            className="w-20 h-20 rounded-full bg-[#8E8E93] flex items-center justify-center overflow-hidden"
+            className="w-20 h-20 rounded-full bg-gradient-to-b from-[#9EA4B0] to-[#636875] ring-1 ring-white/25 shadow-lg flex items-center justify-center overflow-hidden"
           >
-            <UserRound className="w-14 h-14 text-white translate-y-2" strokeWidth={1.6} />
+            <IOS27UserRound className="w-14 h-14 text-white translate-y-2" />
           </div>
         )}
 
@@ -1390,24 +2498,24 @@ export function ProfileView() {
       {/* Group 1: Colorful Samsung One UI 9 Squircle Icons */}
       <section className="rounded-2xl bg-[#1C1C1E] overflow-hidden">
         <SettingsRow
-          icon={<AppleOSAppIcon name="info" sizeClass="w-[34px] h-[34px]" />}
+          icon={<AppleOSAppIcon name="info" sizeClass="w-[34px] h-[34px]" tone="gray" />}
           label="Informasi Pribadi"
           onClick={() => setInfoOpen(true)}
         />
         <SettingsRow
-          icon={<AppleOSAppIcon name="security" sizeClass="w-[34px] h-[34px]" />}
+          icon={<AppleOSAppIcon name="security" sizeClass="w-[34px] h-[34px]" tone="gray" />}
           label="Masuk & Keamanan"
-          value={isGuestMode ? 'Lokal' : 'Google'}
-          onClick={() => setSecurityOpen(true)}
+          value={anyLockEnabled ? 'Aktif' : isGuestMode ? 'Lokal' : 'Google'}
+          onClick={() => openProfileSubView('keamanan', 'profil')}
         />
         <SettingsRow
-          icon={<AppleOSAppIcon name="personalisasi" sizeClass="w-[34px] h-[34px]" />}
+          icon={<AppleOSAppIcon name="personalisasi" sizeClass="w-[34px] h-[34px]" tone="gray" />}
           label="Personalisasi"
           value={`${profile.themeMode === 'light' ? 'Terang' : 'Gelap'} · ${profile.currency}`}
           onClick={() => openQuickMenu('personalisasi')}
         />
         <SettingsRow
-          icon={<AppleOSAppIcon name="otomatis" sizeClass="w-[34px] h-[34px]" />}
+          icon={<AppleOSAppIcon name="otomatis" sizeClass="w-[34px] h-[34px]" tone="gray" />}
           label="Transaksi Otomatis"
           onClick={() => openQuickMenu('otomatis')}
           isLast
@@ -1417,27 +2525,16 @@ export function ProfileView() {
       {/* Group 2: Colorful Samsung One UI 9 App-Style Icons */}
       <section className="rounded-2xl bg-[#1C1C1E] overflow-hidden">
         <SettingsRow
-          icon={<AppleOSAppIcon name="aset_fisik" sizeClass="w-[34px] h-[34px]" />}
-          label="Aset Fisik"
-          value={profile.hideBalances ? `${physicalAssets.length} item` : fmt(totalAsetFisik)}
-          onClick={() => setActiveSubView('aset_fisik')}
-        />
-        <SettingsRow
-          icon={<AppleOSAppIcon name="kewajiban" sizeClass="w-[34px] h-[34px]" />}
-          label="Kewajiban"
-          value={profile.hideBalances ? `${liabilityAccounts.length} item` : fmt(totalKewajibanAkun)}
-          onClick={() => setActiveSubView('kewajiban')}
-        />
-        <SettingsRow
           icon={<AppleOSAppIcon name="panduan" sizeClass="w-[34px] h-[34px]" />}
           label="Panduan"
           value="Atur"
           onClick={() => openQuickMenu('panduan')}
         />
         <SettingsRow
-          icon={<AppleOSAppIcon name="ekspor" sizeClass="w-[34px] h-[34px]" />}
-          label="Ekspor Backup CSV"
-          onClick={handleExport}
+          icon={<AppleOSAppIcon name="penyimpanan" sizeClass="w-[34px] h-[34px]" tone="gray" />}
+          label="Penyimpanan"
+          value={`${transactions.length} mutasi`}
+          onClick={() => openProfileSubView('penyimpanan', 'profil')}
           isLast={!(!isGuestMode && !profile.seeded)}
         />
         {!isGuestMode && !profile.seeded && (
@@ -1465,7 +2562,13 @@ export function ProfileView() {
       {/* Standalone Keluar / Masuk Button matching reference */}
       <button
         type="button"
-        onClick={() => (isGuestMode ? void signInGoogle() : void signOutUser())}
+        onClick={() => {
+          if (isGuestMode) {
+            void signInGoogle();
+          } else {
+            void signOutUser().then(() => openLoginScreen());
+          }
+        }}
         className={`w-full py-3 px-4 rounded-2xl bg-[#1C1C1E] hover:bg-[#242426] active:bg-[#2C2C2E] text-[15px] font-medium transition-colors cursor-pointer ${
           isGuestMode ? 'accent-text' : 'text-[#FF453A]'
         }`}
@@ -1482,6 +2585,59 @@ export function ProfileView() {
       >
         <form onSubmit={(e) => void handleSaveInfo(e)} className="space-y-4">
           <div>
+            <label htmlFor="prof-photo" className="block text-xs font-medium text-[#A1A1A6] mb-1.5">
+              Foto Profil
+            </label>
+            <div className="apple-input w-full rounded-xl px-3 py-2 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                {photoURL && !modalImgFailed ? (
+                  <img
+                    src={photoURL}
+                    alt={displayName || 'Foto Profil'}
+                    referrerPolicy="no-referrer"
+                    onError={() => setModalImgFailed(true)}
+                    className="w-11 h-11 rounded-full object-cover bg-[#8E8E93]/40 shrink-0"
+                  />
+                ) : (
+                  <div
+                    aria-hidden="true"
+                    className="w-11 h-11 rounded-full bg-gradient-to-b from-[#9EA4B0] to-[#636875] ring-1 ring-white/25 flex items-center justify-center overflow-hidden shrink-0"
+                  >
+                    <IOS27UserRound className="w-7 h-7 text-white translate-y-1" />
+                  </div>
+                )}
+                <div className="min-w-0">
+                  <p className="text-xs sm:text-sm font-medium text-[#F5F5F7] truncate">
+                    {photoURL && !modalImgFailed ? 'Foto profil terpasang' : 'Belum ada foto profil'}
+                  </p>
+                  <p className="text-[11px] text-[#8E8E93] truncate">
+                    JPG, PNG, atau WebP
+                  </p>
+                </div>
+              </div>
+
+              <input
+                ref={photoInputRef}
+                id="prof-photo"
+                type="file"
+                accept="image/png,image/jpeg,image/webp,image/gif"
+                onChange={(e) => void handlePhotoUpload(e)}
+                className="sr-only"
+              />
+
+              <button
+                type="button"
+                onClick={() => photoInputRef.current?.click()}
+                disabled={uploadingPhoto}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg accent-bg text-white text-xs font-medium shrink-0 cursor-pointer transition-opacity hover:opacity-90 disabled:opacity-50"
+              >
+                <IOS27Upload className="w-3.5 h-3.5" />
+                <span>{uploadingPhoto ? 'Memproses...' : 'Upload'}</span>
+              </button>
+            </div>
+          </div>
+
+          <div>
             <label htmlFor="prof-name" className="block text-xs font-medium text-[#A1A1A6] mb-1.5">
               Nama Tampilan
             </label>
@@ -1495,24 +2651,7 @@ export function ProfileView() {
                 onChange={(e) => setDisplayName(e.target.value)}
                 className="apple-input w-full rounded-xl pl-3.5 pr-10 py-2.5 text-sm"
               />
-              <Pencil className="absolute right-3.5 w-4 h-4 text-[#8E8E93] pointer-events-none" />
-            </div>
-          </div>
-
-          <div>
-            <label htmlFor="prof-photo" className="block text-xs font-medium text-[#A1A1A6] mb-1.5">
-              URL Foto Profil
-            </label>
-            <div className="relative flex items-center">
-              <input
-                id="prof-photo"
-                type="url"
-                value={photoURL}
-                onChange={(e) => setPhotoURL(e.target.value)}
-                placeholder="https://example.com/photo.jpg"
-                className="apple-input w-full rounded-xl pl-3.5 pr-10 py-2.5 text-sm"
-              />
-              <Pencil className="absolute right-3.5 w-4 h-4 text-[#8E8E93] pointer-events-none" />
+              <IOS27Pencil className="absolute right-3.5 w-4 h-4 text-[#0088FF]/75 pointer-events-none" />
             </div>
           </div>
 
@@ -1529,7 +2668,7 @@ export function ProfileView() {
                 placeholder="+62 812-3456-7890"
                 className="apple-input w-full rounded-xl pl-3.5 pr-10 py-2.5 text-sm"
               />
-              <Pencil className="absolute right-3.5 w-4 h-4 text-[#8E8E93] pointer-events-none" />
+              <IOS27Pencil className="absolute right-3.5 w-4 h-4 text-[#0088FF]/75 pointer-events-none" />
             </div>
           </div>
 
@@ -1546,7 +2685,7 @@ export function ProfileView() {
                 placeholder="nama@email.com"
                 className="apple-input w-full rounded-xl pl-3.5 pr-10 py-2.5 text-sm"
               />
-              <Pencil className="absolute right-3.5 w-4 h-4 text-[#8E8E93] pointer-events-none" />
+              <IOS27Pencil className="absolute right-3.5 w-4 h-4 text-[#0088FF]/75 pointer-events-none" />
             </div>
           </div>
 
@@ -1564,7 +2703,7 @@ export function ProfileView() {
                 onChange={(e) => setMonthlyTarget(e.target.value)}
                 className="apple-input w-full rounded-xl pl-3.5 pr-10 py-2.5 text-sm tabular-nums"
               />
-              <Pencil className="absolute right-3.5 w-4 h-4 text-[#8E8E93] pointer-events-none" />
+              <IOS27Pencil className="absolute right-3.5 w-4 h-4 text-[#0088FF]/75 pointer-events-none" />
             </div>
           </div>
 
@@ -1585,65 +2724,6 @@ export function ProfileView() {
             </button>
           </div>
         </form>
-      </Modal>
-
-      {/* Modal: Masuk & Keamanan */}
-      <Modal
-        open={securityOpen}
-        onClose={() => setSecurityOpen(false)}
-        title="Masuk & Keamanan"
-        subtitle="Kelola status sinkronisasi akun dan privasi saldo."
-      >
-        <div className="space-y-4">
-          <div className="rounded-2xl bg-[#242426] border border-white/[0.06] divide-y divide-white/[0.06]">
-            <div className="flex items-center justify-between px-4 py-3.5 text-sm">
-              <span className="text-[#A1A1A6]">Status Akun</span>
-              <span className="text-[#F5F5F7] font-medium">
-                {isGuestMode ? 'Mode Pratinjau Lokal' : 'Tersinkron Cloud'}
-              </span>
-            </div>
-            {!isGuestMode && user?.email && (
-              <div className="flex items-center justify-between px-4 py-3.5 text-sm gap-3">
-                <span className="text-[#A1A1A6] shrink-0">Email</span>
-                <span className="text-[#F5F5F7] truncate">{user.email}</span>
-              </div>
-            )}
-          </div>
-
-          <button
-            type="button"
-            onClick={() => void updatePreferences({ hideBalances: !profile.hideBalances })}
-            className="w-full rounded-2xl bg-[#242426] border border-white/[0.06] px-4 py-3.5 flex items-center justify-between text-left cursor-pointer"
-          >
-            <div>
-              <p className="text-sm font-medium text-[#F5F5F7]">Sembunyikan Saldo</p>
-              <p className="text-xs text-[#8E8E93] mt-0.5">Samarkan angka di layar utama</p>
-            </div>
-            <span
-              className={`w-11 h-6 rounded-full p-0.5 flex items-center transition-colors shrink-0 ${
-                profile.hideBalances ? 'accent-bg justify-end' : 'bg-[#3A3A3C] justify-start'
-              }`}
-            >
-              <span className="w-5 h-5 rounded-full bg-white shadow" />
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setSecurityOpen(false);
-              if (isGuestMode) void signInGoogle();
-              else void signOutUser();
-            }}
-            className={`w-full py-3 rounded-xl text-sm font-medium cursor-pointer ${
-              isGuestMode
-                ? 'accent-bg text-white'
-                : 'bg-[#FF453A]/15 text-[#FF453A] hover:bg-[#FF453A]/25'
-            }`}
-          >
-            {isGuestMode ? 'Masuk dengan Google' : 'Keluar dari Akun'}
-          </button>
-        </div>
       </Modal>
     </div>
   );
@@ -1673,7 +2753,7 @@ function SettingsRow({
       {value && (
         <span className="text-[13px] text-[#8E8E93] max-w-[110px] truncate shrink-0">{value}</span>
       )}
-      <ChevronRight className="w-4 h-4 text-[#636366] shrink-0" />
+      <IOS27ChevronRight className="w-4 h-4 text-[#636366] shrink-0" />
       {!isLast && (
         <span
           aria-hidden="true"

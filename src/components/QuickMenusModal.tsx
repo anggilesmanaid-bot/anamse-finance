@@ -17,7 +17,7 @@ const META: Record<QuickMenuKey, { title: string; subtitle: string }> = {
   otomatis: { title: 'Transaksi Otomatis', subtitle: 'Jadwalkan pemasukan dan pengeluaran rutin Anda.' },
   hutang_piutang: { title: 'Hutang Piutang', subtitle: 'Pantau pinjaman aktif, jatuh tempo, dan pelunasan.' },
   anggaran: { title: 'Anggaran', subtitle: 'Tetapkan batas belanja bulanan per kategori.' },
-  personalisasi: { title: 'Personalisasi', subtitle: 'Sesuaikan mode tampilan, warna aksen, mata uang, dan tampilan angka.' },
+  personalisasi: { title: 'Personalisasi', subtitle: 'Sesuaikan mode tampilan, mata uang, dan tampilan angka.' },
   feedback: { title: 'Feedback', subtitle: 'Kirim saran atau laporan untuk meningkatkan Arta.' },
 };
 

@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Search, Trash2, Wallet } from 'lucide-react';
+import { IOS27Search, IOS27Trash, IOS27Wallet } from '../ui/IOS27Icon';
 import { useFinance } from '../../context/FinanceContext';
 import {
   formatCurrency,
@@ -125,8 +125,8 @@ export function HistoryView() {
     <div className="space-y-5">
       {/* Filters Toolbar */}
       <div className="flex flex-col md:flex-row gap-3">
-        <div className="relative flex-1">
-          <Search className="w-4 h-4 text-[#8E8E93] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+        <div className="relative flex-1 group">
+          <IOS27Search className="w-4 h-4 text-[#64D2FF]/80 group-focus-within:text-[#0088FF] transition-colors absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="search"
             value={queryText}
@@ -257,11 +257,15 @@ export function HistoryView() {
                               {tx.accountName}
                             </span>
                             <span
-                              className="w-[18px] h-[18px] rounded-full flex items-center justify-center shrink-0 text-[#0B0B0D]"
-                              style={{ backgroundColor: accColor }}
+                              className="w-[18px] h-[18px] rounded-[26.5%] flex items-center justify-center shrink-0 text-white"
+                              style={{
+                                background: `linear-gradient(155deg, ${accColor} 0%, ${accColor}C4 100%)`,
+                                border: '1px solid rgba(255,255,255,0.32)',
+                                boxShadow: `0 2px 6px ${accColor}44, inset 0 1px 0.5px rgba(255,255,255,0.55)`,
+                              }}
                               aria-hidden="true"
                             >
-                              <Wallet className="w-2.5 h-2.5" />
+                              <IOS27Wallet className="w-2.5 h-2.5" />
                             </span>
                           </div>
                         )}
@@ -438,7 +442,7 @@ export function HistoryView() {
               }}
               className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-[#FF453A]/15 hover:bg-[#FF453A]/25 text-sm font-medium text-[#FF453A] transition-colors cursor-pointer"
             >
-              <Trash2 className="w-4 h-4" />
+              <IOS27Trash className="w-4 h-4" />
               <span>Hapus</span>
             </button>
             <div className="flex items-center gap-2">

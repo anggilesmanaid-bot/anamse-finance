@@ -1,4 +1,4 @@
-import type { CurrencyCode, RecurringFrequency, TransactionItem } from '../types/finance';
+import type { ArtaBackupPayload, CurrencyCode, RecurringFrequency, TransactionItem } from '../types/finance';
 
 const CURRENCY_CONFIG: Record<CurrencyCode, { locale: string; symbol: string; rate: number }> = {
   IDR: { locale: 'id-ID', symbol: 'Rp', rate: 1 },
@@ -155,7 +155,7 @@ export function sanitizeIdSegment(prefix = 'id'): string {
   return `${prefix}_${Date.now().toString(36)}_${rand}`;
 }
 
-export function exportTransactionsCSV(transactions: TransactionItem[]): void {
+export function exportTransactionsCSV(transactions: TransactionItem[], filename?: string): void {
   const headers = ['Tanggal', 'Tipe', 'Judul', 'Kategori', 'Akun', 'Anggota', 'Jumlah (IDR)', 'Catatan'];
   const escapeCell = (v: string | number) => {
     const str = String(v ?? '').replace(/"/g, '""');
@@ -171,7 +171,20 @@ export function exportTransactionsCSV(transactions: TransactionItem[]): void {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `arta-transaksi-${todayISO()}.csv`;
+  a.download = filename || `arta-mutasi-${todayISO()}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+export function exportBackupJSON(payload: ArtaBackupPayload): void {
+  const json = JSON.stringify(payload, null, 2);
+  const blob = new Blob([json], { type: 'application/json;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `arta-backup-${todayISO()}.json`;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);

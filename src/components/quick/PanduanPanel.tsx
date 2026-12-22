@@ -1,4 +1,4 @@
-import { CheckCircle2 } from 'lucide-react';
+import { IOS27CheckCircle } from '../ui/IOS27Icon';
 
 const GUIDE_ITEMS = [
   {
@@ -36,7 +36,7 @@ export function PanduanPanel() {
       <div className="divide-y divide-white/[0.06]">
         {GUIDE_ITEMS.map((item) => (
           <div key={item.title} className="py-4 first:pt-1 last:pb-1 flex items-start gap-3">
-            <CheckCircle2 className="w-4 h-4 accent-text shrink-0 mt-0.5" />
+            <IOS27CheckCircle className="w-4 h-4 accent-text shrink-0 mt-0.5" />
             <div>
               <h3 className="text-sm font-semibold text-[#F5F5F7]">{item.title}</h3>
               <p className="text-xs text-[#A1A1A6] leading-relaxed mt-1">{item.desc}</p>

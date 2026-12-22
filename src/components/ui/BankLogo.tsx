@@ -1,5 +1,11 @@
 import React from 'react';
-import { Banknote, Building2, CreditCard, Landmark, PiggyBank } from 'lucide-react';
+import {
+  IOS27Banknote,
+  IOS27Building,
+  IOS27CreditCard,
+  IOS27Landmark,
+  IOS27PiggyBank,
+} from './IOS27Icon';
 import type { AccountKind } from '../../types/finance';
 
 export interface BankPreset {
@@ -358,10 +364,17 @@ export function getBankCardBackground(
 }
 
 const FALLBACK_ICON: Record<AccountKind, React.ComponentType<{ className?: string }>> = {
-  rekening: Landmark,
-  tabungan: PiggyBank,
-  aset_fisik: Building2,
-  kewajiban: CreditCard,
+  rekening: IOS27Landmark,
+  tabungan: IOS27PiggyBank,
+  aset_fisik: IOS27Building,
+  kewajiban: IOS27CreditCard,
+};
+
+const FALLBACK_COLOR: Record<AccountKind, [string, string]> = {
+  rekening: ['#5AC8FA', '#0088FF'],
+  tabungan: ['#4CD964', '#198C3C'],
+  aset_fisik: ['#FFD426', '#D48C00'],
+  kewajiban: ['#FF5A52', '#C91D14'],
 };
 
 export function BankLogo({
@@ -389,8 +402,8 @@ export function BankLogo({
         aria-label="Tunai"
         title="Tunai"
       >
-        <Banknote
-          className={`text-[#30D158] ${isCard ? '!text-white' : isList ? '' : 'dark:text-white'} ${
+        <IOS27Banknote
+          className={`text-[#34C759] ${isCard ? '!text-white' : isList ? '' : 'dark:text-[#34C759]'} ${
             isMenu ? 'w-5 h-5' : isCard ? 'w-7 h-7' : 'w-6 h-6'
           }`}
         />
@@ -427,8 +440,8 @@ export function BankLogo({
           isMenu ? 'w-9 h-9' : 'w-11 h-11'
         }`}
         style={{
-          borderRadius: '28%',
-          boxShadow: isMenu ? '0 4px 12px rgba(0,0,0,0.18), inset 0 1px 0 rgba(255,255,255,0.9)' : '0 6px 16px rgba(0,0,0,0.22), inset 0 1px 0 rgba(255,255,255,0.8)',
+          borderRadius: '26.5%',
+          boxShadow: isMenu ? '0 4px 12px rgba(0,0,0,0.2), inset 0 1px 0 rgba(255,255,255,0.9)' : '0 8px 18px rgba(0,0,0,0.24), inset 0 1px 0 rgba(255,255,255,0.85)',
         }}
         title={preset.label}
       >
@@ -487,9 +500,13 @@ export function BankLogo({
   }
 
   const Icon = FALLBACK_ICON[kind];
+  const [fbFrom, fbTo] = FALLBACK_COLOR[kind];
   if (variant === 'menu') {
     return (
-      <span className="w-11 h-6 flex items-center justify-center text-[#A1A1A6] dark:text-white shrink-0">
+      <span
+        className="w-11 h-6 flex items-center justify-center shrink-0"
+        style={{ color: fbTo }}
+      >
         <Icon className="w-4 h-4" />
       </span>
     );
@@ -503,8 +520,24 @@ export function BankLogo({
   }
 
   return (
-    <span className="w-11 h-11 rounded-2xl bg-white/[0.08] flex items-center justify-center text-[#F5F5F7] shrink-0">
-      <Icon className="w-5 h-5" />
+    <span
+      className="relative overflow-hidden w-11 h-11 flex items-center justify-center text-white shrink-0"
+      style={{
+        borderRadius: '26.5%',
+        background: `linear-gradient(155deg, ${fbFrom} 0%, ${fbTo} 100%)`,
+        border: '1px solid rgba(255, 255, 255, 0.34)',
+        boxShadow: `0 6px 14px ${fbTo}4D, inset 0 1px 1px rgba(255,255,255,0.62)`,
+      }}
+    >
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0"
+        style={{
+          background:
+            'linear-gradient(150deg, rgba(255,255,255,0.38) 0%, rgba(255,255,255,0.08) 42%, transparent 60%)',
+        }}
+      />
+      <Icon className="relative z-10 w-5 h-5 drop-shadow-[0_1px_2px_rgba(0,0,0,0.25)]" />
     </span>
   );
 }
