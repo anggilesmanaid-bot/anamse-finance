@@ -1,0 +1,6 @@
+{
+  "name": "Arta — Keuangan Pribadi",
+  "description": "Aplikasi manajemen keuangan pribadi bergaya AppleOS mode gelap untuk memantau aset bersih, rekening, tabungan, aset fisik, hutang piutang, anggaran, transaksi otomatis, dan tren keuangan.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
