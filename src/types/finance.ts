@@ -7,6 +7,8 @@ export type QuickMenuKey =
   | 'otomatis'
   | 'hutang_piutang'
   | 'anggaran'
+  | 'target_tabungan'
+  | 'impor_mutasi'
   | 'personalisasi'
   | 'feedback';
 
@@ -19,6 +21,7 @@ export type CurrencyCode = 'IDR' | 'USD' | 'SGD';
 export type AccountKind = 'rekening' | 'tabungan' | 'aset_fisik' | 'kewajiban';
 export type DebtKind = 'hutang' | 'piutang';
 export type DebtStatus = 'aktif' | 'lunas';
+export type GoalStatus = 'aktif' | 'tercapai';
 export type TransactionType = 'pemasukan' | 'pengeluaran';
 export type RecurringFrequency = 'harian' | 'mingguan' | 'bulanan' | 'tahunan';
 export type FeedbackTopic = 'fitur' | 'tampilan' | 'bug' | 'lainnya';
@@ -44,6 +47,7 @@ export const FIELD_LIMITS = {
   memberName: 60,
   relation: 40,
   recurringTitle: 80,
+  goalName: 80,
   feedbackMessage: 500,
 } as const;
 
@@ -175,6 +179,19 @@ export interface BudgetItem {
   month: string;
 }
 
+export interface SavingsGoal {
+  id: string;
+  ownerId: string;
+  name: string;
+  targetAmount: number;
+  currentAmount: number;
+  targetDate: string;
+  accountName: string;
+  color: string;
+  status: GoalStatus;
+  note: string;
+}
+
 export interface FeedbackItem {
   id: string;
   ownerId: string;
@@ -216,4 +233,5 @@ export interface ArtaBackupPayload {
   members: MemberItem[];
   recurring: RecurringItem[];
   budgets: BudgetItem[];
+  goals?: SavingsGoal[];
 }

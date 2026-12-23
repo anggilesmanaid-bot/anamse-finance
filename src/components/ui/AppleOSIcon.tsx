@@ -1,7 +1,7 @@
 import React from 'react';
 import type { QuickMenuKey } from '../../types/finance';
 
-// iOS 27 Liquid Glass continuous-curvature squircle container
+// iOS 18 classic continuous-curvature squircle container
 export function AppleOSSquircle({
   gradientFrom,
   gradientTo,
@@ -17,31 +17,12 @@ export function AppleOSSquircle({
     <span
       className={`relative inline-flex items-center justify-center shrink-0 select-none overflow-hidden ${sizeClass}`}
       style={{
-        borderRadius: '26.5%',
-        background: `linear-gradient(155deg, ${gradientFrom} 0%, ${gradientTo} 100%)`,
-        border: '1px solid rgba(255, 255, 255, 0.34)',
-        boxShadow: `0 10px 22px -6px ${gradientTo}66, inset 0 1px 1px rgba(255, 255, 255, 0.68), inset 0 -1.5px 2px rgba(0, 0, 0, 0.24)`,
+        borderRadius: '22.5%',
+        background: `linear-gradient(180deg, ${gradientFrom} 0%, ${gradientTo} 100%)`,
+        boxShadow: '0 1px 3px rgba(0, 0, 0, 0.16)',
       }}
     >
-      {/* iOS 27 Liquid Glass diagonal specular refraction */}
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0"
-        style={{
-          background:
-            'linear-gradient(150deg, rgba(255, 255, 255, 0.42) 0%, rgba(255, 255, 255, 0.12) 38%, transparent 58%)',
-        }}
-      />
-      {/* Subtle bottom rim bloom */}
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-1 bottom-0.5 h-1.5 rounded-full opacity-35 blur-[2px]"
-        style={{ background: 'rgba(255, 255, 255, 0.7)' }}
-      />
-      <span
-        className="relative z-10 text-white flex items-center justify-center w-[56%] h-[56%]"
-        style={{ filter: 'drop-shadow(0 1.5px 3px rgba(0, 0, 0, 0.26))' }}
-      >
+      <span className="relative z-10 text-white flex items-center justify-center w-[56%] h-[56%]">
         {children}
       </span>
     </span>
@@ -74,6 +55,8 @@ const APPLEOS_GRADIENTS: Record<AppleOSIconName, [string, string]> = {
   penyimpanan: ['#5AC8FA', '#007AFF'],  // Apple Storage / iCloud Sky-Blue
   ekspor: ['#5AC8FA', '#0088FF'],       // Apple Files / AirDrop Cyan-Blue
   seed: ['#CA72FF', '#7B32D0'],         // Apple Developer Royal Purple
+  target_tabungan: ['#30D158', '#0D9488'], // Apple Savings Emerald-Teal
+  impor_mutasi: ['#34C759', '#007AFF'],    // Apple Numbers/Import Green-Blue
 };
 
 export function AppleOSAppIcon({
@@ -304,6 +287,31 @@ export function AppleOSAppIcon({
             />
           </svg>
         );
+      case 'target_tabungan':
+        return (
+          <svg viewBox="0 0 24 24" fill="none" className="w-full h-full">
+            <circle cx="12" cy="12" r="9" fill="#FFFFFF" fillOpacity="0.92" />
+            <circle cx="12" cy="12" r="5.5" fill={to} fillOpacity="0.82" />
+            <circle cx="12" cy="12" r="2.4" fill="#FFFFFF" />
+            <path d="M12 12L19.5 4.5" stroke="#FFE566" strokeWidth="2.3" strokeLinecap="round" />
+            <path d="M17.5 3.5h3v3" stroke="#FFE566" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        );
+      case 'impor_mutasi':
+        return (
+          <svg viewBox="0 0 24 24" fill="none" className="w-full h-full">
+            <rect x="4" y="3.5" width="16" height="17" rx="3" fill="#FFFFFF" fillOpacity="0.9" />
+            <rect x="6.5" y="7" width="11" height="2" rx="1" fill={to} fillOpacity="0.45" />
+            <path d="M12 10.2v7.2" stroke={to} strokeWidth="2.4" strokeLinecap="round" />
+            <path
+              d="M8.8 14.3L12 17.5l3.2-3.2"
+              stroke={to}
+              strokeWidth="2.4"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        );
     }
   };
 
@@ -326,23 +334,14 @@ export function AppleOSCategoryBadge({
     <span
       className={`${sizeClass} relative overflow-hidden flex items-center justify-center text-white shrink-0`}
       style={{
-        borderRadius: '26.5%',
-        background: `linear-gradient(155deg, ${color} 0%, ${color}C4 100%)`,
-        border: '1px solid rgba(255, 255, 255, 0.34)',
-        boxShadow: `0 6px 14px ${color}4D, inset 0 1px 1px rgba(255,255,255,0.62), inset 0 -1px 1.5px rgba(0,0,0,0.2)`,
+        borderRadius: '22.5%',
+        background: `linear-gradient(180deg, ${color} 0%, ${color}DD 100%)`,
+        boxShadow: '0 1px 3px rgba(0, 0, 0, 0.14)',
       }}
     >
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0"
-        style={{
-          background:
-            'linear-gradient(150deg, rgba(255,255,255,0.4) 0%, rgba(255,255,255,0.1) 40%, transparent 58%)',
-        }}
-      />
       <span className="relative z-10 w-4 h-4 flex items-center justify-center">
         <svg viewBox="0 0 24 24" fill="currentColor" className="w-4 h-4">
-          <circle cx="12" cy="12" r="7" fillOpacity="0.9" />
+          <circle cx="12" cy="12" r="7" />
         </svg>
       </span>
     </span>

@@ -28,7 +28,7 @@ export class ErrorBoundary extends React.Component<{ children: React.ReactNode }
       return (
         <div className="min-h-dvh bg-black text-[#F5F5F7] flex items-center justify-center p-6">
           <div className="apple-card rounded-3xl max-w-md w-full p-8 text-center">
-            <div className="w-12 h-12 rounded-[26.5%] bg-[#FF453A]/18 border border-[#FF453A]/30 text-[#FF453A] flex items-center justify-center mx-auto mb-5">
+            <div className="w-12 h-12 rounded-[22.5%] bg-[#FF453A]/18 text-[#FF453A] flex items-center justify-center mx-auto mb-5">
               <IOS27AlertTriangle className="w-6 h-6" />
             </div>
             <h1 className="text-xl font-semibold tracking-tight mb-2">Terjadi Kendala</h1>

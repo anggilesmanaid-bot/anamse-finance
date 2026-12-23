@@ -62,6 +62,7 @@ export function HomeView() {
   const [range, setRange] = useState<3 | 6 | 12>(6);
   const [chartMode, setChartMode] = useState<'arus_kas' | 'aset_bersih'>('arus_kas');
   const accentHex = ACCENT_OPTIONS.find((a) => a.key === profile.accentColor)?.hex || '#DD1922';
+  const isRedHeroBackground = profile.accentColor === 'red' || profile.accentColor === 'rose';
 
   const fmt = (val: number, opts?: { showSign?: boolean; forceFull?: boolean }) =>
     formatCurrency(val, profile.currency, {
@@ -119,11 +120,15 @@ export function HomeView() {
             </p>
           </div>
 
-          <span className="h-7 flex items-center justify-center shrink-0">
+          <span className="h-8 sm:h-9 flex items-center justify-center shrink-0">
             <img
-              src="/assets/aistudio/logo_anamsel_transparent.png"
-              alt="Logo Finance"
-              className="h-5 sm:h-6 w-auto object-contain select-none pointer-events-none brightness-0 invert opacity-95"
+              src={
+                isRedHeroBackground
+                  ? '/assets/aistudio/Salinan_dari_COMING_3_e5a2ec92.PNG'
+                  : '/assets/aistudio/logo_anamsel_transparent.png'
+              }
+              alt="Logo ANAMSEL Finance"
+              className="h-7 sm:h-8 w-auto object-contain select-none pointer-events-none drop-shadow-[0_2px_6px_rgba(0,0,0,0.28)]"
             />
           </span>
         </div>
@@ -221,12 +226,7 @@ export function HomeView() {
           <div className="grid grid-cols-2 gap-3 sm:gap-6">
             <div className="flex items-start gap-2.5 sm:gap-3 min-w-0">
               <span
-                className="hidden sm:flex w-8 h-8 lg:w-9 lg:h-9 rounded-[26.5%] items-center justify-center shrink-0 mt-0.5 text-[#34C759]"
-                style={{
-                  background: 'linear-gradient(155deg, rgba(52,199,89,0.28) 0%, rgba(52,199,89,0.12) 100%)',
-                  border: '1px solid rgba(52,199,89,0.34)',
-                  boxShadow: 'inset 0 1px 0.5px rgba(255,255,255,0.28)',
-                }}
+                className="hidden sm:flex w-8 h-8 lg:w-9 lg:h-9 rounded-[22.5%] bg-[#34C759]/18 items-center justify-center shrink-0 mt-0.5 text-[#34C759]"
               >
                 <IOS27ArrowDownRight className="w-4 h-4" />
               </span>
@@ -243,12 +243,7 @@ export function HomeView() {
 
             <div className="flex items-start gap-2.5 sm:gap-3 min-w-0 border-l border-black/[0.08] dark:border-white/[0.08] pl-3 sm:pl-6">
               <span
-                className="hidden sm:flex w-8 h-8 lg:w-9 lg:h-9 rounded-[26.5%] items-center justify-center shrink-0 mt-0.5 text-[#FF453A]"
-                style={{
-                  background: 'linear-gradient(155deg, rgba(255,59,48,0.28) 0%, rgba(255,59,48,0.12) 100%)',
-                  border: '1px solid rgba(255,69,58,0.34)',
-                  boxShadow: 'inset 0 1px 0.5px rgba(255,255,255,0.28)',
-                }}
+                className="hidden sm:flex w-8 h-8 lg:w-9 lg:h-9 rounded-[22.5%] bg-[#FF453A]/18 items-center justify-center shrink-0 mt-0.5 text-[#FF453A]"
               >
                 <IOS27ArrowUpRight className="w-4 h-4" />
               </span>

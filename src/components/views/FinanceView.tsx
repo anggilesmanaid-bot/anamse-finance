@@ -2,7 +2,6 @@ import React, { useMemo, useState } from 'react';
 import {
   IOS27ArrowDownLeft,
   IOS27ArrowLeft,
-  IOS27ArrowLeftRight,
   IOS27ArrowUpRight,
   IOS27Building,
   IOS27Check,
@@ -57,7 +56,6 @@ export function FinanceView() {
     saveAccount,
     deleteAccount,
     setActiveTab,
-    openAddTxModal,
     updatePreferences,
     showToast,
   } = useFinance();
@@ -421,12 +419,7 @@ export function FinanceView() {
             <div className="apple-card rounded-2xl p-3.5 sm:p-4 flex flex-col gap-1.5 min-w-0">
               <div className="flex items-center gap-2 min-w-0">
                 <span
-                  className="w-6 h-6 sm:w-7 sm:h-7 rounded-[26.5%] text-[#34C759] flex items-center justify-center shrink-0"
-                  style={{
-                    background: 'linear-gradient(155deg, rgba(52,199,89,0.28) 0%, rgba(52,199,89,0.12) 100%)',
-                    border: '1px solid rgba(52,199,89,0.34)',
-                    boxShadow: 'inset 0 1px 0.5px rgba(255,255,255,0.28)',
-                  }}
+                  className="w-6 h-6 sm:w-7 sm:h-7 rounded-[22.5%] bg-[#34C759]/18 text-[#34C759] flex items-center justify-center shrink-0"
                 >
                   <IOS27ArrowDownLeft className="w-3.5 h-3.5" />
                 </span>
@@ -439,12 +432,7 @@ export function FinanceView() {
             <div className="apple-card rounded-2xl p-3.5 sm:p-4 flex flex-col gap-1.5 min-w-0">
               <div className="flex items-center gap-2 min-w-0">
                 <span
-                  className="w-6 h-6 sm:w-7 sm:h-7 rounded-[26.5%] text-[#FF453A] flex items-center justify-center shrink-0"
-                  style={{
-                    background: 'linear-gradient(155deg, rgba(255,59,48,0.28) 0%, rgba(255,59,48,0.12) 100%)',
-                    border: '1px solid rgba(255,69,58,0.34)',
-                    boxShadow: 'inset 0 1px 0.5px rgba(255,255,255,0.28)',
-                  }}
+                  className="w-6 h-6 sm:w-7 sm:h-7 rounded-[22.5%] bg-[#FF453A]/18 text-[#FF453A] flex items-center justify-center shrink-0"
                 >
                   <IOS27ArrowUpRight className="w-3.5 h-3.5" />
                 </span>
@@ -605,15 +593,6 @@ export function FinanceView() {
                   {t.label}
                 </button>
               ))}
-              <button
-                type="button"
-                onClick={() => openAddTxModal('konversi')}
-                title="Konversi Rekening ke Tunai & Sebaliknya"
-                className="sm:ml-auto inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-white/[0.08] hover:bg-white/[0.14] text-[#F5F5F7] text-xs sm:text-sm font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0"
-              >
-                <IOS27ArrowLeftRight className="w-3.5 h-3.5 text-[#0088FF] shrink-0" />
-                <span>Konversi</span>
-              </button>
             </div>
             <button
               type="button"
@@ -672,21 +651,12 @@ export function FinanceView() {
                         <span
                           className="relative overflow-hidden w-11 h-11 flex items-center justify-center shrink-0 text-white"
                           style={{
-                            borderRadius: '26.5%',
-                            background: `linear-gradient(160deg, ${item.color}F2 0%, ${item.color}B8 100%)`,
-                            border: '1px solid rgba(255,255,255,0.28)',
-                            boxShadow: `0 6px 14px ${item.color}40, inset 0 1px 1px rgba(255,255,255,0.52), inset 0 -1px 1px rgba(0,0,0,0.22)`,
+                            borderRadius: '22.5%',
+                            background: `linear-gradient(180deg, ${item.color} 0%, ${item.color}DD 100%)`,
+                            boxShadow: '0 2px 6px rgba(0, 0, 0, 0.16)',
                           }}
                         >
-                          <span
-                            aria-hidden="true"
-                            className="pointer-events-none absolute inset-0"
-                            style={{
-                              background:
-                                'linear-gradient(145deg, rgba(255,255,255,0.34) 0%, rgba(255,255,255,0.06) 44%, rgba(255,255,255,0) 60%)',
-                            }}
-                          />
-                          <Icon className="relative z-10 w-5 h-5 drop-shadow-[0_1px_2px_rgba(0,0,0,0.28)]" />
+                          <Icon className="relative z-10 w-5 h-5" />
                         </span>
                       )}
                       <div className="min-w-0 flex-1">

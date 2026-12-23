@@ -588,18 +588,15 @@ export function AddTransactionModal() {
                       }`}
                     >
                       <span
-                        className="w-6 h-6 rounded-[26.5%] flex items-center justify-center shrink-0 border"
+                        className="w-6 h-6 rounded-[22.5%] flex items-center justify-center shrink-0"
                         style={
                           active
                             ? {
-                                background: `linear-gradient(155deg, ${cat.color} 0%, ${cat.color}C4 100%)`,
-                                borderColor: 'rgba(255,255,255,0.34)',
-                                boxShadow: `0 4px 10px ${cat.color}44, inset 0 1px 0.5px rgba(255,255,255,0.5)`,
+                                background: `linear-gradient(180deg, ${cat.color} 0%, ${cat.color}DD 100%)`,
                                 color: '#FFFFFF',
                               }
                             : {
-                                backgroundColor: `${cat.color}22`,
-                                borderColor: `${cat.color}38`,
+                                backgroundColor: `${cat.color}20`,
                                 color: cat.color,
                               }
                         }

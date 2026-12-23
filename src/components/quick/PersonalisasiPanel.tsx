@@ -45,14 +45,14 @@ export function PersonalisasiPanel() {
                 }`}
               >
                 <span
-                  className={`w-9 h-9 rounded-[26.5%] flex items-center justify-center shrink-0 border ${
+                  className={`w-9 h-9 rounded-[22.5%] flex items-center justify-center shrink-0 ${
                     key === 'dark'
                       ? active
-                        ? 'bg-[#5856D6] border-white/30 text-white shadow-sm'
-                        : 'bg-[#5856D6]/18 border-[#5856D6]/30 text-[#7D7AFF]'
+                        ? 'bg-[#5856D6] text-white'
+                        : 'bg-[#5856D6]/18 text-[#7D7AFF]'
                       : active
-                        ? 'bg-[#FF9500] border-white/30 text-white shadow-sm'
-                        : 'bg-[#FF9500]/18 border-[#FF9500]/30 text-[#FF9F0A]'
+                        ? 'bg-[#FF9500] text-white'
+                        : 'bg-[#FF9500]/18 text-[#FF9F0A]'
                   }`}
                 >
                   <Icon className="w-4 h-4" />

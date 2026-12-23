@@ -5,6 +5,7 @@ import type {
   FinanceAccount,
   MemberItem,
   RecurringItem,
+  SavingsGoal,
   TransactionItem,
 } from '../types/finance';
 import { currentMonthISO, shiftMonthISO } from '../lib/format';
@@ -260,5 +261,44 @@ export function buildDemoDataset(ownerId: string) {
     { id: 'tx_p5_out', ownerId, type: 'pengeluaran', title: 'Pengeluaran Rutin', amount: 9150000, categoryName: 'Belanja', accountName: 'Livin Mandiri', memberName: 'Siti Nazila', date: `${prev5}-19`, note: '' },
   ];
 
-  return { accounts, debts, categories, members, recurring, budgets, transactions };
+  const goals: SavingsGoal[] = [
+    {
+      id: 'goal_darurat',
+      ownerId,
+      name: 'Dana Darurat 6 Bulan',
+      targetAmount: 90000000,
+      currentAmount: 65000000,
+      targetDate: `${shiftMonthISO(curMonth, 5)}-30`,
+      accountName: 'Dana Darurat',
+      color: '#30D158',
+      status: 'aktif',
+      note: 'Buffer aman untuk kebutuhan tak terduga keluarga',
+    },
+    {
+      id: 'goal_liburan',
+      ownerId,
+      name: 'Liburan Keluarga',
+      targetAmount: 25000000,
+      currentAmount: 14500000,
+      targetDate: `${shiftMonthISO(curMonth, 3)}-20`,
+      accountName: 'BCA Tahapan',
+      color: '#0A84FF',
+      status: 'aktif',
+      note: 'Tiket pesawat, penginapan & akomodasi',
+    },
+    {
+      id: 'goal_renovasi',
+      ownerId,
+      name: 'Renovasi Rumah 2027',
+      targetAmount: 120000000,
+      currentAmount: 48000000,
+      targetDate: `${shiftMonthISO(curMonth, 11)}-15`,
+      accountName: 'Deposito Rumah',
+      color: '#5E5CE6',
+      status: 'aktif',
+      note: 'Perbaikan dapur & kanopi teras',
+    },
+  ];
+
+  return { accounts, debts, categories, members, recurring, budgets, goals, transactions };
 }

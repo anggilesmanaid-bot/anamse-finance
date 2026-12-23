@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+  Bell,
   Home,
   LogIn,
   Plus,
@@ -8,6 +9,9 @@ import {
 } from 'lucide-react';
 import { useFinance } from '../context/FinanceContext';
 import type { MainTab } from '../types/finance';
+import { PWAInstallButton } from './ui/PWAInstallButton';
+import { NotificationsPage, useSmartNotifications } from './NotificationsModal';
+import avatarFallback from '../assets/images/avatar_user_minimal_1797947967183.jpg';
 
 function TransactionReceiptIcon({ className, strokeWidth = 2 }: { className?: string; strokeWidth?: number }) {
   return (
@@ -49,7 +53,7 @@ function SolidHomeIcon({ className }: { className?: string }) {
   );
 }
 
-const AVATAR_FALLBACK = '/src/assets/images/avatar_user_minimal_1797947967183.jpg';
+const AVATAR_FALLBACK = avatarFallback;
 
 const NAV_ITEMS: { key: MainTab; label: string; shortLabel: string; icon: React.ComponentType<{ className?: string }> }[] = [
   { key: 'beranda', label: 'Beranda', shortLabel: 'Beranda', icon: Home },
@@ -68,9 +72,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     user,
     isGuestMode,
     signInGoogle,
+    notificationsOpen,
+    openNotifications,
+    closeNotifications,
   } = useFinance();
 
   const photoSrc = profile.photoURL || user?.photoURL || AVATAR_FALLBACK;
+  const { notifications, unreadCount, readIds, markRead, markAllRead } = useSmartNotifications();
 
   return (
     <>
@@ -83,22 +91,27 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           onClick={() => setActiveTab('beranda')}
           className="flex items-center gap-2 px-2 mb-7 text-left cursor-pointer group"
         >
-          <span className="w-[32px] h-[20px] flex items-center justify-center shrink-0">
+          <img
+            src="/assets/aistudio/logo_anamsel_transparent.png"
+            alt="Logo ANAMSEL"
+            className="h-[26px] w-auto object-contain shrink-0 select-none pointer-events-none"
+          />
+          <span className="flex flex-col justify-center gap-[1.5px] min-w-0">
             <img
-              src="/assets/aistudio/logo_anamsel_transparent.png"
-              alt="Logo Finance"
-              className="w-full h-full object-contain select-none pointer-events-none"
+              src="/assets/aistudio/Salinan_dari_COMING_2_829f2b0c.PNG"
+              alt="ANAMSEL"
+              className="h-[17px] w-auto object-contain object-left select-none pointer-events-none"
             />
-          </span>
-          <span className="font-samsung-sharp text-[18px] font-bold tracking-tight text-[#F5F5F7] whitespace-nowrap shrink-0">
-            Finance
+            <span className="font-samsung-sharp text-[8px] font-semibold tracking-[0.34em] uppercase text-white/80 leading-none whitespace-nowrap pl-[2px]">
+              FINANCE
+            </span>
           </span>
         </button>
 
         <nav className="flex flex-col gap-1 flex-1" aria-label="Navigasi utama">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
-            const active = activeTab === item.key || (item.key === 'tambah' && addTxModalOpen);
+            const active = !notificationsOpen && (activeTab === item.key || (item.key === 'tambah' && addTxModalOpen));
             if (item.key === 'tambah') {
               return (
                 <button
@@ -109,7 +122,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     active ? 'ring-2 ring-white/50' : ''
                   }`}
                 >
-                  <Icon className="w-[18px] h-[18px] shrink-0 text-white" />
+                  <Icon className={`w-[18px] h-[18px] shrink-0 text-white transition-transform duration-200 ${active ? 'scale-[1.15]' : ''}`} />
                   <span>{item.label}</span>
                 </button>
               );
@@ -121,11 +134,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 onClick={() => setActiveTab(item.key)}
                 className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all duration-200 whitespace-nowrap shrink-0 cursor-pointer active:scale-[0.97] ${
                   active
-                    ? 'bg-white/[0.1] text-[#F5F5F7]'
+                    ? 'text-[#FF3B30]'
                     : 'text-[#A1A1A6] hover:text-[#F5F5F7] hover:bg-white/[0.05]'
                 }`}
               >
-                <Icon className={`w-[18px] h-[18px] shrink-0 transition-transform duration-200 ${active ? 'accent-text scale-105' : ''}`} />
+                <Icon className={`w-[18px] h-[18px] shrink-0 transition-transform duration-200 ${active ? 'text-[#FF3B30] scale-[1.15]' : ''}`} />
                 <span>{item.label}</span>
               </button>
             );
@@ -133,7 +146,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </nav>
 
         {/* Bottom user summary */}
-        <div className="pt-4 border-t border-white/[0.08]">
+        <div className="pt-4 border-t border-white/[0.08] space-y-2.5">
+          <PWAInstallButton variant="sidebar" />
           {isGuestMode ? (
             <button
               type="button"
@@ -171,20 +185,45 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <div className="flex-1 min-w-0 flex flex-col">
         {/* Compact Top Bar — 3 clean zones, single line */}
         <header className="sticky top-0 z-30 h-[50px] lg:h-[58px] apple-glass px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-1.5 min-w-0">
-            <span className="lg:hidden w-[32px] h-[20px] flex items-center justify-center shrink-0">
+          <div className="flex items-center gap-1.5 min-w-0 min-h-[28.5px] shrink-0">
+            <img
+              src="/assets/aistudio/logo_anamsel_transparent.png"
+              alt="Logo ANAMSEL"
+              className="lg:hidden h-[20px] sm:h-[22px] w-auto object-contain shrink-0 select-none pointer-events-none"
+            />
+            <h1 className="flex flex-col justify-center gap-[1.5px] min-w-0">
               <img
-                src="/assets/aistudio/logo_anamsel_transparent.png"
-                alt="Logo Finance"
-                className="w-full h-full object-contain select-none pointer-events-none"
+                src="/assets/aistudio/Salinan_dari_COMING_2_829f2b0c.PNG"
+                alt="ANAMSEL"
+                className="h-[14px] sm:h-[15px] w-auto object-contain object-left invert dark:invert-0 select-none pointer-events-none"
               />
-            </span>
-            <h1 className="font-samsung-sharp text-[17px] lg:text-[19px] font-bold tracking-tight text-[#F5F5F7] truncate whitespace-nowrap">
-              Finance
+              <span className="font-samsung-sharp text-[7.5px] sm:text-[8px] font-semibold tracking-[0.34em] uppercase text-[#1C1C1E]/80 dark:text-white/80 leading-none whitespace-nowrap pl-[2px]">
+                FINANCE
+              </span>
             </h1>
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            <PWAInstallButton variant="header" />
+            <button
+              type="button"
+              onClick={() => (notificationsOpen ? closeNotifications() : openNotifications())}
+              aria-label={unreadCount > 0 ? `Notifikasi (${unreadCount} belum dibaca)` : 'Notifikasi'}
+              aria-current={notificationsOpen ? 'page' : undefined}
+              title="Notifikasi"
+              className={`relative w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center transition-colors cursor-pointer shrink-0 active:scale-[0.94] ${
+                notificationsOpen
+                  ? 'accent-bg text-white shadow-[0_4px_12px_rgba(221,25,34,0.35)]'
+                  : 'bg-black/[0.05] hover:bg-black/[0.09] dark:bg-white/[0.07] dark:hover:bg-white/[0.13] text-[#1C1C1E] dark:text-[#F5F5F7]'
+              }`}
+            >
+              <Bell className="w-[17px] h-[17px]" />
+              {unreadCount > 0 && !notificationsOpen && (
+                <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-[16px] px-1 rounded-full bg-[#FF3B30] text-white text-[9.5px] font-bold flex items-center justify-center leading-none tabular-nums shadow-[0_2px_6px_rgba(255,59,48,0.45)]">
+                  {unreadCount > 9 ? '9+' : unreadCount}
+                </span>
+              )}
+            </button>
             {isGuestMode ? (
               <button
                 type="button"
@@ -198,20 +237,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <button
                 type="button"
                 onClick={() => setActiveTab('profil')}
-                className="hidden sm:flex items-center gap-2 pl-1 pr-3 py-1 rounded-full bg-white/[0.06] hover:bg-white/[0.12] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                aria-label={profile.displayName || 'Profil'}
+                title={profile.displayName || 'Profil'}
+                className={`w-8 h-8 sm:w-9 sm:h-9 rounded-full overflow-hidden p-0 transition-transform duration-200 cursor-pointer shrink-0 active:scale-[0.94] hover:brightness-105 ${
+                  !notificationsOpen && activeTab === 'profil'
+                    ? 'ring-2 ring-[#FF3B30] ring-offset-1 ring-offset-transparent'
+                    : 'ring-1 ring-black/10 dark:ring-white/15'
+                }`}
               >
                 <img
                   src={photoSrc}
-                  alt={profile.displayName}
+                  alt={profile.displayName || 'Profil'}
                   referrerPolicy="no-referrer"
                   onError={(e) => {
                     (e.currentTarget as HTMLImageElement).src = AVATAR_FALLBACK;
                   }}
-                  className="w-7 h-7 rounded-full object-cover bg-[#2C2C2E]"
+                  className="w-full h-full object-cover bg-[#2C2C2E]"
                 />
-                <span className="text-xs font-medium text-[#F5F5F7] max-w-[120px] truncate">
-                  {profile.displayName}
-                </span>
               </button>
             )}
           </div>
@@ -219,7 +261,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         {/* Scrollable Content Viewport */}
         <main className="flex-1 w-full max-w-[1080px] mx-auto px-4 sm:px-6 lg:px-8 pt-4 lg:pt-6 pb-24 lg:pb-10">
-          {children}
+          {notificationsOpen ? (
+            <NotificationsPage
+              onBack={closeNotifications}
+              notifications={notifications}
+              unreadCount={unreadCount}
+              readIds={readIds}
+              onMarkRead={markRead}
+              onMarkAllRead={markAllRead}
+            />
+          ) : (
+            children
+          )}
         </main>
       </div>
 
@@ -229,34 +282,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         className="lg:hidden fixed bottom-safe-float left-4 right-4 max-w-[344px] mx-auto z-40 rounded-full liquid-glass-nav overflow-hidden"
       >
         <div className="relative grid grid-cols-5 items-center h-[54px] p-[5px]">
-          {/* Gliding iOS 27 Liquid Glass active pill */}
-          <div aria-hidden="true" className="absolute inset-[5px] pointer-events-none">
-            <div
-              className={`w-1/5 h-full rounded-full liquid-glass-active-pill ios-nav-indicator ${
-                addTxModalOpen ? 'opacity-0' : 'opacity-100'
-              }`}
-              style={{
-                transform: `translate3d(${Math.max(
-                  0,
-                  NAV_ITEMS.findIndex((i) => i.key === activeTab)
-                ) * 100}%, 0, 0)`,
-              }}
-            />
-          </div>
-
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
-            const active = activeTab === item.key || (item.key === 'tambah' && addTxModalOpen);
+            const active = !notificationsOpen && (activeTab === item.key || (item.key === 'tambah' && addTxModalOpen));
 
             const renderNavIcon = () => {
               if (item.key === 'beranda' && active) {
-                return <SolidHomeIcon className="w-[21px] h-[21px] text-[#1C1C1E] dark:text-white transition-transform duration-200 scale-105" />;
+                return <SolidHomeIcon className="w-[21px] h-[21px] text-[#FF3B30] transition-all duration-200 scale-[1.16]" />;
               }
               if (item.key === 'histori') {
                 return (
                   <TransactionReceiptIcon
                     className={`w-[20px] h-[20px] transition-all duration-200 ${
-                      active ? 'text-[#1C1C1E] dark:text-white scale-105' : 'text-[#6C6C70] dark:text-white/80'
+                      active ? 'text-[#FF3B30] scale-[1.16]' : 'text-[#6C6C70] dark:text-white/80'
                     }`}
                     strokeWidth={active ? 2.25 : 1.9}
                   />
@@ -265,7 +303,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               if (item.key === 'tambah') {
                 return (
                   <Plus
-                    className="w-[22px] h-[22px] text-white transition-transform duration-200"
+                    className={`w-[22px] h-[22px] text-white transition-transform duration-200 ${
+                      active ? 'scale-[1.14]' : ''
+                    }`}
                     strokeWidth={2.5}
                   />
                 );
@@ -274,7 +314,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 return (
                   <User
                     className={`w-[20px] h-[20px] transition-all duration-200 ${
-                      active ? 'text-[#1C1C1E] dark:text-white scale-105' : 'text-[#6C6C70] dark:text-white/80'
+                      active ? 'text-[#FF3B30] scale-[1.16]' : 'text-[#6C6C70] dark:text-white/80'
                     }`}
                     fill={active ? 'currentColor' : 'none'}
                     strokeWidth={active ? 1.8 : 1.9}
@@ -285,18 +325,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 return (
                   <Wallet
                     className={`w-[20px] h-[20px] transition-all duration-200 ${
-                      active ? 'text-[#1C1C1E] dark:text-white scale-105' : 'text-[#6C6C70] dark:text-white/80'
+                      active ? 'text-[#FF3B30] scale-[1.16]' : 'text-[#6C6C70] dark:text-white/80'
                     }`}
                     fill={active ? 'currentColor' : 'none'}
-                    fillOpacity={active ? 0.2 : 0}
+                    fillOpacity={active ? 0.18 : 0}
                     strokeWidth={active ? 2.2 : 1.9}
                   />
                 );
               }
               return (
                 <Icon
-                  className={`w-[20px] h-[20px] transition-transform duration-200 ${
-                    active ? 'text-[#1C1C1E] dark:text-white scale-105' : 'text-[#6C6C70] dark:text-white/80'
+                  className={`w-[20px] h-[20px] transition-all duration-200 ${
+                    active ? 'text-[#FF3B30] scale-[1.16]' : 'text-[#6C6C70] dark:text-white/80'
                   }`}
                 />
               );
@@ -318,7 +358,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         active ? 'ring-2 ring-white/65' : ''
                       }`
                     : active
-                      ? 'text-[#1C1C1E] dark:text-white'
+                      ? 'text-[#FF3B30]'
                       : 'text-[#6C6C70] dark:text-white/80 hover:text-[#1C1C1E] dark:hover:text-white'
                 }`}
               >

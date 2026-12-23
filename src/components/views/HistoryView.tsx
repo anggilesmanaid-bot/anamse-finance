@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { FileSpreadsheet } from 'lucide-react';
 import { IOS27Search, IOS27Trash, IOS27Wallet } from '../ui/IOS27Icon';
 import { useFinance } from '../../context/FinanceContext';
 import {
@@ -21,6 +22,7 @@ export function HistoryView() {
     saveTransaction,
     deleteTransaction,
     setActiveTab,
+    openQuickMenu,
   } = useFinance();
 
   const [queryText, setQueryText] = useState('');
@@ -136,7 +138,7 @@ export function HistoryView() {
           />
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-2 shrink-0 flex-wrap sm:flex-nowrap">
           <div className="flex items-center p-1 rounded-xl bg-[#1C1C1E] border border-white/[0.08] h-[38px] overflow-x-auto no-scrollbar flex-1 md:flex-none">
             {(['semua', 'pemasukan', 'pengeluaran'] as const).map((t) => (
               <button
@@ -169,6 +171,16 @@ export function HistoryView() {
               </option>
             ))}
           </select>
+
+          <button
+            type="button"
+            onClick={() => openQuickMenu('impor_mutasi')}
+            title="Impor mutasi bank CSV/Excel"
+            className="inline-flex items-center gap-1.5 px-3 h-[38px] rounded-xl bg-[#34C759]/15 hover:bg-[#34C759]/25 border border-[#34C759]/25 text-[#30D158] text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
+          >
+            <FileSpreadsheet className="w-3.5 h-3.5 shrink-0" />
+            <span>Impor</span>
+          </button>
         </div>
       </div>
 
@@ -257,11 +269,9 @@ export function HistoryView() {
                               {tx.accountName}
                             </span>
                             <span
-                              className="w-[18px] h-[18px] rounded-[26.5%] flex items-center justify-center shrink-0 text-white"
+                              className="w-[18px] h-[18px] rounded-[22.5%] flex items-center justify-center shrink-0 text-white"
                               style={{
-                                background: `linear-gradient(155deg, ${accColor} 0%, ${accColor}C4 100%)`,
-                                border: '1px solid rgba(255,255,255,0.32)',
-                                boxShadow: `0 2px 6px ${accColor}44, inset 0 1px 0.5px rgba(255,255,255,0.55)`,
+                                background: `linear-gradient(180deg, ${accColor} 0%, ${accColor}DD 100%)`,
                               }}
                               aria-hidden="true"
                             >

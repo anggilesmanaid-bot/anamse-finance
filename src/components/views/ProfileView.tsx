@@ -1,5 +1,15 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  BookOpen,
+  Database,
+  HardDrive,
+  MessageSquareHeart,
+  Palette,
+  Repeat,
+  ShieldCheck,
+  UserRound,
+} from 'lucide-react';
+import {
   IOS27AlertTriangle,
   IOS27ArrowLeft,
   IOS27Banknote,
@@ -47,6 +57,24 @@ import { SecurityView } from './SecurityView';
 import { useSecurity } from '../../context/SecurityContext';
 
 type LiabilityActionTab = 'bayar' | 'tambah' | 'sesuaikan' | null;
+
+function IPhoneSettingsIcon({
+  bg,
+  children,
+}: {
+  bg: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <span
+      className="w-[30px] h-[30px] flex items-center justify-center text-white shrink-0 select-none"
+      style={{ background: bg, borderRadius: '22.5%' }}
+      aria-hidden="true"
+    >
+      {children}
+    </span>
+  );
+}
 
 function getLiabilityMetrics(item: FinanceAccount) {
   const debtKind: LiabilityDebtKind = item.debtKind === 'piutang' ? 'piutang' : 'utang';
@@ -101,21 +129,12 @@ function AssetPhotoThumb({
     <span
       className={`relative overflow-hidden ${className} flex items-center justify-center shrink-0 text-white`}
       style={{
-        borderRadius: '26.5%',
-        background: `linear-gradient(160deg, ${color}F2 0%, ${color}B8 100%)`,
-        border: '1px solid rgba(255,255,255,0.28)',
-        boxShadow: `0 6px 14px ${color}40, inset 0 1px 1px rgba(255,255,255,0.52), inset 0 -1px 1px rgba(0,0,0,0.22)`,
+        borderRadius: '22.5%',
+        background: `linear-gradient(180deg, ${color} 0%, ${color}DD 100%)`,
+        boxShadow: '0 2px 6px rgba(0, 0, 0, 0.16)',
       }}
     >
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0"
-        style={{
-          background:
-            'linear-gradient(145deg, rgba(255,255,255,0.34) 0%, rgba(255,255,255,0.06) 44%, rgba(255,255,255,0) 60%)',
-        }}
-      />
-      <FallbackIcon className={`relative z-10 ${iconClassName} drop-shadow-[0_1px_2px_rgba(0,0,0,0.28)]`} />
+      <FallbackIcon className={`relative z-10 ${iconClassName}`} />
     </span>
   );
 }
@@ -132,6 +151,7 @@ export function ProfileView() {
     members,
     recurring,
     budgets,
+    goals,
     netWorth,
     totalAsetFisik,
     totalKewajiban,
@@ -679,6 +699,7 @@ export function ProfileView() {
       members,
       recurring,
       budgets,
+      goals,
     };
     exportBackupJSON(payload);
     showToast('File backup lengkap (JSON) berhasil diunduh', 'success');
@@ -836,7 +857,8 @@ export function ProfileView() {
       categories.length +
       members.length +
       recurring.length +
-      budgets.length;
+      budgets.length +
+      goals.length;
 
     return (
       <div key="subview-penyimpanan" className="max-w-[540px] mx-auto space-y-5 pt-2 pb-6 ios-page-enter">
@@ -914,22 +936,32 @@ export function ProfileView() {
                 Lihat riwayat mutasi dan unduh laporan CSV
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => {
-                if (filteredMutasi.length === 0) {
-                  showToast('Tidak ada mutasi sesuai filter untuk diunduh', 'info');
-                  return;
-                }
-                const suffix = mutasiMonth === 'all' ? todayISO() : mutasiMonth;
-                exportTransactionsCSV(filteredMutasi, `arta-mutasi-${suffix}.csv`);
-                showToast('Mutasi CSV berhasil diunduh', 'success');
-              }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#0088FF]/15 hover:bg-[#0088FF]/25 text-[#0088FF] text-xs font-semibold transition-colors cursor-pointer shrink-0"
-            >
-              <IOS27Download className="w-3.5 h-3.5" />
-              <span>Unduh CSV</span>
-            </button>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => openQuickMenu('impor_mutasi')}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#34C759]/15 hover:bg-[#34C759]/25 text-[#30D158] text-xs font-semibold transition-colors cursor-pointer shrink-0"
+              >
+                <IOS27Upload className="w-3.5 h-3.5" />
+                <span>Impor</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (filteredMutasi.length === 0) {
+                    showToast('Tidak ada mutasi sesuai filter untuk diunduh', 'info');
+                    return;
+                  }
+                  const suffix = mutasiMonth === 'all' ? todayISO() : mutasiMonth;
+                  exportTransactionsCSV(filteredMutasi, `arta-mutasi-${suffix}.csv`);
+                  showToast('Mutasi CSV berhasil diunduh', 'success');
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#0088FF]/15 hover:bg-[#0088FF]/25 text-[#0088FF] text-xs font-semibold transition-colors cursor-pointer shrink-0"
+              >
+                <IOS27Download className="w-3.5 h-3.5" />
+                <span>CSV</span>
+              </button>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -1264,21 +1296,12 @@ export function ProfileView() {
                     <span
                       className="relative overflow-hidden w-11 h-11 flex items-center justify-center shrink-0 text-white"
                       style={{
-                        borderRadius: '26.5%',
-                        background: `linear-gradient(160deg, ${item.color}F2 0%, ${item.color}B8 100%)`,
-                        border: '1px solid rgba(255,255,255,0.28)',
-                        boxShadow: `0 6px 14px ${item.color}40, inset 0 1px 1px rgba(255,255,255,0.52), inset 0 -1px 1px rgba(0,0,0,0.22)`,
+                        borderRadius: '22.5%',
+                        background: `linear-gradient(180deg, ${item.color} 0%, ${item.color}DD 100%)`,
+                        boxShadow: '0 2px 6px rgba(0, 0, 0, 0.16)',
                       }}
                     >
-                      <span
-                        aria-hidden="true"
-                        className="pointer-events-none absolute inset-0"
-                        style={{
-                          background:
-                            'linear-gradient(145deg, rgba(255,255,255,0.34) 0%, rgba(255,255,255,0.06) 44%, rgba(255,255,255,0) 60%)',
-                        }}
-                      />
-                      <ItemIcon className="relative z-10 w-5 h-5 drop-shadow-[0_1px_2px_rgba(0,0,0,0.28)]" />
+                      <ItemIcon className="relative z-10 w-5 h-5" />
                     </span>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2 min-w-0">
@@ -1378,14 +1401,11 @@ export function ProfileView() {
                           <span
                             className="relative overflow-hidden w-11 h-11 flex items-center justify-center shrink-0 text-white"
                             style={{
-                              borderRadius: '26.5%',
+                              borderRadius: '22.5%',
                               background: isPiutang
-                                ? 'linear-gradient(160deg, #34C759F2 0%, #198C3CB8 100%)'
-                                : 'linear-gradient(160deg, #FF8A3DF2 0%, #E8440AB8 100%)',
-                              border: '1px solid rgba(255,255,255,0.28)',
-                              boxShadow: isPiutang
-                                ? '0 6px 14px rgba(52,199,89,0.28), inset 0 1px 1px rgba(255,255,255,0.52)'
-                                : '0 6px 14px rgba(255,138,61,0.28), inset 0 1px 1px rgba(255,255,255,0.52)',
+                                ? 'linear-gradient(180deg, #34C759 0%, #28A745 100%)'
+                                : 'linear-gradient(180deg, #FF9500 0%, #E06A00 100%)',
+                              boxShadow: '0 2px 6px rgba(0, 0, 0, 0.16)',
                             }}
                           >
                             <IOS27Banknote className="w-5 h-5" />
@@ -2495,43 +2515,67 @@ export function ProfileView() {
         </p>
       </section>
 
-      {/* Group 1: Colorful Samsung One UI 9 Squircle Icons */}
+      {/* Group 1: Authentic iPhone Settings Icons */}
       <section className="rounded-2xl bg-[#1C1C1E] overflow-hidden">
         <SettingsRow
-          icon={<AppleOSAppIcon name="info" sizeClass="w-[34px] h-[34px]" tone="gray" />}
+          icon={
+            <IPhoneSettingsIcon bg="linear-gradient(180deg, #1E90FF 0%, #007AFF 100%)">
+              <UserRound className="w-[17px] h-[17px]" strokeWidth={2.2} />
+            </IPhoneSettingsIcon>
+          }
           label="Informasi Pribadi"
           onClick={() => setInfoOpen(true)}
         />
         <SettingsRow
-          icon={<AppleOSAppIcon name="security" sizeClass="w-[34px] h-[34px]" tone="gray" />}
+          icon={
+            <IPhoneSettingsIcon bg="linear-gradient(180deg, #3CD065 0%, #28B84E 100%)">
+              <ShieldCheck className="w-[17px] h-[17px]" strokeWidth={2.2} />
+            </IPhoneSettingsIcon>
+          }
           label="Masuk & Keamanan"
           value={anyLockEnabled ? 'Aktif' : isGuestMode ? 'Lokal' : 'Google'}
           onClick={() => openProfileSubView('keamanan', 'profil')}
         />
         <SettingsRow
-          icon={<AppleOSAppIcon name="personalisasi" sizeClass="w-[34px] h-[34px]" tone="gray" />}
+          icon={
+            <IPhoneSettingsIcon bg="linear-gradient(180deg, #6E6CEB 0%, #5856D6 100%)">
+              <Palette className="w-[17px] h-[17px]" strokeWidth={2.2} />
+            </IPhoneSettingsIcon>
+          }
           label="Personalisasi"
           value={`${profile.themeMode === 'light' ? 'Terang' : 'Gelap'} · ${profile.currency}`}
           onClick={() => openQuickMenu('personalisasi')}
         />
         <SettingsRow
-          icon={<AppleOSAppIcon name="otomatis" sizeClass="w-[34px] h-[34px]" tone="gray" />}
+          icon={
+            <IPhoneSettingsIcon bg="linear-gradient(180deg, #40C4DC 0%, #24A8C2 100%)">
+              <Repeat className="w-[17px] h-[17px]" strokeWidth={2.3} />
+            </IPhoneSettingsIcon>
+          }
           label="Transaksi Otomatis"
           onClick={() => openQuickMenu('otomatis')}
           isLast
         />
       </section>
 
-      {/* Group 2: Colorful Samsung One UI 9 App-Style Icons */}
+      {/* Group 2: Authentic iPhone Settings Icons */}
       <section className="rounded-2xl bg-[#1C1C1E] overflow-hidden">
         <SettingsRow
-          icon={<AppleOSAppIcon name="panduan" sizeClass="w-[34px] h-[34px]" />}
+          icon={
+            <IPhoneSettingsIcon bg="linear-gradient(180deg, #FFA424 0%, #FF8C00 100%)">
+              <BookOpen className="w-[17px] h-[17px]" strokeWidth={2.2} />
+            </IPhoneSettingsIcon>
+          }
           label="Panduan"
           value="Atur"
           onClick={() => openQuickMenu('panduan')}
         />
         <SettingsRow
-          icon={<AppleOSAppIcon name="penyimpanan" sizeClass="w-[34px] h-[34px]" tone="gray" />}
+          icon={
+            <IPhoneSettingsIcon bg="linear-gradient(180deg, #98989D 0%, #7C7C82 100%)">
+              <HardDrive className="w-[17px] h-[17px]" strokeWidth={2.2} />
+            </IPhoneSettingsIcon>
+          }
           label="Penyimpanan"
           value={`${transactions.length} mutasi`}
           onClick={() => openProfileSubView('penyimpanan', 'profil')}
@@ -2539,7 +2583,11 @@ export function ProfileView() {
         />
         {!isGuestMode && !profile.seeded && (
           <SettingsRow
-            icon={<AppleOSAppIcon name="seed" sizeClass="w-[34px] h-[34px]" />}
+            icon={
+              <IPhoneSettingsIcon bg="linear-gradient(180deg, #BA68EB 0%, #9E3CD8 100%)">
+                <Database className="w-[17px] h-[17px]" strokeWidth={2.2} />
+              </IPhoneSettingsIcon>
+            }
             label={seeding ? 'Memuat Data Contoh...' : 'Muat Data Contoh'}
             onClick={() => {
               if (!seeding) void handleSeed();
@@ -2552,7 +2600,11 @@ export function ProfileView() {
       {/* Group 3: Feedback row */}
       <section className="rounded-2xl bg-[#1C1C1E] overflow-hidden">
         <SettingsRow
-          icon={<AppleOSAppIcon name="feedback" sizeClass="w-[34px] h-[34px]" />}
+          icon={
+            <IPhoneSettingsIcon bg="linear-gradient(180deg, #FF4268 0%, #E61E48 100%)">
+              <MessageSquareHeart className="w-[17px] h-[17px]" strokeWidth={2.2} />
+            </IPhoneSettingsIcon>
+          }
           label="Feedback"
           onClick={() => openQuickMenu('feedback')}
           isLast

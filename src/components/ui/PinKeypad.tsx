@@ -52,12 +52,14 @@ export function PinKeypad({
       : 'bg-white/[0.11] hover:bg-white/[0.19] active:bg-white/[0.34] text-[#FBF9F9] border border-white/[0.12] shadow-[0_8px_24px_rgba(0,0,0,0.28),inset_0_1px_0_rgba(255,255,255,0.16)] backdrop-blur-2xl';
 
     const iosSubLabelClass = lightSurface ? 'text-[#6E5C5E]' : 'text-white/62';
+    const keySizeClass =
+      'w-[clamp(56px,min(18vw,9.4dvh),78px)] h-[clamp(56px,min(18vw,9.4dvh),78px)]';
 
     return (
-      <div className="flex flex-col items-center justify-between gap-6 w-full select-none">
-        {/* iOS 27 Passcode Dots */}
+      <div className="flex flex-col items-center justify-center gap-[clamp(14px,2.8dvh,28px)] w-full select-none">
+        {/* Passcode Dots */}
         <div
-          className={`flex items-center justify-center gap-3.5 ${error ? 'ios-shake' : ''}`}
+          className={`flex items-center justify-center gap-[clamp(12px,2.8vw,18px)] ${error ? 'ios-shake' : ''}`}
           aria-label={`PIN ${value.length} dari ${length} digit`}
         >
           {Array.from({ length }).map((_, idx) => {
@@ -65,13 +67,13 @@ export function PinKeypad({
             return (
               <span
                 key={idx}
-                className={`w-[12px] h-[12px] rounded-full transition-all duration-180 ${
+                className={`w-[clamp(11px,1.5dvh,14px)] h-[clamp(11px,1.5dvh,14px)] rounded-full transition-all duration-180 ${
                   error
                     ? 'bg-[#FF3B30] border-[1.5px] border-[#FF453A] scale-110 shadow-[0_0_12px_rgba(255,59,48,0.6)]'
                     : filled
                       ? lightSurface
-                        ? 'bg-[#DD1922] border-[1.5px] border-[#DD1922] scale-110 shadow-[0_0_10px_rgba(221,25,34,0.4)]'
-                        : 'bg-[#FF4B55] border-[1.5px] border-[#FF4B55] scale-110 shadow-[0_0_12px_rgba(255,75,85,0.5)]'
+                        ? 'bg-[#1C1415] border-[1.5px] border-[#1C1415] scale-110 shadow-[0_2px_10px_rgba(28,20,21,0.22)]'
+                        : 'bg-[#FBF9F9] border-[1.5px] border-white/90 scale-110 shadow-[0_0_12px_rgba(255,255,255,0.35)]'
                       : lightSurface
                         ? 'bg-transparent border-[1.5px] border-[#1C1415]/32'
                         : 'bg-transparent border-[1.5px] border-white/55'
@@ -81,8 +83,8 @@ export function PinKeypad({
           })}
         </div>
 
-        {/* iOS 27 Liquid Glass Circular Keypad */}
-        <div className="grid grid-cols-3 gap-x-4 gap-y-3.5 place-items-center w-full max-w-[244px]">
+        {/* Fluid Responsive Glass Circular Keypad */}
+        <div className="grid grid-cols-3 gap-x-[clamp(12px,4.2vw,24px)] gap-y-[clamp(10px,2dvh,18px)] place-items-center w-full max-w-[clamp(210px,74vw,292px)]">
           {KEYS.map(({ digit, letters }) => (
             <button
               key={digit}
@@ -90,25 +92,25 @@ export function PinKeypad({
               disabled={disabled}
               onClick={() => pressDigit(digit)}
               aria-label={`Angka ${digit}`}
-              className={`w-[66px] h-[66px] sm:w-[70px] sm:h-[70px] rounded-full flex flex-col items-center justify-center transition-all duration-150 active:scale-[0.93] cursor-pointer disabled:opacity-40 ${iosKeyClass}`}
+              className={`${keySizeClass} rounded-full flex flex-col items-center justify-center transition-all duration-150 active:scale-[0.93] cursor-pointer disabled:opacity-40 touch-manipulation ${iosKeyClass}`}
             >
-              <span className="text-[26px] leading-[1] font-normal tabular-nums tracking-tight">
+              <span className="text-[clamp(22px,min(6vw,3.5dvh),30px)] leading-[1] font-normal tabular-nums tracking-tight">
                 {digit}
               </span>
               {letters ? (
                 <span
-                  className={`text-[9px] leading-none font-semibold tracking-[0.14em] mt-0.5 ${iosSubLabelClass}`}
+                  className={`text-[clamp(7.5px,1.15dvh,9.5px)] leading-none font-semibold tracking-[0.14em] mt-0.5 ${iosSubLabelClass}`}
                 >
                   {letters}
                 </span>
               ) : (
-                <span className="h-[9px] mt-0.5" aria-hidden="true" />
+                <span className="h-[clamp(7.5px,1.15dvh,9.5px)] mt-0.5" aria-hidden="true" />
               )}
             </button>
           ))}
 
           {/* Bottom-left slot */}
-          <div className="w-[66px] h-[66px] sm:w-[70px] sm:h-[70px] flex items-center justify-center">
+          <div className={`${keySizeClass} flex items-center justify-center`}>
             {leftAction || null}
           </div>
 
@@ -118,22 +120,22 @@ export function PinKeypad({
             disabled={disabled}
             onClick={() => pressDigit('0')}
             aria-label="Angka 0"
-            className={`w-[66px] h-[66px] sm:w-[70px] sm:h-[70px] rounded-full flex items-center justify-center transition-all duration-150 active:scale-[0.93] cursor-pointer disabled:opacity-40 ${iosKeyClass}`}
+            className={`${keySizeClass} rounded-full flex items-center justify-center transition-all duration-150 active:scale-[0.93] cursor-pointer disabled:opacity-40 touch-manipulation ${iosKeyClass}`}
           >
-            <span className="text-[26px] leading-none font-normal tabular-nums tracking-tight">
+            <span className="text-[clamp(22px,min(6vw,3.5dvh),30px)] leading-none font-normal tabular-nums tracking-tight">
               0
             </span>
           </button>
 
           {/* Bottom-right slot: Delete when typing, optional Cancel when empty */}
-          <div className="w-[66px] h-[66px] sm:w-[70px] sm:h-[70px] flex items-center justify-center">
+          <div className={`${keySizeClass} flex items-center justify-center`}>
             {value.length > 0 ? (
               <button
                 type="button"
                 disabled={disabled}
                 onClick={pressBackspace}
                 aria-label="Hapus digit"
-                className={`px-2.5 py-1.5 rounded-full text-[14.5px] font-medium tracking-tight transition-all duration-150 active:scale-90 cursor-pointer disabled:opacity-30 ${
+                className={`px-2.5 py-1.5 rounded-full text-[clamp(13px,2vw,15px)] font-medium tracking-tight transition-all duration-150 active:scale-90 cursor-pointer disabled:opacity-30 touch-manipulation whitespace-nowrap ${
                   lightSurface
                     ? 'text-[#1C1415]/85 hover:bg-black/[0.06]'
                     : 'text-white/88 hover:bg-white/[0.1]'
@@ -166,10 +168,10 @@ export function PinKeypad({
     : 'bg-white/[0.08] hover:bg-white/[0.14] active:bg-white/[0.2] text-[#F5F5F7]';
 
   return (
-    <div className="flex flex-col items-center gap-6 w-full select-none">
+    <div className="flex flex-col items-center gap-[clamp(16px,2.8dvh,24px)] w-full select-none">
       {/* 6-dot PIN Indicator */}
       <div
-        className={`flex items-center justify-center gap-3.5 ${error ? 'ios-shake' : ''}`}
+        className={`flex items-center justify-center gap-[clamp(11px,3vw,15px)] ${error ? 'ios-shake' : ''}`}
         aria-label={`PIN ${value.length} dari ${length} digit`}
       >
         {Array.from({ length }).map((_, idx) => {
@@ -177,7 +179,7 @@ export function PinKeypad({
           return (
             <span
               key={idx}
-              className={`w-3.5 h-3.5 rounded-full transition-all duration-200 ${
+              className={`w-[clamp(12px,1.7dvh,14px)] h-[clamp(12px,1.7dvh,14px)] rounded-full transition-all duration-200 ${
                 error
                   ? 'bg-[#FF3B30] ring-2 ring-[#FF453A]/45 scale-110 shadow-[0_0_12px_rgba(255,59,48,0.55)]'
                   : filled
@@ -192,26 +194,26 @@ export function PinKeypad({
       </div>
 
       {/* Numeric Keypad */}
-      <div className="grid grid-cols-3 gap-3 sm:gap-3.5 w-full max-w-[268px]">
+      <div className="grid grid-cols-3 gap-[clamp(10px,2.4vw,14px)] w-full max-w-[clamp(220px,76vw,276px)]">
         {KEYS.map(({ digit }) => (
           <button
             key={digit}
             type="button"
             disabled={disabled}
             onClick={() => pressDigit(digit)}
-            className={`h-[58px] rounded-full text-[22px] font-semibold tabular-nums flex items-center justify-center transition-all duration-150 active:scale-90 cursor-pointer disabled:opacity-40 ${keyClass}`}
+            className={`h-[clamp(50px,7.6dvh,60px)] rounded-full text-[clamp(20px,2.8dvh,23px)] font-semibold tabular-nums flex items-center justify-center transition-all duration-150 active:scale-90 cursor-pointer disabled:opacity-40 touch-manipulation ${keyClass}`}
           >
             {digit}
           </button>
         ))}
 
-        <div className="h-[58px] flex items-center justify-center">{leftAction || null}</div>
+        <div className="h-[clamp(50px,7.6dvh,60px)] flex items-center justify-center">{leftAction || null}</div>
 
         <button
           type="button"
           disabled={disabled}
           onClick={() => pressDigit('0')}
-          className={`h-[58px] rounded-full text-[22px] font-semibold tabular-nums flex items-center justify-center transition-all duration-150 active:scale-90 cursor-pointer disabled:opacity-40 ${keyClass}`}
+          className={`h-[clamp(50px,7.6dvh,60px)] rounded-full text-[clamp(20px,2.8dvh,23px)] font-semibold tabular-nums flex items-center justify-center transition-all duration-150 active:scale-90 cursor-pointer disabled:opacity-40 touch-manipulation ${keyClass}`}
         >
           0
         </button>
@@ -221,7 +223,7 @@ export function PinKeypad({
           disabled={disabled || value.length === 0}
           onClick={pressBackspace}
           aria-label="Hapus digit"
-          className={`h-[58px] rounded-full flex items-center justify-center transition-all duration-150 active:scale-90 cursor-pointer disabled:opacity-30 ${
+          className={`h-[clamp(50px,7.6dvh,60px)] rounded-full flex items-center justify-center transition-all duration-150 active:scale-90 cursor-pointer disabled:opacity-30 touch-manipulation ${
             lightSurface
               ? 'text-[#1C1C1E] hover:bg-black/[0.06]'
               : 'text-[#F5F5F7] hover:bg-white/[0.1]'

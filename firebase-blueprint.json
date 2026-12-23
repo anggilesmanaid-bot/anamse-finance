@@ -145,6 +145,25 @@
       },
       "required": ["ownerId", "categoryName", "limitAmount", "month", "createdAt", "updatedAt"]
     },
+    "SavingsGoal": {
+      "title": "SavingsGoal",
+      "description": "Target tabungan dengan nominal tujuan, progres terkumpul, dan tenggat waktu.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "targetAmount": { "type": "number" },
+        "currentAmount": { "type": "number" },
+        "targetDate": { "type": "string", "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "accountName": { "type": "string", "maxLength": 80 },
+        "color": { "type": "string", "maxLength": 20, "pattern": "^#[0-9a-fA-F]{6}$" },
+        "status": { "type": "string", "enum": ["aktif", "tercapai"] },
+        "note": { "type": "string", "maxLength": 240 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "targetAmount", "currentAmount", "targetDate", "accountName", "color", "status", "note", "createdAt", "updatedAt"]
+    },
     "Feedback": {
       "title": "Feedback",
       "description": "Masukan pengguna untuk pengembangan aplikasi.",
@@ -191,6 +210,10 @@
     "/users/{userId}/budgets/{budgetId}": {
       "schema": { "$ref": "#/entities/Budget" },
       "description": "Anggaran bulanan per kategori milik pengguna."
+    },
+    "/users/{userId}/goals/{goalId}": {
+      "schema": { "$ref": "#/entities/SavingsGoal" },
+      "description": "Target tabungan milik pengguna."
     },
     "/users/{userId}/feedback/{feedbackId}": {
       "schema": { "$ref": "#/entities/Feedback" },

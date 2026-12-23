@@ -72,6 +72,8 @@ const ONE_UI_GRADIENTS: Record<OneUIAppIconName, [string, string]> = {
   kewajiban: ['#FF6E65', '#DC2626'],
   ekspor: ['#2DD4BF', '#059669'],
   seed: ['#A78BFA', '#6D28D9'],
+  target_tabungan: ['#34D399', '#0D9488'],
+  impor_mutasi: ['#38BDF8', '#059669'],
 };
 
 export function OneUIAppIcon({
@@ -289,6 +291,42 @@ export function OneUIAppIcon({
               d="M14 23.5V31C14 33.1 18.5 34.8 24 34.8C29.5 34.8 34 33.1 34 31V23.5"
               fill="#FFFFFF"
               opacity="0.92"
+            />
+          </>
+        );
+      case 'target_tabungan':
+        return (
+          <>
+            <circle cx="24" cy="24" r="11.5" fill="#FFFFFF" />
+            <circle cx="24" cy="24" r="7.2" fill="#0D9488" />
+            <circle cx="24" cy="24" r="3.2" fill="#FFFFFF" />
+            <path
+              d="M24 24L34.5 13.5"
+              stroke="#FDE047"
+              strokeWidth="3"
+              strokeLinecap="round"
+            />
+            <circle cx="24" cy="24" r="2" fill="#FACC15" />
+          </>
+        );
+      case 'impor_mutasi':
+        return (
+          <>
+            <rect x="13" y="11.5" width="22" height="25" rx="4" fill="#FFFFFF" />
+            <rect x="17" y="16" width="14" height="2.8" rx="1.4" fill="#6EE7B7" />
+            <path
+              d="M24 21.5V31"
+              stroke="#059669"
+              strokeWidth="3.2"
+              strokeLinecap="round"
+            />
+            <path
+              d="M19.5 27L24 31.5L28.5 27"
+              stroke="#059669"
+              strokeWidth="3.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              fill="none"
             />
           </>
         );

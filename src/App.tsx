@@ -1,7 +1,10 @@
+import { useCallback, useState } from 'react';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { AppShell } from './components/AppShell';
 import { QuickMenusModal } from './components/QuickMenusModal';
 import { LoginScreen } from './components/LoginScreen';
+import { SplashScreen } from './components/SplashScreen';
+import { OfflineIndicator } from './components/ui/OfflineIndicator';
 import { Toast } from './components/ui/Toast';
 import { FinanceProvider, useFinance } from './context/FinanceContext';
 import { SecurityProvider } from './context/SecurityContext';
@@ -25,17 +28,22 @@ function MainContent() {
       <AddTransactionModal />
       <QuickMenusModal />
       <LoginScreen />
+      <OfflineIndicator />
       <Toast />
     </AppShell>
   );
 }
 
 export default function App() {
+  const [showSplash, setShowSplash] = useState(true);
+  const handleSplashFinish = useCallback(() => setShowSplash(false), []);
+
   return (
     <ErrorBoundary>
       <FinanceProvider>
         <SecurityProvider>
           <MainContent />
+          {showSplash && <SplashScreen onFinish={handleSplashFinish} />}
         </SecurityProvider>
       </FinanceProvider>
     </ErrorBoundary>

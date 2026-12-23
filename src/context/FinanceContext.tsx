@@ -46,6 +46,7 @@ import {
   type FeedbackItem,
   type FeedbackTopic,
   type FinanceAccount,
+  type GoalStatus,
   type LiabilityDebtKind,
   type MainTab,
   type MemberItem,
@@ -53,6 +54,7 @@ import {
   type QuickMenuKey,
   type RecurringFrequency,
   type RecurringItem,
+  type SavingsGoal,
   type ThemeMode,
   type TransactionItem,
   type TransactionType,
@@ -86,6 +88,7 @@ interface FinanceContextValue {
   members: MemberItem[];
   recurring: RecurringItem[];
   budgets: BudgetItem[];
+  goals: SavingsGoal[];
   feedbackList: FeedbackItem[];
   activeTab: MainTab;
   setActiveTab: (tab: MainTab) => void;
@@ -98,6 +101,9 @@ interface FinanceContextValue {
   closeProfileSubView: () => void;
   activeQuickMenu: QuickMenuKey | null;
   openQuickMenu: (key: QuickMenuKey | null) => void;
+  notificationsOpen: boolean;
+  openNotifications: () => void;
+  closeNotifications: () => void;
   financeFilterKind: AccountKind | 'semua';
   setFinanceFilterKind: (kind: AccountKind | 'semua') => void;
   toast: ToastMessage | null;
@@ -158,6 +164,13 @@ interface FinanceContextValue {
   deleteRecurring: (id: string) => Promise<void>;
   saveBudget: (payload: Omit<BudgetItem, 'id' | 'ownerId'>, existingId?: string) => Promise<void>;
   deleteBudget: (id: string) => Promise<void>;
+  saveGoal: (payload: Omit<SavingsGoal, 'id' | 'ownerId'>, existingId?: string) => Promise<void>;
+  contributeGoal: (goal: SavingsGoal, addAmount: number) => Promise<void>;
+  deleteGoal: (id: string) => Promise<void>;
+  importTransactionsBatch: (
+    rows: Array<Omit<TransactionItem, 'id' | 'ownerId'>>,
+    options?: { updateAccountBalance?: boolean; targetAccountName?: string }
+  ) => Promise<boolean>;
   submitFeedback: (rating: number, topic: FeedbackTopic, message: string) => Promise<void>;
 }
 
@@ -236,6 +249,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
   const [members, setMembers] = useState<MemberItem[]>(guestSeed.members);
   const [recurring, setRecurring] = useState<RecurringItem[]>(guestSeed.recurring);
   const [budgets, setBudgets] = useState<BudgetItem[]>(guestSeed.budgets);
+  const [goals, setGoals] = useState<SavingsGoal[]>(guestSeed.goals);
   const [feedbackList, setFeedbackList] = useState<FeedbackItem[]>([]);
 
   const [activeTab, setActiveTabState] = useState<MainTab>('beranda');
@@ -244,8 +258,17 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
   const [profileSubView, setProfileSubView] = useState<ProfileSubView | null>(null);
   const [profileSubViewReturnTab, setProfileSubViewReturnTab] = useState<MainTab>('profil');
   const [activeQuickMenu, setActiveQuickMenu] = useState<QuickMenuKey | null>(null);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [financeFilterKind, setFinanceFilterKind] = useState<AccountKind | 'semua'>('semua');
   const [toast, setToast] = useState<ToastMessage | null>(null);
+
+  const openNotifications = useCallback(() => {
+    setNotificationsOpen(true);
+  }, []);
+
+  const closeNotifications = useCallback(() => {
+    setNotificationsOpen(false);
+  }, []);
 
   const openAddTxModal = useCallback((mode: AddTransactionMode = 'pengeluaran') => {
     setAddTxInitialMode(mode);
@@ -262,12 +285,14 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       setAddTxModalOpen(true);
       return;
     }
+    setNotificationsOpen(false);
     setProfileSubView(null);
     setProfileSubViewReturnTab('profil');
     setActiveTabState(tab);
   }, []);
 
   const openProfileSubView = useCallback((view: ProfileSubView, returnTab: MainTab = 'profil') => {
+    setNotificationsOpen(false);
     setProfileSubViewReturnTab(returnTab);
     setProfileSubView(view);
     setActiveTabState('profil');
@@ -339,6 +364,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       setMembers(demo.members);
       setRecurring(demo.recurring);
       setBudgets(demo.budgets);
+      setGoals(demo.goals);
       setFeedbackList([]);
       setDataLoading(false);
       return;
@@ -540,6 +566,22 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       month: String(d.month || currentMonthISO()),
     }));
 
+    bindCollection<SavingsGoal>('goals', 40, (items) => {
+      items.sort((a, b) => a.status.localeCompare(b.status) || a.targetDate.localeCompare(b.targetDate));
+      setGoals(items);
+    }, (id, d) => ({
+      id,
+      ownerId: String(d.ownerId),
+      name: String(d.name || ''),
+      targetAmount: Number(d.targetAmount || 0),
+      currentAmount: Number(d.currentAmount || 0),
+      targetDate: String(d.targetDate || todayISO()),
+      accountName: String(d.accountName || ''),
+      color: String(d.color || '#30D158'),
+      status: (d.status === 'tercapai' ? 'tercapai' : 'aktif') as GoalStatus,
+      note: String(d.note || ''),
+    }));
+
     bindCollection<FeedbackItem>('feedback', 30, setFeedbackList, (id, d) => ({
       id,
       ownerId: String(d.ownerId),
@@ -708,6 +750,21 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
           updatedAt: serverTimestamp(),
         });
       });
+      demo.goals.slice(0, 3).forEach((item) => {
+        batch.set(doc(db, `users/${uid}/goals`, item.id), {
+          ownerId: uid,
+          name: item.name,
+          targetAmount: item.targetAmount,
+          currentAmount: item.currentAmount,
+          targetDate: item.targetDate,
+          accountName: item.accountName,
+          color: item.color,
+          status: item.status,
+          note: item.note,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      });
       demo.transactions.slice(0, 10).forEach((item) => {
         batch.set(doc(db, `users/${uid}/transactions`, item.id), {
           ownerId: uid,
@@ -741,6 +798,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       'members',
       'recurring',
       'budgets',
+      'goals',
       'feedback',
     ];
     const refsToDelete: DocumentReference[] = [];
@@ -767,6 +825,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
           setMembers([]);
           setRecurring([]);
           setBudgets([]);
+          setGoals([]);
           setFeedbackList([]);
           setProfile((p) => ({ ...p, seeded: false }));
           showToast('Semua data keuangan berhasil direset menjadi kosong', 'info');
@@ -779,6 +838,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
           setMembers(demo.members);
           setRecurring(demo.recurring);
           setBudgets(demo.budgets);
+          setGoals(demo.goals);
           setFeedbackList([]);
           setProfile((p) => ({ ...p, seeded: true }));
           showToast('Data berhasil direset ke data contoh awal', 'success');
@@ -930,6 +990,26 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
           month: MONTH_REGEX.test(String(b.month || '')) ? String(b.month) : currentMonthISO(),
         }));
 
+      const nextGoals: SavingsGoal[] = (Array.isArray(backup.goals) ? backup.goals : [])
+        .slice(0, 40)
+        .filter((g) => g && typeof g.name === 'string' && g.name.trim().length > 0)
+        .map((g, idx) => {
+          const targetAmount = Math.max(1, Number(g.targetAmount) || 1);
+          const currentAmount = Math.min(targetAmount, Math.max(0, Number(g.currentAmount) || 0));
+          return {
+            id: sanitizeIdSegment(`goal_${idx}`),
+            ownerId: targetOwner,
+            name: String(g.name).trim().slice(0, FIELD_LIMITS.goalName),
+            targetAmount,
+            currentAmount,
+            targetDate: DATE_REGEX.test(String(g.targetDate || '')) ? String(g.targetDate) : fallbackDate,
+            accountName: String(g.accountName || '').trim().slice(0, FIELD_LIMITS.accountName),
+            color: HEX_COLOR_REGEX.test(String(g.color || '')) ? String(g.color) : '#30D158',
+            status: g.status === 'tercapai' || currentAmount >= targetAmount ? 'tercapai' : 'aktif',
+            note: String(g.note || '').trim().slice(0, FIELD_LIMITS.note),
+          };
+        });
+
       if (!uid) {
         setAccounts(nextAccounts);
         setDebts(nextDebts);
@@ -938,6 +1018,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
         setMembers(nextMembers);
         setRecurring(nextRecurring);
         setBudgets(nextBudgets);
+        setGoals(nextGoals);
         if (backup.profile) {
           await updatePreferences(backup.profile);
         }
@@ -1008,6 +1089,13 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
             data: { ...item, ownerId: uid, createdAt: serverTimestamp(), updatedAt: serverTimestamp() },
           })
         );
+        nextGoals.forEach((item) => {
+          const { id, ...rest } = item;
+          writes.push({
+            ref: doc(db, `users/${uid}/goals`, id),
+            data: { ...rest, ownerId: uid, createdAt: serverTimestamp(), updatedAt: serverTimestamp() },
+          });
+        });
 
         for (let i = 0; i < writes.length; i += 400) {
           const batch = writeBatch(db);
@@ -1891,6 +1979,217 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     [uid, showToast]
   );
 
+  // CRUD: Savings Goals (Target Tabungan)
+  const saveGoal = useCallback(
+    async (payload: Omit<SavingsGoal, 'id' | 'ownerId'>, existingId?: string) => {
+      const targetAmount = Math.max(1, Number(payload.targetAmount) || 0);
+      const currentAmount = Math.min(targetAmount, Math.max(0, Number(payload.currentAmount) || 0));
+      const clean = {
+        name: payload.name.trim().slice(0, FIELD_LIMITS.goalName),
+        targetAmount,
+        currentAmount,
+        targetDate: DATE_REGEX.test(payload.targetDate) ? payload.targetDate : todayISO(),
+        accountName: payload.accountName.trim().slice(0, FIELD_LIMITS.accountName),
+        color: HEX_COLOR_REGEX.test(payload.color) ? payload.color : '#30D158',
+        status: (currentAmount >= targetAmount ? 'tercapai' : 'aktif') as GoalStatus,
+        note: payload.note.trim().slice(0, FIELD_LIMITS.note),
+      };
+      if (!clean.name) return;
+      const id = existingId || sanitizeIdSegment('goal');
+      if (!uid) {
+        setGoals((prev) => {
+          const next = existingId
+            ? prev.map((g) => (g.id === existingId ? { ...g, ...clean } : g))
+            : [...prev, { id, ownerId: 'guest', ...clean }];
+          return next.sort((a, b) => a.status.localeCompare(b.status) || a.targetDate.localeCompare(b.targetDate));
+        });
+        showToast(existingId ? 'Target diperbarui' : 'Target tabungan ditambahkan', 'success');
+        return;
+      }
+      const path = `users/${uid}/goals/${id}`;
+      try {
+        if (existingId) {
+          await updateDoc(doc(db, path), { ...clean, updatedAt: serverTimestamp() });
+        } else {
+          await setDoc(doc(db, path), {
+            ownerId: uid,
+            ...clean,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        }
+        showToast(existingId ? 'Target diperbarui' : 'Target tabungan ditambahkan', 'success');
+      } catch (err) {
+        handleFirestoreError(err, existingId ? OperationType.UPDATE : OperationType.CREATE, path);
+      }
+    },
+    [uid, showToast]
+  );
+
+  const contributeGoal = useCallback(
+    async (goal: SavingsGoal, addAmount: number) => {
+      const cleanAdd = Math.max(0, Number(addAmount) || 0);
+      if (cleanAdd <= 0) return;
+      const nextCurrent = Math.min(goal.targetAmount, goal.currentAmount + cleanAdd);
+      const nextStatus: GoalStatus = nextCurrent >= goal.targetAmount ? 'tercapai' : 'aktif';
+      if (!uid) {
+        setGoals((prev) =>
+          prev.map((g) =>
+            g.id === goal.id ? { ...g, currentAmount: nextCurrent, status: nextStatus } : g
+          )
+        );
+        showToast(
+          nextStatus === 'tercapai' ? `Target "${goal.name}" tercapai!` : 'Setoran tabungan dicatat',
+          'success'
+        );
+        return;
+      }
+      const path = `users/${uid}/goals/${goal.id}`;
+      try {
+        await updateDoc(doc(db, path), {
+          currentAmount: nextCurrent,
+          status: nextStatus,
+          updatedAt: serverTimestamp(),
+        });
+        showToast(
+          nextStatus === 'tercapai' ? `Target "${goal.name}" tercapai!` : 'Setoran tabungan dicatat',
+          'success'
+        );
+      } catch (err) {
+        handleFirestoreError(err, OperationType.UPDATE, path);
+      }
+    },
+    [uid, showToast]
+  );
+
+  const deleteGoal = useCallback(
+    async (id: string) => {
+      if (!uid) {
+        setGoals((prev) => prev.filter((g) => g.id !== id));
+        showToast('Target tabungan dihapus', 'info');
+        return;
+      }
+      const path = `users/${uid}/goals/${id}`;
+      try {
+        await deleteDoc(doc(db, path));
+        showToast('Target tabungan dihapus', 'info');
+      } catch (err) {
+        handleFirestoreError(err, OperationType.DELETE, path);
+      }
+    },
+    [uid, showToast]
+  );
+
+  // Batch Import Transactions (CSV / Excel Bank Statement)
+  const importTransactionsBatch = useCallback(
+    async (
+      rows: Array<Omit<TransactionItem, 'id' | 'ownerId'>>,
+      options?: { updateAccountBalance?: boolean; targetAccountName?: string }
+    ): Promise<boolean> => {
+      const sanitized = rows
+        .filter((r) => r && r.title.trim().length > 0 && Number(r.amount) > 0)
+        .slice(0, 200)
+        .map((r, idx) => ({
+          id: sanitizeIdSegment(`txi_${idx}`),
+          ownerId: uid || 'guest',
+          type: (r.type === 'pemasukan' ? 'pemasukan' : 'pengeluaran') as TransactionType,
+          title: r.title.trim().slice(0, FIELD_LIMITS.txTitle),
+          amount: Math.max(1, Math.round(Number(r.amount) || 0)),
+          categoryName: (r.categoryName.trim() || 'Lainnya').slice(0, 60),
+          accountName: (options?.targetAccountName || r.accountName || '').trim().slice(0, FIELD_LIMITS.accountName),
+          memberName: (r.memberName || profile.displayName || '').trim().slice(0, FIELD_LIMITS.memberName),
+          date: DATE_REGEX.test(r.date) ? r.date : todayISO(),
+          note: (r.note || 'Diimpor dari mutasi bank').trim().slice(0, FIELD_LIMITS.note),
+        }));
+
+      if (sanitized.length === 0) {
+        showToast('Tidak ada transaksi valid yang dipilih untuk diimpor', 'error');
+        return false;
+      }
+
+      const balanceDeltas = new Map<string, number>();
+      if (options?.updateAccountBalance) {
+        sanitized.forEach((tx) => {
+          if (!tx.accountName) return;
+          const delta = tx.type === 'pemasukan' ? tx.amount : -tx.amount;
+          balanceDeltas.set(tx.accountName, (balanceDeltas.get(tx.accountName) || 0) + delta);
+        });
+      }
+
+      if (!uid) {
+        setTransactions((prev) =>
+          [...sanitized, ...prev].sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id))
+        );
+        if (options?.updateAccountBalance && balanceDeltas.size > 0) {
+          setAccounts((prev) =>
+            prev.map((a) => {
+              if (a.kind === 'kewajiban') return a;
+              const delta = balanceDeltas.get(a.name);
+              if (!delta) return a;
+              return { ...a, balance: Math.max(0, a.balance + delta) };
+            })
+          );
+        }
+        showToast(`${sanitized.length} transaksi berhasil diimpor`, 'success');
+        return true;
+      }
+
+      try {
+        const writes: Array<{
+          type: 'set' | 'update';
+          ref: DocumentReference;
+          data: Record<string, unknown>;
+        }> = sanitized.map((item) => ({
+          type: 'set',
+          ref: doc(db, `users/${uid}/transactions/${item.id}`),
+          data: {
+            ownerId: uid,
+            type: item.type,
+            title: item.title,
+            amount: item.amount,
+            categoryName: item.categoryName,
+            accountName: item.accountName,
+            memberName: item.memberName,
+            date: item.date,
+            note: item.note,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          },
+        }));
+
+        if (options?.updateAccountBalance && balanceDeltas.size > 0) {
+          balanceDeltas.forEach((delta, accName) => {
+            const matched = accounts.find((a) => a.name === accName && a.kind !== 'kewajiban');
+            if (!matched) return;
+            writes.push({
+              type: 'update',
+              ref: doc(db, `users/${uid}/accounts/${matched.id}`),
+              data: {
+                balance: Math.max(0, matched.balance + delta),
+                updatedAt: serverTimestamp(),
+              },
+            });
+          });
+        }
+
+        for (let i = 0; i < writes.length; i += 400) {
+          const batch = writeBatch(db);
+          writes.slice(i, i + 400).forEach((w) => {
+            if (w.type === 'set') batch.set(w.ref, w.data);
+            else batch.update(w.ref, w.data);
+          });
+          await batch.commit();
+        }
+        showToast(`${sanitized.length} transaksi berhasil diimpor`, 'success');
+        return true;
+      } catch (err) {
+        handleFirestoreError(err, OperationType.WRITE, `users/${uid}/transactions`);
+        return false;
+      }
+    },
+    [uid, accounts, profile.displayName, showToast]
+  );
+
   // Feedback
   const submitFeedback = useCallback(
     async (rating: number, topic: FeedbackTopic, message: string) => {
@@ -2023,6 +2322,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     members,
     recurring,
     budgets,
+    goals,
     feedbackList,
     activeTab,
     setActiveTab,
@@ -2035,6 +2335,9 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     closeProfileSubView,
     activeQuickMenu,
     openQuickMenu: setActiveQuickMenu,
+    notificationsOpen,
+    openNotifications,
+    closeNotifications,
     financeFilterKind,
     setFinanceFilterKind,
     toast,
@@ -2067,6 +2370,10 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     deleteRecurring,
     saveBudget,
     deleteBudget,
+    saveGoal,
+    contributeGoal,
+    deleteGoal,
+    importTransactionsBatch,
     submitFeedback,
   };
 

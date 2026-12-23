@@ -178,6 +178,23 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidSavingsGoal(data, userId) {
+      return data.ownerId is string
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && isPosNumber(data.targetAmount)
+        && isNonNegNumber(data.currentAmount)
+        && data.currentAmount <= data.targetAmount
+        && isDateString(data.targetDate)
+        && data.accountName is string && data.accountName.size() <= 80
+        && isHexColor(data.color)
+        && data.status in ['aktif', 'tercapai']
+        && data.note is string && data.note.size() <= 240
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     function isValidFeedback(data, userId) {
       return data.ownerId is string
         && data.ownerId == userId
@@ -380,6 +397,32 @@ service cloud.firestore {
           && incoming().updatedAt == request.time
           && incoming().diff(existing()).affectedKeys().hasOnly(['categoryName', 'limitAmount', 'month', 'updatedAt']);
         allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(budgetId);
+      }
+
+      // ---- Savings Goals (Target Tabungan) ----
+      match /goals/{goalId} {
+        allow get: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(goalId);
+        allow list: if isVerifiedOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(goalId)
+          && incoming().keys().hasAll(['ownerId', 'name', 'targetAmount', 'currentAmount', 'targetDate', 'accountName', 'color', 'status', 'note', 'createdAt', 'updatedAt'])
+          && incoming().keys().hasOnly(['ownerId', 'name', 'targetAmount', 'currentAmount', 'targetDate', 'accountName', 'color', 'status', 'note', 'createdAt', 'updatedAt'])
+          && isValidSavingsGoal(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(goalId)
+          && isValidSavingsGoal(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['currentAmount', 'status', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['name', 'targetAmount', 'currentAmount', 'targetDate', 'accountName', 'color', 'status', 'note', 'updatedAt'])
+          );
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(goalId);
       }
 
       // ---- Feedback ----
