@@ -561,7 +561,9 @@ export function LoginScreen() {
       const label = kind === 'face' ? 'Face ID' : 'Touch ID';
       setBioStatus('scanning');
       setBioMessage(
-        kind === 'face' ? 'Memindai wajah Anda...' : 'Memindai sidik jari Anda...'
+        kind === 'face'
+          ? 'Menunggu verifikasi Face ID dari sensor perangkat...'
+          : 'Menunggu verifikasi Touch ID dari sensor perangkat...'
       );
       const res = await authenticatePlatformBiometric(
         securityConfig.webAuthnCredentialId,
@@ -573,19 +575,16 @@ export function LoginScreen() {
         setBioMessage(res.message);
         return;
       }
-      bioTimerRef.current = window.setTimeout(() => {
+      setBioStatus('success');
+      setBioMessage(`${label} Terverifikasi`);
+      bioUnlockTimerRef.current = window.setTimeout(() => {
         if (bioSessionIdRef.current !== sessionId) return;
-        setBioStatus('success');
-        setBioMessage(`${label} Terverifikasi`);
-        bioUnlockTimerRef.current = window.setTimeout(() => {
-          if (bioSessionIdRef.current !== sessionId) return;
-          setBioStatus('idle');
-          setBioMessage('');
-          setAuthPopup('none');
-          showToast(`Masuk dengan ${label} berhasil`, 'success');
-          closeLoginScreen();
-        }, 420);
-      }, 780);
+        setBioStatus('idle');
+        setBioMessage('');
+        setAuthPopup('none');
+        showToast(`Masuk dengan ${label} berhasil`, 'success');
+        closeLoginScreen();
+      }, 360);
     },
     [securityConfig.webAuthnCredentialId, clearBioTimers, showToast, closeLoginScreen]
   );
@@ -1537,8 +1536,8 @@ export function LoginScreen() {
                 </h2>
                 <p className="text-[11.5px] text-[#A1A1A6] mt-0.5 leading-relaxed">
                   {authPopup === 'face'
-                    ? 'Verifikasi wajah dalam aplikasi'
-                    : 'Verifikasi sidik jari dalam aplikasi'}
+                    ? 'Verifikasi wajah melalui sensor perangkat'
+                    : 'Verifikasi sidik jari melalui sensor perangkat'}
                 </p>
               </div>
               <button

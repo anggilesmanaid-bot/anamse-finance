@@ -170,7 +170,12 @@ export function SecurityView({ onBack }: { onBack: () => void }) {
     const currentlyEnabled = securityConfig[enabledKey];
 
     if (currentlyEnabled) {
-      updateSecurityConfig({ [enabledKey]: false });
+      const otherEnabled =
+        kind === 'touch' ? securityConfig.faceIdEnabled : securityConfig.touchIdEnabled;
+      updateSecurityConfig({
+        [enabledKey]: false,
+        ...(otherEnabled ? {} : { webAuthnCredentialId: '' }),
+      });
       showToast(`${label} dinonaktifkan`, 'info');
       return;
     }
@@ -189,7 +194,7 @@ export function SecurityView({ onBack }: { onBack: () => void }) {
         [enabledKey]: true,
         webAuthnCredentialId: result.credentialId,
       });
-      showToast(`${label} berhasil diaktifkan`, 'success');
+      showToast(`${label} berhasil diaktifkan dengan sensor perangkat`, 'success');
     } finally {
       setBusyBio(null);
     }
@@ -402,9 +407,11 @@ export function SecurityView({ onBack }: { onBack: () => void }) {
             <div className="min-w-0 flex-1">
               <p className="text-[14px] font-medium text-[#F5F5F7]">Touch ID</p>
               <p className="text-xs text-[#8E8E93] mt-0.5">
-                {securityConfig.touchIdEnabled
-                  ? 'Aktif pada perangkat ini'
-                  : 'Masuk cepat menggunakan sidik jari'}
+                {busyBio === 'touch'
+                  ? 'Memverifikasi sensor sidik jari perangkat...'
+                  : securityConfig.touchIdEnabled
+                    ? 'Aktif · Terhubung ke sensor perangkat'
+                    : 'Masuk cepat menggunakan sidik jari asli perangkat'}
               </p>
             </div>
             <button
@@ -432,9 +439,11 @@ export function SecurityView({ onBack }: { onBack: () => void }) {
             <div className="min-w-0 flex-1">
               <p className="text-[14px] font-medium text-[#F5F5F7]">Face ID</p>
               <p className="text-xs text-[#8E8E93] mt-0.5">
-                {securityConfig.faceIdEnabled
-                  ? 'Aktif pada perangkat ini'
-                  : 'Masuk cepat menggunakan pengenalan wajah'}
+                {busyBio === 'face'
+                  ? 'Memverifikasi sensor wajah perangkat...'
+                  : securityConfig.faceIdEnabled
+                    ? 'Aktif · Terhubung ke sensor perangkat'
+                    : 'Masuk cepat menggunakan sensor wajah asli perangkat'}
               </p>
             </div>
             <button
