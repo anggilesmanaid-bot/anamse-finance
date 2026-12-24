@@ -1,21 +1,17 @@
 import {
-  type PointerEvent as ReactPointerEvent,
-  type WheelEvent as ReactWheelEvent,
   useCallback,
   useEffect,
+  useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react';
 import {
-  IOS27ArrowLeft,
   IOS27Camera,
   IOS27Check,
   IOS27Fingerprint,
   IOS27Lock,
   IOS27Moon,
-  IOS27Pencil,
-  IOS27Plus,
-  IOS27RotateCcw,
   IOS27ScanFace,
   IOS27Sun,
   IOS27X,
@@ -32,10 +28,9 @@ import mascotLightIdleUrl from '../assets/images/mascot_light_idle_cutout.png';
 import mascotLightBlinkUrl from '../assets/images/mascot_light_blink_cutout.png';
 import mascotDarkIdleUrl from '../assets/images/mascot_dark_idle_cutout.png';
 import mascotDarkBlinkUrl from '../assets/images/mascot_dark_blink_cutout.png';
-import mascotDarkWaveUrl from '../assets/images/mascot_dark_wave_cutout.png';
 
 type AuthPopupMode = 'none' | 'pin' | 'face' | 'touch';
-type MascotPose = 'idle' | 'blink' | 'wave';
+type MascotPose = 'idle' | 'blink';
 type EditableTargetId = 'mascot' | 'copy' | 'arch';
 
 interface ObjectTransform {
@@ -98,10 +93,11 @@ function loadSavedStageLayout(): LoginStageLayout {
 function MiniHomePhoneScreen({ isLight }: { isLight: boolean }) {
   const cardBg = isLight ? '#FFFFFF' : '#1C1C1E';
   const cardBorder = isLight ? 'rgba(15, 23, 42, 0.08)' : 'rgba(255, 255, 255, 0.1)';
-  const screenBg = isLight ? '#F5F6FA' : '#0B0B0E';
+  const hairline = isLight ? 'rgba(15, 23, 42, 0.06)' : 'rgba(255, 255, 255, 0.07)';
+  const screenBg = isLight ? '#F3F3F6' : '#0B0B0E';
   const titleInk = isLight ? '#1C1C1E' : '#F5F5F7';
   const mutedInk = isLight ? '#6B7280' : '#9CA3AF';
-  const navBg = isLight ? 'rgba(255, 255, 255, 0.92)' : 'rgba(30, 30, 34, 0.92)';
+  const navBg = isLight ? 'rgba(255, 255, 255, 0.94)' : 'rgba(28, 28, 32, 0.94)';
 
   return (
     <svg
@@ -121,7 +117,7 @@ function MiniHomePhoneScreen({ isLight }: { isLight: boolean }) {
           <stop offset="100%" stopColor="#7A0B10" />
         </linearGradient>
         <linearGradient id="phoneChartGreen" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#30D158" stopOpacity="0.4" />
+          <stop offset="0%" stopColor="#30D158" stopOpacity="0.38" />
           <stop offset="100%" stopColor="#30D158" stopOpacity="0.02" />
         </linearGradient>
         <linearGradient id="phoneChartRed" x1="0" y1="0" x2="0" y2="1">
@@ -133,212 +129,261 @@ function MiniHomePhoneScreen({ isLight }: { isLight: boolean }) {
       {/* App Viewport Base */}
       <rect x="0" y="0" width="120" height="258" fill={screenBg} />
 
-      {/* Top App Header (below Dynamic Island / Speaker) */}
-      <g transform="translate(8, 22)">
+      {/* Top App Header (below Dynamic Island / Notch) */}
+      <g transform="translate(8, 20.5)">
         {/* Tiny Red Ribbon Mark */}
         <path
-          d="M0 9 C2 3, 4.5 3, 6.2 7 C7.6 10.2, 8.6 10.2, 9.8 6 C11 1.8, 13.4 2, 15.6 9 L13.4 9 C12 4.8, 11 4.8, 10 8 C8.8 11.6, 7 11.6, 5.8 8.2 C4.5 4.8, 3.2 4.8, 2 9 Z"
+          d="M0 9.5 C2 3.2, 4.5 3.2, 6.2 7.4 C7.6 10.6, 8.6 10.6, 9.8 6.4 C11 2, 13.4 2.2, 15.6 9.5 L13.4 9.5 C12 5.1, 11 5.1, 10 8.3 C8.8 11.8, 7 11.8, 5.8 8.5 C4.5 5.1, 3.2 5.1, 2 9.5 Z"
           fill="#DD1922"
         />
         <text
-          x="19"
-          y="7"
+          x="18.5"
+          y="5.8"
           fill={titleInk}
-          fontSize="6.5"
+          fontSize="6.2"
           fontWeight="800"
           fontFamily="system-ui, sans-serif"
-          letterSpacing="0.4"
+          letterSpacing="0.35"
         >
           ANAMSEL
         </text>
         <text
-          x="19.3"
-          y="12.5"
+          x="18.8"
+          y="10.8"
           fill={mutedInk}
-          fontSize="3.4"
+          fontSize="3.1"
           fontWeight="700"
           fontFamily="system-ui, sans-serif"
-          letterSpacing="1.2"
+          letterSpacing="1.15"
         >
           FINANCE
         </text>
-        {/* User Avatar Dot */}
-        <circle cx="99" cy="6.5" r="5" fill="#DD1922" fillOpacity="0.16" />
-        <circle cx="99" cy="5.5" r="1.9" fill="#DD1922" />
-        <path d="M95.6 10 C96.4 8.2, 101.6 8.2, 102.4 10" fill="#DD1922" />
+        {/* Notification Bell Icon (matches real header) */}
+        <g transform="translate(91.5, 1)">
+          <circle cx="5.5" cy="5.5" r="5.5" fill={cardBg} stroke={cardBorder} strokeWidth="0.6" />
+          <path
+            d="M5.5 2.7a1.9 1.9 0 0 0-1.9 1.9v1.1l-.6.8h5l-.6-.8V4.6a1.9 1.9 0 0 0-1.9-1.9Z"
+            fill="none"
+            stroke={titleInk}
+            strokeWidth="0.8"
+            strokeLinejoin="round"
+          />
+          <path d="M4.8 7.5a.8.8 0 0 0 1.4 0" fill="none" stroke={titleInk} strokeWidth="0.8" strokeLinecap="round" />
+          <circle cx="8" cy="3" r="1.1" fill="#DD1922" />
+        </g>
       </g>
 
       {/* 1. Hero Net Worth Card ("Aset Bersih") */}
-      <g transform="translate(8, 41)">
-        <rect width="104" height="74" rx="11" fill="url(#phoneHeroGrad)" />
-        <circle cx="92" cy="10" r="22" fill="#FFFFFF" fillOpacity="0.11" />
+      <g transform="translate(8, 37)">
+        <rect width="102" height="69" rx="10" fill="url(#phoneHeroGrad)" />
+        <circle cx="90" cy="8" r="20" fill="#FFFFFF" fillOpacity="0.12" />
+        {/* Card header: Title + white ribbon badge */}
         <text
-          x="9"
-          y="14"
+          x="8"
+          y="12.5"
           fill="#FFFFFF"
-          fillOpacity="0.92"
-          fontSize="6.8"
+          fontSize="6.4"
           fontWeight="700"
           fontFamily="system-ui, sans-serif"
         >
           Aset Bersih
         </text>
-        <text
-          x="9"
-          y="33"
+        <path
+          d="M84 12 C85.2 8.2, 86.7 8.2, 87.8 10.8 C88.7 12.8, 89.4 12.8, 90.2 10.2 C91 7.6, 92.4 7.7, 93.8 12 L92.4 12 C91.5 9.3, 90.9 9.3, 90.3 11.4 C89.5 13.6, 88.4 13.6, 87.6 11.5 C86.7 9.3, 85.9 9.3, 85.2 12 Z"
           fill="#FFFFFF"
-          fontSize="12.5"
+          fillOpacity="0.88"
+        />
+        {/* Main Net Worth + subtle Eye icon */}
+        <text
+          x="8"
+          y="29.5"
+          fill="#FFFFFF"
+          fontSize="11.8"
           fontWeight="800"
           fontFamily="system-ui, sans-serif"
-          letterSpacing="-0.3"
+          letterSpacing="-0.25"
         >
           Rp 125,8 Jt
         </text>
-        {/* Asset vs Liability Ratio Bar */}
+        <g transform="translate(74, 22.8)" opacity="0.82">
+          <path d="M0.5 3 C1.8 1, 4.7 1, 6 3 C4.7 5, 1.8 5, 0.5 3 Z" fill="none" stroke="#FFFFFF" strokeWidth="0.75" />
+          <circle cx="3.25" cy="3" r="0.9" fill="#FFFFFF" />
+        </g>
+
+        {/* Ratio bar */}
         <text
-          x="9"
-          y="45"
+          x="8"
+          y="41.5"
           fill="#FFFFFF"
           fillOpacity="0.78"
-          fontSize="4.6"
+          fontSize="4.4"
           fontWeight="600"
           fontFamily="system-ui, sans-serif"
         >
           Rasio Kekayaan
         </text>
         <text
-          x="95"
-          y="45"
+          x="94"
+          y="41.5"
           textAnchor="end"
           fill="#FFFFFF"
-          fontSize="4.6"
+          fontSize="4.4"
           fontWeight="700"
           fontFamily="system-ui, sans-serif"
         >
           82% Aset
         </text>
-        <rect x="9" y="48.5" width="86" height="3.5" rx="1.75" fill="#FFFFFF" fillOpacity="0.2" />
-        <rect x="9" y="48.5" width="70" height="3.5" rx="1.75" fill="#30D158" />
-        <rect x="79" y="48.5" width="16" height="3.5" rx="1.75" fill="#FF453A" />
-        <line x1="9" y1="58" x2="95" y2="58" stroke="#FFFFFF" strokeOpacity="0.18" strokeWidth="0.7" />
+        <rect x="8" y="45" width="86" height="3.2" rx="1.6" fill="#FFFFFF" fillOpacity="0.2" />
+        <rect x="8" y="45" width="70" height="3.2" rx="1.6" fill="#30D158" />
+        <rect x="78" y="45" width="16" height="3.2" rx="1.6" fill="#FF453A" />
+
+        <line x1="8" y1="54.5" x2="94" y2="54.5" stroke="#FFFFFF" strokeOpacity="0.18" strokeWidth="0.65" />
         <text
-          x="9"
-          y="66.5"
+          x="8"
+          y="62.5"
           fill="#FFFFFF"
           fillOpacity="0.86"
-          fontSize="4.8"
+          fontSize="4.5"
           fontWeight="600"
           fontFamily="system-ui, sans-serif"
         >
-          Aset Rp 152 Jt − Hutang Rp 26 Jt
+          Aset Rp 152 Jt − Kewajiban Rp 26 Jt
         </text>
       </g>
 
-      {/* 2. Quick Menu Card ("Menu Lainnya") */}
-      <g transform="translate(8, 121)">
+      {/* Carousel Dots */}
+      <g transform="translate(46, 109.5)">
+        <rect x="0" y="0" width="8" height="2.2" rx="1.1" fill="#DD1922" />
+        <circle cx="11.5" cy="1.1" r="1.1" fill={mutedInk} fillOpacity="0.45" />
+        <circle cx="16" cy="1.1" r="1.1" fill={mutedInk} fillOpacity="0.45" />
+        <circle cx="20.5" cy="1.1" r="1.1" fill={mutedInk} fillOpacity="0.45" />
+        <circle cx="25" cy="1.1" r="1.1" fill={mutedInk} fillOpacity="0.45" />
+      </g>
+
+      {/* 2. Quick Menu Card ("Menu Lainnya" — 4 evenly centered squircle tiles) */}
+      <g transform="translate(8, 115.5)">
         <rect
-          width="104"
-          height="50"
+          width="102"
+          height="47.5"
           rx="10"
           fill={cardBg}
           stroke={cardBorder}
-          strokeWidth="0.8"
+          strokeWidth="0.75"
         />
         <text
-          x="8"
-          y="12"
+          x="7"
+          y="11"
           fill={titleInk}
-          fontSize="6.5"
+          fontSize="6.1"
           fontWeight="700"
           fontFamily="system-ui, sans-serif"
         >
           Menu Lainnya
         </text>
 
-        {/* 4 Colorful App Tiles */}
-        <g transform="translate(8, 17.5)">
-          <rect x="0" y="0" width="18" height="18" rx="5" fill="#FF5A36" />
-          <circle cx="9" cy="9" r="3.8" fill="none" stroke="#FFFFFF" strokeWidth="1.4" />
-          <text x="9" y="25.5" textAnchor="middle" fill={mutedInk} fontSize="4.2" fontWeight="600" fontFamily="system-ui, sans-serif">
+        <g transform="translate(7, 16)">
+          {/* Kategori */}
+          <rect x="0" y="0" width="17" height="17" rx="4.2" fill="#FF5A36" />
+          <rect x="4.5" y="4.5" width="3.3" height="3.3" rx="0.8" fill="#FFFFFF" />
+          <rect x="9.2" y="4.5" width="3.3" height="3.3" rx="0.8" fill="#FFFFFF" fillOpacity="0.75" />
+          <rect x="4.5" y="9.2" width="3.3" height="3.3" rx="0.8" fill="#FFFFFF" fillOpacity="0.75" />
+          <rect x="9.2" y="9.2" width="3.3" height="3.3" rx="0.8" fill="#FFFFFF" />
+          <text x="8.5" y="24" textAnchor="middle" fill={mutedInk} fontSize="4.1" fontWeight="600" fontFamily="system-ui, sans-serif">
             Kategori
           </text>
 
-          <rect x="23" y="0" width="18" height="18" rx="5" fill="#F59E0B" />
-          <rect x="28.5" y="5.5" width="7" height="7" rx="1.5" fill="none" stroke="#FFFFFF" strokeWidth="1.3" />
-          <text x="32" y="25.5" textAnchor="middle" fill={mutedInk} fontSize="4.2" fontWeight="600" fontFamily="system-ui, sans-serif">
+          {/* Aset Fisik */}
+          <rect x="23.5" y="0" width="17" height="17" rx="4.2" fill="#F59E0B" />
+          <path d="M32 4.2 L36.5 6.8 V10.6 L32 13.2 L27.5 10.6 V6.8 Z" fill="none" stroke="#FFFFFF" strokeWidth="1.2" strokeLinejoin="round" />
+          <text x="32" y="24" textAnchor="middle" fill={mutedInk} fontSize="4.1" fontWeight="600" fontFamily="system-ui, sans-serif">
             Aset
           </text>
 
-          <rect x="46" y="0" width="18" height="18" rx="5" fill="#3B82F6" />
-          <path d="M51 9 H59 M55 5 V13" stroke="#FFFFFF" strokeWidth="1.4" strokeLinecap="round" />
-          <text x="55" y="25.5" textAnchor="middle" fill={mutedInk} fontSize="4.2" fontWeight="600" fontFamily="system-ui, sans-serif">
+          {/* Hutang/Piutang */}
+          <rect x="47" y="0" width="17" height="17" rx="4.2" fill="#3B82F6" />
+          <path d="M51.5 7 H59.5 M57 4.8 L59.5 7 L57 9.2 M59.5 10.8 H51.5 M54 8.6 L51.5 10.8 L54 13" fill="none" stroke="#FFFFFF" strokeWidth="1.15" strokeLinecap="round" strokeLinejoin="round" />
+          <text x="55.5" y="24" textAnchor="middle" fill={mutedInk} fontSize="4.1" fontWeight="600" fontFamily="system-ui, sans-serif">
             Hutang
           </text>
 
-          <rect x="69" y="0" width="18" height="18" rx="5" fill="#10B981" />
-          <path d="M74 11 L77 8 L79.5 10.5 L82.5 6.5" fill="none" stroke="#FFFFFF" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
-          <text x="78" y="25.5" textAnchor="middle" fill={mutedInk} fontSize="4.2" fontWeight="600" fontFamily="system-ui, sans-serif">
+          {/* Anggaran */}
+          <rect x="70.5" y="0" width="17" height="17" rx="4.2" fill="#10B981" />
+          <circle cx="79" cy="8.5" r="4" fill="none" stroke="#FFFFFF" strokeWidth="1.2" />
+          <path d="M79 4.5 V8.5 H83" fill="none" stroke="#FFFFFF" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" />
+          <text x="79" y="24" textAnchor="middle" fill={mutedInk} fontSize="4.1" fontWeight="600" fontFamily="system-ui, sans-serif">
             Anggaran
           </text>
         </g>
       </g>
 
-      {/* 3. Trend Chart Card ("Arus Kas") */}
-      <g transform="translate(8, 177)">
+      {/* 3. Pemasukan / Pengeluaran Summary + Trend Chart Card */}
+      <g transform="translate(8, 168)">
         <rect
-          width="104"
-          height="46"
+          width="102"
+          height="55"
           rx="10"
           fill={cardBg}
           stroke={cardBorder}
-          strokeWidth="0.8"
+          strokeWidth="0.75"
         />
-        <text
-          x="8"
-          y="11.5"
-          fill={titleInk}
-          fontSize="6.2"
-          fontWeight="700"
-          fontFamily="system-ui, sans-serif"
-        >
-          Arus Kas
+        {/* 2-col Monthly Summary */}
+        <text x="7" y="9.5" fill={mutedInk} fontSize="3.9" fontWeight="600" fontFamily="system-ui, sans-serif">
+          Pemasukan
         </text>
-        <circle cx="88" cy="9.5" r="2" fill="#30D158" />
-        <circle cx="94" cy="9.5" r="2" fill="#FF453A" />
+        <text x="7" y="16.8" fill="#30D158" fontSize="5.6" fontWeight="700" fontFamily="system-ui, sans-serif">
+          +Rp 14,2 Jt
+        </text>
 
-        {/* Mini Gridlines */}
-        <line x1="8" y1="22" x2="96" y2="22" stroke={cardBorder} strokeWidth="0.6" />
-        <line x1="8" y1="31" x2="96" y2="31" stroke={cardBorder} strokeWidth="0.6" />
+        <line x1="51" y1="5" x2="51" y2="19" stroke={hairline} strokeWidth="0.7" />
+
+        <text x="56" y="9.5" fill={mutedInk} fontSize="3.9" fontWeight="600" fontFamily="system-ui, sans-serif">
+          Pengeluaran
+        </text>
+        <text x="56" y="16.8" fill="#FF453A" fontSize="5.6" fontWeight="700" fontFamily="system-ui, sans-serif">
+          −Rp 4,8 Jt
+        </text>
+
+        <line x1="7" y1="22.5" x2="95" y2="22.5" stroke={hairline} strokeWidth="0.7" />
+
+        {/* Trend Header */}
+        <text x="7" y="30.5" fill={titleInk} fontSize="5.4" fontWeight="700" fontFamily="system-ui, sans-serif">
+          Grafik Tren Keuangan
+        </text>
+        <circle cx="87.5" cy="28.7" r="1.6" fill="#30D158" />
+        <circle cx="93" cy="28.7" r="1.6" fill="#FF453A" />
+
+        {/* Subtle Chart Grid */}
+        <line x1="7" y1="39.5" x2="95" y2="39.5" stroke={hairline} strokeWidth="0.55" />
 
         {/* Green Income Curve + Area */}
         <path
-          d="M8 35 C24 31, 36 23, 52 25 C68 27, 80 17, 96 15 L96 40 L8 40 Z"
+          d="M7 46.5 C23 43, 36 37.5, 51 39 C67 40.5, 79 34, 95 32.5 L95 49.5 L7 49.5 Z"
           fill="url(#phoneChartGreen)"
         />
         <path
-          d="M8 35 C24 31, 36 23, 52 25 C68 27, 80 17, 96 15"
+          d="M7 46.5 C23 43, 36 37.5, 51 39 C67 40.5, 79 34, 95 32.5"
           fill="none"
           stroke="#30D158"
-          strokeWidth="1.6"
+          strokeWidth="1.45"
           strokeLinecap="round"
         />
 
         {/* Red Expense Curve + Area */}
         <path
-          d="M8 38 C24 36, 40 32, 56 33 C72 34, 84 29, 96 27 L96 40 L8 40 Z"
+          d="M7 48.5 C24 47, 40 44.5, 56 45.5 C72 46.2, 83 43, 95 41.5 L95 49.5 L7 49.5 Z"
           fill="url(#phoneChartRed)"
         />
         <path
-          d="M8 38 C24 36, 40 32, 56 33 C72 34, 84 29, 96 27"
+          d="M7 48.5 C24 47, 40 44.5, 56 45.5 C72 46.2, 83 43, 95 41.5"
           fill="none"
           stroke="#FF453A"
-          strokeWidth="1.4"
+          strokeWidth="1.3"
           strokeLinecap="round"
         />
       </g>
 
-      {/* 4. Floating Liquid Glass Bottom Pill Nav */}
-      <g transform="translate(12, 229)">
+      {/* 4. Floating Liquid Glass Bottom Pill Nav (matches AppShell mobile dock) */}
+      <g transform="translate(11, 229)">
         <rect
           width="96"
           height="19"
@@ -347,13 +392,41 @@ function MiniHomePhoneScreen({ isLight }: { isLight: boolean }) {
           stroke={cardBorder}
           strokeWidth="0.8"
         />
-        <circle cx="13" cy="9.5" r="3" fill={titleInk} />
-        <circle cx="30" cy="9.5" r="2.6" fill={mutedInk} fillOpacity="0.6" />
+        {/* Active Home Icon */}
+        <path
+          d="M12.5 6.4 L16 9.1 V12.8 H13.8 V10.5 H11.2 V12.8 H9 V9.1 Z"
+          fill="#DD1922"
+        />
+        {/* Keuangan / Wallet Icon */}
+        <rect
+          x="26.8"
+          y="7"
+          width="6.4"
+          height="5"
+          rx="1.2"
+          fill="none"
+          stroke={mutedInk}
+          strokeWidth="1"
+        />
         {/* Center Glowing Red Add Button */}
         <circle cx="48" cy="9.5" r="6.8" fill="url(#phoneNavAddGrad)" />
-        <path d="M45 9.5 H51 M48 6.5 V12.5" stroke="#FFFFFF" strokeWidth="1.5" strokeLinecap="round" />
-        <circle cx="66" cy="9.5" r="2.6" fill={mutedInk} fillOpacity="0.6" />
-        <circle cx="83" cy="9.5" r="2.6" fill={mutedInk} fillOpacity="0.6" />
+        <path d="M45.2 9.5 H50.8 M48 6.7 V12.3" stroke="#FFFFFF" strokeWidth="1.45" strokeLinecap="round" />
+        {/* Transaksi / Receipt Icon */}
+        <path
+          d="M63.8 7 H68.6 M63.8 9.5 H68.6 M63.8 12 H67"
+          stroke={mutedInk}
+          strokeWidth="1.05"
+          strokeLinecap="round"
+        />
+        {/* Profil / User Icon */}
+        <circle cx="83" cy="7.8" r="1.45" fill="none" stroke={mutedInk} strokeWidth="0.95" />
+        <path
+          d="M80.2 12.2 C80.7 10.6, 85.3 10.6, 85.8 12.2"
+          fill="none"
+          stroke={mutedInk}
+          strokeWidth="0.95"
+          strokeLinecap="round"
+        />
       </g>
     </svg>
   );
@@ -388,9 +461,7 @@ export function LoginScreen() {
   const [cameraRetryNonce, setCameraRetryNonce] = useState(0);
   const [mascotPose, setMascotPose] = useState<MascotPose>('idle');
   const [signingInGoogle, setSigningInGoogle] = useState(false);
-  const [isEditMode, setIsEditMode] = useState(false);
-  const [selectedTarget, setSelectedTarget] = useState<EditableTargetId>('mascot');
-  const [stageLayout, setStageLayout] = useState<LoginStageLayout>(() => loadSavedStageLayout());
+  const stageLayout = useMemo<LoginStageLayout>(() => loadSavedStageLayout(), []);
 
   const bioTimerRef = useRef<number | null>(null);
   const bioUnlockTimerRef = useRef<number | null>(null);
@@ -430,23 +501,32 @@ export function LoginScreen() {
     }
   }, []);
 
-  const dragSessionRef = useRef<{
-    target: EditableTargetId;
-    startClientX: number;
-    startClientY: number;
-    originX: number;
-    originY: number;
-  } | null>(null);
-
   const isLight = profile.themeMode === 'light';
 
+  const devicePlatform = useMemo<'ios' | 'android' | 'desktop'>(() => {
+    if (typeof window === 'undefined') return 'desktop';
+    const ua = window.navigator.userAgent.toLowerCase();
+    const isIOS =
+      /iphone|ipad|ipod/.test(ua) ||
+      (window.navigator.platform === 'MacIntel' && window.navigator.maxTouchPoints > 1);
+    if (isIOS) return 'ios';
+    if (/android/.test(ua)) return 'android';
+    return 'desktop';
+  }, []);
+
+  const [deviceIsLight, setDeviceIsLight] = useState<boolean>(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return true;
+    return window.matchMedia('(prefers-color-scheme: light)').matches;
+  });
+
   useEffect(() => {
-    try {
-      window.localStorage.setItem(LOGIN_LAYOUT_STORAGE_KEY, JSON.stringify(stageLayout));
-    } catch {
-      // Ignore storage quota errors
-    }
-  }, [stageLayout]);
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia('(prefers-color-scheme: light)');
+    setDeviceIsLight(mq.matches);
+    const handleChange = (e: MediaQueryListEvent) => setDeviceIsLight(e.matches);
+    mq.addEventListener('change', handleChange);
+    return () => mq.removeEventListener('change', handleChange);
+  }, []);
 
   useEffect(() => {
     if (!loginScreenOpen) {
@@ -456,7 +536,6 @@ export function LoginScreen() {
     clearBioTimers();
     stopLoginCamera();
     setAuthPopup('none');
-    setIsEditMode(false);
     setPinInput('');
     setPinError(false);
     setPinMessage('');
@@ -536,7 +615,7 @@ export function LoginScreen() {
     };
   }, [loginScreenOpen, authPopup, securityConfig.faceEnrolledMode, bioStatus, cameraRetryNonce, stopLoginCamera]);
 
-  // Subtle living character animation: periodic blinking and friendly wave (dark mode)
+  // Subtle living character animation: periodic natural blink
   useEffect(() => {
     if (!loginScreenOpen || authPopup !== 'none') {
       setMascotPose('idle');
@@ -559,38 +638,22 @@ export function LoginScreen() {
       timers.push(id);
     };
 
-    const runCycle = (step: number) => {
+    const runBlinkCycle = () => {
       if (cancelled) return;
-      if (!isLight && step % 2 === 0) {
-        // Friendly smooth wave gesture
-        setMascotPose('wave');
-        schedule(() => {
-          setMascotPose('idle');
-          schedule(() => runCycle(step + 1), 2400);
-        }, 2350);
-      } else {
-        // Quick natural blink
-        setMascotPose('blink');
-        schedule(() => {
-          setMascotPose('idle');
-          schedule(() => runCycle(step + 1), 2900);
-        }, 165);
-      }
+      setMascotPose('blink');
+      schedule(() => {
+        setMascotPose('idle');
+        schedule(runBlinkCycle, 2900);
+      }, 165);
     };
 
-    schedule(() => {
-      if (!isLight) {
-        runCycle(0);
-      } else {
-        runCycle(1);
-      }
-    }, 850);
+    schedule(runBlinkCycle, 1100);
 
     return () => {
       cancelled = true;
       timers.forEach((id) => window.clearTimeout(id));
     };
-  }, [loginScreenOpen, authPopup, isLight]);
+  }, [loginScreenOpen, authPopup]);
 
   useEffect(() => {
     if (!loginScreenOpen || authPopup !== 'pin' || pinInput.length < 6) return;
@@ -848,77 +911,6 @@ export function LoginScreen() {
     }
   };
 
-  const updateTargetTransform = useCallback(
-    (target: EditableTargetId, patch: Partial<ObjectTransform>) => {
-      const bounds = SCALE_BOUNDS[target];
-      setStageLayout((prev) => {
-        const current = prev[target];
-        return {
-          ...prev,
-          [target]: {
-            x: patch.x !== undefined ? Math.round(clampNumber(patch.x, -160, 160)) : current.x,
-            y: patch.y !== undefined ? Math.round(clampNumber(patch.y, -150, 150)) : current.y,
-            scale:
-              patch.scale !== undefined
-                ? Number(clampNumber(patch.scale, bounds.min, bounds.max).toFixed(2))
-                : current.scale,
-          },
-        };
-      });
-    },
-    []
-  );
-
-  const handleTargetPointerDown = (
-    target: EditableTargetId,
-    e: ReactPointerEvent<HTMLElement>
-  ) => {
-    if (!isEditMode) return;
-    e.stopPropagation();
-    e.preventDefault();
-    setSelectedTarget(target);
-    e.currentTarget.setPointerCapture(e.pointerId);
-    const current = stageLayout[target];
-    dragSessionRef.current = {
-      target,
-      startClientX: e.clientX,
-      startClientY: e.clientY,
-      originX: current.x,
-      originY: current.y,
-    };
-  };
-
-  const handleTargetPointerMove = (e: ReactPointerEvent<HTMLElement>) => {
-    const drag = dragSessionRef.current;
-    if (!isEditMode || !drag) return;
-    const dx = e.clientX - drag.startClientX;
-    const dy = e.clientY - drag.startClientY;
-    updateTargetTransform(drag.target, {
-      x: drag.originX + dx,
-      y: drag.originY + dy,
-    });
-  };
-
-  const handleTargetPointerEnd = (e: ReactPointerEvent<HTMLElement>) => {
-    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-      e.currentTarget.releasePointerCapture(e.pointerId);
-    }
-    dragSessionRef.current = null;
-  };
-
-  const handleTargetWheel = (target: EditableTargetId, e: ReactWheelEvent<HTMLElement>) => {
-    if (!isEditMode) return;
-    e.stopPropagation();
-    const delta = e.deltaY < 0 ? 0.05 : -0.05;
-    setSelectedTarget(target);
-    updateTargetTransform(target, { scale: stageLayout[target].scale + delta });
-  };
-
-  const handleResetLayout = () => {
-    setStageLayout(DEFAULT_LOGIN_LAYOUT);
-    showToast('Posisi & ukuran objek dikembalikan ke bawaan', 'info');
-  };
-
   if (!loginScreenOpen) return null;
 
   const formatTitleCase = (value: string) =>
@@ -940,29 +932,76 @@ export function LoginScreen() {
     : !isGuestMode && profile.email
       ? formatTitleCase(profile.email.split('@')[0].replace(/[._-]+/g, ' '))
       : 'Pengguna';
+  const greetingTitleRef = useRef<HTMLHeadingElement | null>(null);
+  const greetingNameRef = useRef<HTMLSpanElement | null>(null);
+
+  useLayoutEffect(() => {
+    if (!loginScreenOpen) return;
+    const titleEl = greetingTitleRef.current;
+    const nameEl = greetingNameRef.current;
+    if (!titleEl || !nameEl) return;
+
+    const fitNameToLine = () => {
+      nameEl.style.fontSize = '';
+      const availableWidth = titleEl.clientWidth;
+      const neededWidth = nameEl.scrollWidth;
+      if (availableWidth > 0 && neededWidth > availableWidth) {
+        const baseFontSize = parseFloat(window.getComputedStyle(titleEl).fontSize);
+        const scaledPx = Math.max(
+          13,
+          Math.floor(((baseFontSize * availableWidth) / neededWidth) * 10) / 10
+        );
+        nameEl.style.fontSize = `${scaledPx}px`;
+      }
+    };
+
+    fitNameToLine();
+
+    let cancelled = false;
+    if (document.fonts?.ready) {
+      void document.fonts.ready.then(() => {
+        if (!cancelled) fitNameToLine();
+      });
+    }
+
+    if (typeof ResizeObserver === 'undefined') {
+      return () => {
+        cancelled = true;
+      };
+    }
+    const observer = new ResizeObserver(fitNameToLine);
+    observer.observe(titleEl);
+    return () => {
+      cancelled = true;
+      observer.disconnect();
+    };
+  }, [loginScreenOpen, greetingName, stageLayout.copy.scale]);
+
   const hasAnyBiometric = securityConfig.faceIdEnabled || securityConfig.touchIdEnabled;
 
   const brandLockup = (
-    <div className="inline-flex items-center justify-center gap-2.5">
+    <div className="inline-flex items-center justify-center gap-[6px]">
       <img
         src="/assets/aistudio/logo_anamsel_transparent.png"
         alt="Logo ANAMSEL"
-        className={`h-[24px] w-auto object-contain shrink-0 select-none pointer-events-none ${
+        className={`h-[18px] w-auto object-contain shrink-0 select-none pointer-events-none ${
           isLight
-            ? 'drop-shadow-[0_2px_6px_rgba(221,25,34,0.16)]'
-            : 'drop-shadow-[0_2px_8px_rgba(221,25,34,0.32)]'
+            ? 'drop-shadow-[0_2px_5px_rgba(221,25,34,0.16)]'
+            : 'drop-shadow-[0_2px_6px_rgba(221,25,34,0.32)]'
         }`}
       />
-      <div className="flex flex-col items-start justify-center gap-[3px] min-w-0">
-        <img
-          src="/assets/aistudio/Salinan_dari_COMING_2_829f2b0c.PNG"
-          alt="ANAMSEL"
-          className={`h-[13px] w-auto object-contain object-left select-none pointer-events-none ${
-            isLight ? 'brightness-0 opacity-90' : 'opacity-95'
-          }`}
-        />
+      <div className="flex flex-col items-start justify-between h-[18px] min-w-0">
+        <div className="h-[9.4px] w-[78.4px] overflow-hidden shrink-0">
+          <img
+            src="/assets/aistudio/Salinan_dari_COMING_2_829f2b0c.PNG"
+            alt="ANAMSEL"
+            className={`h-[13.8px] w-auto max-w-none -mt-[3.3px] -ml-[2.8px] select-none pointer-events-none ${
+              isLight ? 'brightness-0 opacity-90' : 'opacity-95'
+            }`}
+          />
+        </div>
         <span
-          className={`font-samsung-sharp text-[7.5px] font-bold tracking-[0.44em] uppercase leading-none pl-[1px] ${
+          className={`font-samsung-sharp text-[7px] font-bold tracking-[0.47em] uppercase leading-[0.74] block ${
             isLight ? 'text-[#525866]' : 'text-white/85'
           }`}
         >
@@ -983,7 +1022,7 @@ export function LoginScreen() {
     >
       {/* Full-bleed backdrop: crisp dominant white in Light Mode, deep crimson-garnet in Dark Mode */}
       <div
-        aria-hidden={!isEditMode}
+        aria-hidden="true"
         className="pointer-events-none fixed inset-0 overflow-hidden"
       >
         {/* Base vertical gradient */}
@@ -1006,20 +1045,9 @@ export function LoginScreen() {
           }}
         />
 
-        {/* Top-anchored fluted / reeded glass arch curtain (editable in Edit Mode) */}
+        {/* Top-anchored fluted / reeded glass arch curtain */}
         <div
-          onPointerDown={(e) => handleTargetPointerDown('arch', e)}
-          onPointerMove={handleTargetPointerMove}
-          onPointerUp={handleTargetPointerEnd}
-          onPointerCancel={handleTargetPointerEnd}
-          onWheel={(e) => handleTargetWheel('arch', e)}
-          className={`absolute top-0 left-1/2 w-[92%] max-w-[390px] sm:max-w-[460px] lg:max-w-[540px] h-[48dvh] min-h-[260px] max-h-[460px] rounded-b-[115px] sm:rounded-b-[140px] overflow-hidden origin-top ${
-            isEditMode && selectedTarget === 'arch'
-              ? `pointer-events-auto touch-none cursor-grab active:cursor-grabbing ring-2 ring-dashed z-20 ${
-                  isLight ? 'ring-[#DD1922]/80' : 'ring-white/80'
-                }`
-              : ''
-          }`}
+          className="absolute top-0 left-1/2 w-[92%] max-w-[390px] sm:max-w-[460px] lg:max-w-[540px] h-[48dvh] min-h-[260px] max-h-[460px] rounded-b-[115px] sm:rounded-b-[140px] overflow-hidden origin-top"
           style={{
             transform: `translate3d(calc(-50% + ${stageLayout.arch.x}px), ${stageLayout.arch.y}px, 0) scale(${stageLayout.arch.scale})`,
             background: isLight
@@ -1063,7 +1091,7 @@ export function LoginScreen() {
 
       {/* Main Container: stretches edge-to-edge across the full device height & adapts cleanly across mobile, tablet, and desktop */}
       <div className="relative z-10 w-full max-w-[460px] sm:max-w-[580px] md:max-w-[740px] lg:max-w-[920px] mx-auto min-h-full flex flex-col justify-between pl-[max(1.25rem,env(safe-area-inset-left,0px))] pr-[max(1.25rem,env(safe-area-inset-right,0px))] sm:px-8 lg:px-12 pt-[max(1rem,calc(env(safe-area-inset-top,0px)+0.625rem))] pb-[max(1.25rem,calc(env(safe-area-inset-bottom,0px)+0.75rem))]">
-        {/* Top Bar: Theme Toggle + Edit Button on Left */}
+        {/* Top Bar: Theme Toggle on Left */}
         <header className="flex items-center justify-between shrink-0 relative z-30">
           <div className="flex items-center gap-2">
             <button
@@ -1082,76 +1110,21 @@ export function LoginScreen() {
             >
               {isLight ? <IOS27Moon className="w-4 h-4" /> : <IOS27Sun className="w-4 h-4" />}
             </button>
-
-            <button
-              type="button"
-              onClick={() => setIsEditMode((prev) => !prev)}
-              aria-label={isEditMode ? 'Selesai edit halaman login' : 'Edit halaman login'}
-              aria-pressed={isEditMode}
-              title={isEditMode ? 'Selesai mengedit' : 'Edit posisi & ukuran objek'}
-              className={`h-9 rounded-full flex items-center justify-center gap-1.5 transition-all active:scale-90 cursor-pointer ${
-                isEditMode
-                  ? isLight
-                    ? 'px-3 bg-[#B8111B] text-white ring-2 ring-[#DD1922]/25 font-bold text-[11.5px] shadow-[0_6px_18px_rgba(221,25,34,0.26)]'
-                    : 'px-3 bg-white text-[#B8111B] ring-2 ring-white/50 font-bold text-[11.5px] shadow-[0_6px_18px_rgba(65,3,8,0.28)]'
-                  : isLight
-                    ? 'w-9 bg-white hover:bg-[#FAF7F8] border border-black/[0.08] text-[#1C1416] shadow-[0_6px_18px_rgba(15,23,42,0.08)]'
-                    : 'w-9 bg-white/18 hover:bg-white/28 border border-white/30 text-white backdrop-blur-md shadow-[0_6px_18px_rgba(65,3,8,0.28)]'
-              }`}
-            >
-              {isEditMode ? (
-                <>
-                  <IOS27Check className="w-3.5 h-3.5" />
-                  <span>Selesai</span>
-                </>
-              ) : (
-                <IOS27Pencil className="w-3.5 h-3.5" />
-              )}
-            </button>
           </div>
         </header>
 
         {/* Reference Asymmetric Hero Stage: Bold Left Copy + Badges & Right 3D Mascot */}
-        <div
-          className={`relative w-full flex-1 flex items-center my-2 sm:my-4 min-h-[250px] sm:min-h-[340px] lg:min-h-[410px] ${
-            isEditMode && selectedTarget === 'arch' ? 'pointer-events-none' : ''
-          }`}
-        >
-          {/* Left Hero Copy + White Highlight Card + Accent Pill (Draggable & Zoomable) */}
+        <div className="relative w-full flex-1 flex items-center my-2 sm:my-4 min-h-[250px] sm:min-h-[340px] lg:min-h-[410px]">
+          {/* Left Hero Copy + White Highlight Card + Accent Pill */}
           <div
-            onPointerDown={(e) => handleTargetPointerDown('copy', e)}
-            onPointerMove={handleTargetPointerMove}
-            onPointerUp={handleTargetPointerEnd}
-            onPointerCancel={handleTargetPointerEnd}
-            onWheel={(e) => handleTargetWheel('copy', e)}
-            className={`relative z-20 w-[60%] sm:w-[56%] lg:w-[52%] space-y-2.5 sm:space-y-3.5 text-left pr-1 origin-left ${
-              isEditMode
-                ? `touch-none cursor-grab active:cursor-grabbing rounded-2xl p-2 -m-2 transition-shadow ${
-                    selectedTarget === 'copy'
-                      ? isLight
-                        ? 'ring-2 ring-dashed ring-[#DD1922]/85 bg-[#DD1922]/[0.04] shadow-[0_0_0_4px_rgba(221,25,34,0.08)]'
-                        : 'ring-2 ring-dashed ring-white/90 bg-white/[0.08] shadow-[0_0_0_4px_rgba(255,255,255,0.12)]'
-                      : isLight
-                        ? 'ring-1 ring-black/15 hover:ring-black/30'
-                        : 'ring-1 ring-white/30 hover:ring-white/60'
-                  }`
-                : ''
-            }`}
+            className="relative z-20 w-[60%] sm:w-[56%] lg:w-[52%] space-y-2.5 sm:space-y-3.5 text-left pr-1 origin-left"
             style={{
               transform: `translate3d(${stageLayout.copy.x}px, ${stageLayout.copy.y}px, 0) scale(${stageLayout.copy.scale})`,
             }}
           >
-            {isEditMode && selectedTarget === 'copy' && (
-              <span
-                className={`pointer-events-none inline-flex items-center px-2 py-0.5 rounded-full text-[9px] font-bold shadow-sm ${
-                  isLight ? 'bg-[#B8111B] text-white' : 'bg-white text-[#B8111B]'
-                }`}
-              >
-                Teks · {Math.round(stageLayout.copy.scale * 100)}%
-              </span>
-            )}
             <h1
-              className={`font-samsung-sharp text-[clamp(26px,7.2vw,33px)] sm:text-[clamp(34px,4.6vw,44px)] lg:text-[48px] font-extrabold leading-[1.05] tracking-tight ${
+              ref={greetingTitleRef}
+              className={`font-samsung-sharp text-[clamp(23px,6.4vw,33px)] sm:text-[clamp(32px,4.5vw,44px)] lg:text-[48px] font-extrabold leading-[1.05] tracking-tight ${
                 isLight
                   ? 'text-[#1C1416]'
                   : 'text-white drop-shadow-[0_3px_12px_rgba(75,4,10,0.38)]'
@@ -1159,7 +1132,12 @@ export function LoginScreen() {
             >
               <span className="whitespace-nowrap">Selamat Datang,</span>
               <br />
-              <span className={isLight ? 'text-[#B8111B]' : ''}>{greetingName}!</span>
+              <span
+                ref={greetingNameRef}
+                className={`whitespace-nowrap inline-block ${isLight ? 'text-[#B8111B]' : ''}`}
+              >
+                {greetingName}!
+              </span>
             </h1>
 
             <p
@@ -1202,40 +1180,13 @@ export function LoginScreen() {
             </div>
           </div>
 
-          {/* Right Zoomed-In 3D Character fading into the lower gradient (Draggable & Zoomable) */}
+          {/* Right Zoomed-In 3D Character fading into the lower gradient */}
           <div
-            onPointerDown={(e) => handleTargetPointerDown('mascot', e)}
-            onPointerMove={handleTargetPointerMove}
-            onPointerUp={handleTargetPointerEnd}
-            onPointerCancel={handleTargetPointerEnd}
-            onWheel={(e) => handleTargetWheel('mascot', e)}
-            className={`z-10 absolute right-[-26px] sm:right-[-8px] lg:right-2 bottom-[-18px] sm:bottom-[-12px] w-[clamp(218px,58vw,272px)] sm:w-[clamp(270px,38vw,336px)] lg:w-[380px] h-[clamp(286px,40dvh,356px)] sm:h-[clamp(340px,45dvh,426px)] lg:h-[clamp(380px,50dvh,470px)] flex items-end justify-center ${
-              isEditMode
-                ? `pointer-events-auto touch-none cursor-grab active:cursor-grabbing rounded-3xl ${
-                    selectedTarget === 'mascot'
-                      ? isLight
-                        ? 'ring-2 ring-dashed ring-[#DD1922]/85 bg-[#DD1922]/[0.04] z-30'
-                        : 'ring-2 ring-dashed ring-white/90 bg-white/[0.06] z-30'
-                      : isLight
-                        ? 'ring-1 ring-black/15 hover:ring-black/30'
-                        : 'ring-1 ring-white/30 hover:ring-white/60'
-                  }`
-                : 'pointer-events-none'
-            }`}
+            className="pointer-events-none z-10 absolute right-[-26px] sm:right-[-8px] lg:right-2 bottom-[-18px] sm:bottom-[-12px] w-[clamp(218px,58vw,272px)] sm:w-[clamp(270px,38vw,336px)] lg:w-[380px] h-[clamp(286px,40dvh,356px)] sm:h-[clamp(340px,45dvh,426px)] lg:h-[clamp(380px,50dvh,470px)] flex items-end justify-center"
             style={{
               transform: `translate3d(${stageLayout.mascot.x}px, ${stageLayout.mascot.y}px, 0)`,
             }}
           >
-            {isEditMode && selectedTarget === 'mascot' && (
-              <span
-                className={`pointer-events-none absolute top-2 left-1/2 -translate-x-1/2 z-30 inline-flex items-center px-2.5 py-0.5 rounded-full text-[9.5px] font-bold shadow-md whitespace-nowrap ${
-                  isLight ? 'bg-[#B8111B] text-white' : 'bg-white text-[#B8111B]'
-                }`}
-              >
-                Karakter · {Math.round(stageLayout.mascot.scale * 100)}%
-              </span>
-            )}
-
             {/* Subtle sparkles around mascot */}
             <svg
               aria-hidden="true"
@@ -1261,19 +1212,11 @@ export function LoginScreen() {
             <div
               className="login-mascot-float relative w-full h-full flex items-center justify-center"
               style={{
-                maskImage: isEditMode
-                  ? 'linear-gradient(to bottom, black 82%, transparent 100%)'
-                  : 'linear-gradient(to bottom, black 74%, transparent 100%)',
-                WebkitMaskImage: isEditMode
-                  ? 'linear-gradient(to bottom, black 82%, transparent 100%)'
-                  : 'linear-gradient(to bottom, black 74%, transparent 100%)',
+                maskImage: 'linear-gradient(to bottom, black 74%, transparent 100%)',
+                WebkitMaskImage: 'linear-gradient(to bottom, black 74%, transparent 100%)',
               }}
             >
-              <div
-                className={`relative w-full h-full transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                  !isLight && mascotPose === 'wave' ? 'login-mascot-wave' : ''
-                }`}
-              >
+              <div className="relative w-full h-full">
                 <div
                   className="relative w-full h-full origin-[60%_85%]"
                   style={{
@@ -1323,8 +1266,8 @@ export function LoginScreen() {
                           aria-hidden="true"
                           className="absolute overflow-hidden pointer-events-none select-none"
                           style={{
-                            left: '75.44%',
-                            top: '49.73%',
+                            left: '75.45%',
+                            top: '49.9%',
                             width: '8.75%',
                             height: '18.75%',
                             transform: 'translate(-50%, -50%) rotate(10.5deg)',
@@ -1338,9 +1281,7 @@ export function LoginScreen() {
                           alt={`Ilustrasi 3D ${greetingName}`}
                           referrerPolicy="no-referrer"
                           draggable={false}
-                          className={`absolute inset-0 w-full h-full object-contain select-none pointer-events-none transition-opacity duration-[550ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                            mascotPose === 'wave' ? 'opacity-0' : 'opacity-100'
-                          }`}
+                          className="absolute inset-0 w-full h-full object-contain select-none pointer-events-none"
                         />
                         <img
                           src={mascotDarkBlinkUrl}
@@ -1350,16 +1291,6 @@ export function LoginScreen() {
                           draggable={false}
                           className={`absolute inset-0 w-full h-full object-contain select-none pointer-events-none transition-opacity duration-150 ${
                             mascotPose === 'blink' ? 'opacity-100' : 'opacity-0'
-                          }`}
-                        />
-                        <img
-                          src={mascotDarkWaveUrl}
-                          alt=""
-                          aria-hidden="true"
-                          referrerPolicy="no-referrer"
-                          draggable={false}
-                          className={`absolute inset-0 w-full h-full object-contain select-none pointer-events-none transition-opacity duration-[550ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                            mascotPose === 'wave' ? 'opacity-100' : 'opacity-0'
                           }`}
                         />
                       </>
@@ -1373,43 +1304,45 @@ export function LoginScreen() {
 
         {/* Bottom CTA Section */}
         <footer className="relative z-10 w-full max-w-[420px] mx-auto shrink-0 text-center space-y-3 mt-1">
-          <h2
-            className={`font-samsung-sharp text-[clamp(17px,4.5vw,20px)] font-semibold leading-[1.26] tracking-tight px-2 ${
-              isLight ? 'text-[#1C1416]' : 'text-white'
-            }`}
-          >
-            Apa yang kamu butuhkan hari ini?
-          </h2>
-
-          <div className="space-y-2 pt-0.5">
+          <div className="space-y-2.5 pt-0.5">
             <button
               type="button"
               onClick={handlePrimaryLogin}
-              className={`w-full py-3.5 sm:py-3 px-5 rounded-full font-bold text-[14px] tracking-tight transition-all hover:brightness-105 active:scale-[0.985] cursor-pointer flex items-center justify-center gap-2 ${
-                isLight
-                  ? 'shadow-[0_12px_26px_rgba(221,25,34,0.28)]'
-                  : 'shadow-[0_10px_24px_rgba(0,0,0,0.25)]'
-              }`}
-              style={
-                isLight
-                  ? {
-                      background: 'linear-gradient(135deg, #DD1922 0%, #9F0F16 100%)',
-                      color: '#FFFFFF',
-                    }
-                  : {
-                      backgroundColor: '#FFFFFF',
-                      color: '#B8111B',
-                    }
+              aria-label={
+                securityConfig.faceIdEnabled
+                  ? 'Masuk dengan Face ID'
+                  : securityConfig.touchIdEnabled
+                    ? 'Masuk dengan Touch ID'
+                    : 'Masuk dengan PIN'
+              }
+              title={
+                securityConfig.faceIdEnabled
+                  ? 'Masuk dengan Face ID'
+                  : securityConfig.touchIdEnabled
+                    ? 'Masuk dengan Touch ID'
+                    : 'Masuk dengan PIN'
+              }
+              className={
+                securityConfig.faceIdEnabled || securityConfig.touchIdEnabled
+                  ? `mx-auto inline-flex items-center justify-center p-1.5 transition-all active:scale-90 hover:scale-105 cursor-pointer ${
+                      isLight
+                        ? 'text-[#1C1416] hover:text-[#B8111B]'
+                        : 'text-white hover:text-white/85 drop-shadow-[0_4px_12px_rgba(65,3,8,0.35)]'
+                    }`
+                  : `w-14 h-14 sm:w-[58px] sm:h-[58px] mx-auto rounded-full flex items-center justify-center transition-all active:scale-90 cursor-pointer ${
+                      isLight
+                        ? 'bg-white hover:bg-[#FAF7F8] border border-black/[0.08] text-[#1C1416] shadow-[0_6px_18px_rgba(15,23,42,0.08)]'
+                        : 'bg-white/18 hover:bg-white/28 border border-white/30 text-white backdrop-blur-md shadow-[0_6px_18px_rgba(65,3,8,0.28)]'
+                    }`
               }
             >
               {securityConfig.faceIdEnabled ? (
-                <IOS27ScanFace className="w-4 h-4 shrink-0" />
+                <IOS27ScanFace className="w-9 h-9 sm:w-10 sm:h-10 shrink-0" />
               ) : securityConfig.touchIdEnabled ? (
-                <IOS27Fingerprint className="w-4 h-4 shrink-0" />
+                <IOS27Fingerprint className="w-9 h-9 sm:w-10 sm:h-10 shrink-0" />
               ) : (
-                <IOS27Lock className="w-4 h-4 shrink-0" />
+                <IOS27Lock className="w-6 h-6 shrink-0" />
               )}
-              <span>Log In</span>
             </button>
 
             {(hasAnyBiometric || isGuestMode) && (
@@ -1438,10 +1371,22 @@ export function LoginScreen() {
                         : 'text-white/85 hover:text-white'
                     }`}
                   >
-                    <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 shrink-0" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" className="w-4 h-4 shrink-0" aria-hidden="true">
                       <path
-                        fill={isLight ? '#48484A' : '#FFFFFF'}
-                        d="M21.35 11.1h-9.17v2.73h6.51c-.33 3.81-3.5 5.44-6.5 5.44C8.36 19.27 5 16.25 5 12c0-4.1 3.2-7.27 7.2-7.27 3.09 0 4.9 1.97 4.9 1.97L19 4.72S16.56 2 12.1 2C6.42 2 2.03 6.8 2.03 12c0 5.05 4.13 10 10.22 10 5.35 0 9.25-3.67 9.25-9.09 0-1.15-.15-1.81-.15-1.81Z"
+                        fill="#4285F4"
+                        d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
+                      />
+                      <path
+                        fill="#34A853"
+                        d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
+                      />
+                      <path
+                        fill="#FBBC05"
+                        d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
+                      />
+                      <path
+                        fill="#EA4335"
+                        d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
                       />
                     </svg>
                     <span>{signingInGoogle ? 'Menghubungkan...' : 'Masuk dengan Google'}</span>
@@ -1456,279 +1401,158 @@ export function LoginScreen() {
         </footer>
       </div>
 
-      {/* Floating Frosted Glass Object Editor Panel (visible when Edit Mode is ON) */}
-      {isEditMode && (
-        <div
-          className="fixed bottom-[max(1rem,calc(env(safe-area-inset-bottom,0px)+0.5rem))] left-1/2 -translate-x-1/2 z-40 w-[calc(100%-24px)] max-w-[366px] rounded-[24px] bg-[#140407]/82 backdrop-blur-2xl border border-white/25 p-3.5 shadow-[0_20px_50px_rgba(0,0,0,0.45)] space-y-3 ios-sheet-enter"
-          role="region"
-          aria-label="Editor Posisi dan Ukuran Objek"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              <p className="text-[12px] font-bold text-white leading-tight">
-                Edit Objek Halaman Login
-              </p>
-              <p className="text-[10px] text-white/70 mt-0.5">
-                Geser objek langsung di layar atau atur ukuran
-              </p>
-            </div>
-            <div className="flex items-center gap-1.5 shrink-0">
-              <button
-                type="button"
-                onClick={handleResetLayout}
-                aria-label="Reset posisi dan ukuran"
-                title="Reset ke bawaan"
-                className="w-8 h-8 rounded-full bg-white/12 hover:bg-white/22 text-white flex items-center justify-center transition-all active:scale-90 cursor-pointer"
-              >
-                <IOS27RotateCcw className="w-3.5 h-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setIsEditMode(false)}
-                className="h-8 px-3 rounded-full bg-white text-[#B8111B] text-[11px] font-bold flex items-center gap-1 transition-all active:scale-95 cursor-pointer"
-              >
-                <IOS27Check className="w-3.5 h-3.5" />
-                <span>Simpan</span>
-              </button>
-            </div>
-          </div>
+      {/* Full-screen Device-Native Passcode / PIN Screen */}
+      {authPopup === 'pin' && (() => {
+        const pinVariant =
+          devicePlatform === 'ios'
+            ? 'ios27'
+            : devicePlatform === 'android'
+              ? 'android'
+              : 'desktop';
 
-          {/* Target Object Selector */}
-          <div className="grid grid-cols-3 gap-1.5 p-1 rounded-full bg-white/10">
-            {(
-              [
-                { id: 'mascot', label: 'Karakter' },
-                { id: 'copy', label: 'Teks' },
-                { id: 'arch', label: 'Lengkung' },
-              ] as const
-            ).map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setSelectedTarget(item.id)}
-                className={`py-1.5 rounded-full text-[11px] font-semibold transition-all cursor-pointer ${
-                  selectedTarget === item.id
-                    ? 'bg-white text-[#B8111B] shadow-sm'
-                    : 'text-white/80 hover:text-white'
-                }`}
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
+        const deviceSurfaceStyle =
+          devicePlatform === 'android'
+            ? {
+                backgroundColor: deviceIsLight ? '#F4F6FA' : '#0E1015',
+              }
+            : {
+                background: deviceIsLight
+                  ? 'linear-gradient(180deg, rgba(242,242,247,0.9) 0%, rgba(232,233,240,0.92) 100%)'
+                  : 'linear-gradient(180deg, rgba(20,20,24,0.88) 0%, rgba(10,10,13,0.94) 100%)',
+                backdropFilter: 'blur(48px) saturate(180%)',
+                WebkitBackdropFilter: 'blur(48px) saturate(180%)',
+              };
 
-          {/* Zoom Slider + Fine Controls */}
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between text-[10.5px] text-white/80 font-medium">
-              <span>Ukuran (Zoom)</span>
-              <span className="tabular-nums font-bold text-white">
-                {Math.round(stageLayout[selectedTarget].scale * 100)}% · X:{stageLayout[selectedTarget].x} Y:{stageLayout[selectedTarget].y}
-              </span>
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                aria-label="Perkecil objek"
-                onClick={() =>
-                  updateTargetTransform(selectedTarget, {
-                    scale: stageLayout[selectedTarget].scale - 0.06,
-                  })
-                }
-                className="w-7 h-7 rounded-full bg-white/14 hover:bg-white/24 text-white text-sm font-bold flex items-center justify-center shrink-0 cursor-pointer active:scale-90"
-              >
-                -
-              </button>
-              <input
-                type="range"
-                aria-label="Atur skala objek"
-                min={SCALE_BOUNDS[selectedTarget].min}
-                max={SCALE_BOUNDS[selectedTarget].max}
-                step={0.02}
-                value={stageLayout[selectedTarget].scale}
-                onChange={(e) =>
-                  updateTargetTransform(selectedTarget, { scale: Number(e.target.value) })
-                }
-                className="w-full accent-white cursor-pointer"
-              />
-              <button
-                type="button"
-                aria-label="Perbesar objek"
-                onClick={() =>
-                  updateTargetTransform(selectedTarget, {
-                    scale: stageLayout[selectedTarget].scale + 0.06,
-                  })
-                }
-                className="w-7 h-7 rounded-full bg-white/14 hover:bg-white/24 text-white flex items-center justify-center shrink-0 cursor-pointer active:scale-90"
-              >
-                <IOS27Plus className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Full-screen Passcode / PIN Entry Page */}
-      {authPopup === 'pin' && (
-        <div
-          className={`fixed inset-0 z-[75] h-dvh flex flex-col overflow-y-auto overscroll-contain ios-page-enter pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] ${
-            isLight
-              ? 'text-[#1C1C1E]'
-              : 'text-[#F5F5F7]'
-          }`}
-          style={{
-            background: isLight
-              ? 'linear-gradient(160deg, rgba(255,255,255,0.92) 0%, rgba(236,236,240,0.9) 52%, rgba(215,215,222,0.92) 100%)'
-              : 'linear-gradient(160deg, rgba(39,39,43,0.92) 0%, rgba(20,20,23,0.93) 48%, rgba(7,7,9,0.95) 82%, rgba(0,0,0,0.97) 100%)',
-            backdropFilter: 'blur(40px) saturate(160%)',
-            WebkitBackdropFilter: 'blur(40px) saturate(160%)',
-          }}
-          role="dialog"
-          aria-modal="true"
-          aria-label="Halaman Masukkan PIN"
-        >
-          {/* Subtle monochrome radial depth behind frosted glass */}
+        return (
           <div
-            aria-hidden="true"
-            className="pointer-events-none fixed inset-0 overflow-hidden"
+            className={`fixed inset-0 z-[75] h-dvh flex flex-col overflow-y-auto overscroll-contain ios-page-enter pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] ${
+              deviceIsLight ? 'text-[#1C1C1E]' : 'text-[#F5F5F7]'
+            }`}
+            style={deviceSurfaceStyle}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Halaman Masukkan Kode Sandi"
           >
-            <div
-              className="absolute top-[-16%] left-1/2 -translate-x-1/2 w-[clamp(300px,78vw,640px)] h-[clamp(220px,42dvh,420px)] rounded-full blur-[110px]"
-              style={{
-                background: isLight
-                  ? 'radial-gradient(circle, rgba(255, 255, 255, 0.85) 0%, transparent 72%)'
-                  : 'radial-gradient(circle, rgba(255, 255, 255, 0.12) 0%, transparent 72%)',
-              }}
-            />
-            <div
-              className="absolute bottom-[-18%] right-[-10%] w-[clamp(260px,62vw,520px)] h-[clamp(200px,40dvh,380px)] rounded-full blur-[110px]"
-              style={{
-                background: isLight
-                  ? 'radial-gradient(circle, rgba(0, 0, 0, 0.08) 0%, transparent 74%)'
-                  : 'radial-gradient(circle, rgba(160, 160, 170, 0.1) 0%, transparent 74%)',
-              }}
-            />
-          </div>
-
-          {/* Responsive top bar */}
-          <div className="relative z-10 w-full max-w-[460px] md:max-w-[720px] mx-auto px-1 sm:px-2 pt-2 sm:pt-3 pb-1 flex items-center justify-between shrink-0">
-            <button
-              type="button"
-              onClick={() => setAuthPopup('none')}
-              aria-label="Kembali ke halaman login"
-              className={`inline-flex items-center gap-1 h-9 pl-2.5 pr-3.5 rounded-full text-[13px] font-medium transition-all active:scale-95 cursor-pointer backdrop-blur-2xl touch-manipulation ${
-                isLight
-                  ? 'bg-black/[0.06] hover:bg-black/[0.1] text-[#1C1C1E]'
-                  : 'bg-white/[0.1] hover:bg-white/[0.16] text-white/92'
-              }`}
-            >
-              <IOS27ArrowLeft className="w-4 h-4" />
-              <span>Kembali</span>
-            </button>
-          </div>
-
-          {/* Centered device-adaptive PIN layout (full-bleed on phones, refined glass panel on tablet/desktop, side-by-side on short landscape) */}
-          <div className="relative z-10 flex-1 w-full flex items-center justify-center py-[clamp(8px,2.2dvh,28px)]">
-            <div
-              className={`w-full max-w-[400px] sm:max-w-[420px] [@media(max-height:540px)]:max-w-[660px] px-3 sm:px-8 [@media(max-height:540px)]:px-6 py-[clamp(8px,2.4dvh,24px)] sm:py-9 [@media(max-height:540px)]:py-5 flex flex-col [@media(max-height:540px)]:flex-row items-center justify-center gap-[clamp(16px,3.2dvh,30px)] [@media(max-height:540px)]:gap-8 sm:rounded-[32px] transition-colors ${
-                isLight
-                  ? 'sm:bg-white/48 sm:shadow-[0_24px_64px_rgba(0,0,0,0.08)] sm:backdrop-blur-3xl'
-                  : 'sm:bg-white/[0.05] sm:shadow-[0_24px_64px_rgba(0,0,0,0.48)] sm:backdrop-blur-3xl'
-              }`}
-            >
-              {/* Lock icon + title */}
-              <div className="flex flex-col items-center text-center gap-[clamp(8px,1.6dvh,14px)] [@media(max-height:540px)]:max-w-[220px] shrink-0">
-                <div
-                  className={`w-[clamp(46px,6.4dvh,58px)] h-[clamp(46px,6.4dvh,58px)] rounded-[22.5%] flex items-center justify-center backdrop-blur-2xl ${
-                    pinError
-                      ? 'bg-[#FF3B30]/18 text-[#FF3B30]'
-                      : isLight
-                        ? 'bg-white/75 text-[#1C1C1E] shadow-[0_6px_20px_rgba(0,0,0,0.08)]'
-                        : 'bg-white/[0.11] text-[#F5F5F7] shadow-[0_6px_20px_rgba(0,0,0,0.3)]'
-                  }`}
-                >
-                  <IOS27Lock className="w-[clamp(20px,2.7dvh,24px)] h-[clamp(20px,2.7dvh,24px)]" />
-                </div>
-
-                <div className="space-y-1">
-                  <h2 className="text-[clamp(19px,2.6vw,23px)] font-semibold tracking-tight leading-tight">
-                    Masukkan Kode Sandi
-                  </h2>
-                  <p
-                    className={`text-[clamp(12px,1.8vw,13.5px)] leading-relaxed min-h-[18px] transition-colors max-w-[260px] mx-auto ${
-                      pinMessage
-                        ? isLight
-                          ? 'text-[#C9151E] font-medium'
-                          : 'text-[#FF6961] font-medium'
-                        : isLight
-                          ? 'text-[#6E6E73]'
-                          : 'text-white/60'
+            {/* Full-bleed Device Lock Screen Layout */}
+            <div className="relative z-10 flex-1 w-full flex flex-col items-center justify-center py-[clamp(12px,3dvh,32px)]">
+              <div className="w-full max-w-[360px] [@media(max-height:540px)]:max-w-[620px] flex flex-col [@media(max-height:540px)]:flex-row items-center justify-center gap-[clamp(18px,3.4dvh,32px)] [@media(max-height:540px)]:gap-8">
+                {/* Native Bare Lock Icon + Prompt */}
+                <div className="flex flex-col items-center text-center gap-[clamp(10px,1.8dvh,16px)] [@media(max-height:540px)]:max-w-[220px] shrink-0">
+                  <IOS27Lock
+                    className={`w-[clamp(24px,3.4dvh,30px)] h-[clamp(24px,3.4dvh,30px)] transition-colors ${
+                      pinError
+                        ? 'text-[#FF3B30] ios-shake'
+                        : deviceIsLight
+                          ? 'text-[#1C1C1E]'
+                          : 'text-white'
                     }`}
-                  >
-                    {pinMessage
-                      ? pinMessage
-                      : usingTempPin
-                        ? `PIN sementara pratinjau: ${TEMP_PREVIEW_PIN}`
-                        : 'Masukkan 6 digit kunci sandi Anda'}
-                  </p>
-                </div>
-              </div>
+                  />
 
-              {/* Passcode Dots + Glass Keypad */}
-              <div className="w-full max-w-[300px] [@media(max-height:540px)]:max-w-[250px]">
-                <PinKeypad
-                  variant="ios27"
-                  value={pinInput}
-                  length={6}
-                  error={pinError}
-                  lightSurface={isLight}
-                  onChange={(next) => {
-                    setPinError(false);
-                    setPinMessage('');
-                    setPinInput(next);
-                  }}
-                  leftAction={
-                    hasAnyBiometric ? (
+                  <div className="space-y-1">
+                    <h2 className="text-[clamp(19px,4.6vw,22px)] font-semibold tracking-tight leading-tight">
+                      Masukkan Kode Sandi
+                    </h2>
+                    <p
+                      className={`text-[clamp(12px,3vw,13.5px)] leading-relaxed min-h-[18px] transition-colors max-w-[270px] mx-auto ${
+                        pinMessage
+                          ? deviceIsLight
+                            ? 'text-[#C9151E] font-medium'
+                            : 'text-[#FF6961] font-medium'
+                          : deviceIsLight
+                            ? 'text-[#6E6E73]'
+                            : 'text-white/62'
+                      }`}
+                    >
+                      {pinMessage
+                        ? pinMessage
+                        : usingTempPin
+                          ? `PIN sementara pratinjau: ${TEMP_PREVIEW_PIN}`
+                          : 'Masukkan 6 digit kode sandi Anda'}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Passcode Dots + Device Keypad */}
+                <div className="w-full max-w-[300px] [@media(max-height:540px)]:max-w-[250px] flex flex-col items-center gap-3">
+                  <PinKeypad
+                    variant={pinVariant}
+                    value={pinInput}
+                    length={6}
+                    error={pinError}
+                    lightSurface={deviceIsLight}
+                    onChange={(next) => {
+                      setPinError(false);
+                      setPinMessage('');
+                      setPinInput(next);
+                    }}
+                    leftAction={
+                      hasAnyBiometric ? (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            openBiometricPopup(securityConfig.faceIdEnabled ? 'face' : 'touch')
+                          }
+                          aria-label={
+                            securityConfig.faceIdEnabled ? 'Gunakan Face ID' : 'Gunakan Touch ID'
+                          }
+                          className={`min-w-[44px] min-h-[44px] w-12 h-12 rounded-full flex items-center justify-center transition-all active:scale-90 cursor-pointer touch-manipulation ${
+                            deviceIsLight
+                              ? 'text-[#1C1C1E] hover:bg-black/[0.06]'
+                              : 'text-white/90 hover:bg-white/[0.1]'
+                          }`}
+                        >
+                          {securityConfig.faceIdEnabled ? (
+                            <IOS27ScanFace className="w-6 h-6" />
+                          ) : (
+                            <IOS27Fingerprint className="w-6 h-6" />
+                          )}
+                        </button>
+                      ) : null
+                    }
+                    rightEmptyAction={
                       <button
                         type="button"
-                        onClick={() =>
-                          openBiometricPopup(securityConfig.faceIdEnabled ? 'face' : 'touch')
-                        }
-                        aria-label={
-                          securityConfig.faceIdEnabled ? 'Gunakan Face ID' : 'Gunakan Touch ID'
-                        }
-                        className={`w-12 h-12 rounded-full flex items-center justify-center transition-all active:scale-90 cursor-pointer touch-manipulation ${
-                          isLight
-                            ? 'text-[#1C1C1E] hover:bg-black/[0.06]'
-                            : 'text-white/90 hover:bg-white/[0.1]'
+                        onClick={() => setAuthPopup('none')}
+                        className={`min-w-[44px] min-h-[44px] px-2.5 py-1.5 rounded-full text-[clamp(13.5px,2.2vw,15px)] font-medium tracking-tight transition-all active:scale-90 cursor-pointer touch-manipulation whitespace-nowrap ${
+                          deviceIsLight
+                            ? 'text-[#1C1C1E]/82 hover:bg-black/[0.06]'
+                            : 'text-white/85 hover:bg-white/[0.1]'
                         }`}
                       >
-                        {securityConfig.faceIdEnabled ? (
-                          <IOS27ScanFace className="w-6 h-6" />
-                        ) : (
-                          <IOS27Fingerprint className="w-6 h-6" />
-                        )}
+                        Batal
                       </button>
-                    ) : null
-                  }
-                  rightEmptyAction={
+                    }
+                  />
+
+                  {pinInput.length > 0 && (
                     <button
                       type="button"
                       onClick={() => setAuthPopup('none')}
-                      className={`px-2.5 py-1.5 rounded-full text-[clamp(13px,2vw,15px)] font-medium tracking-tight transition-all active:scale-90 cursor-pointer touch-manipulation whitespace-nowrap ${
-                        isLight
-                          ? 'text-[#1C1C1E]/80 hover:bg-black/[0.06]'
-                          : 'text-white/82 hover:bg-white/[0.1]'
+                      className={`min-h-[44px] px-4 text-[13px] font-medium transition-colors cursor-pointer touch-manipulation ${
+                        deviceIsLight
+                          ? 'text-[#6E6E73] hover:text-[#1C1C1E]'
+                          : 'text-white/65 hover:text-white'
                       }`}
                     >
                       Batal
                     </button>
-                  }
-                />
+                  )}
+
+                  {devicePlatform === 'desktop' && pinInput.length === 0 && (
+                    <p
+                      className={`text-[11.5px] pt-1 text-center ${
+                        deviceIsLight ? 'text-[#6E6E73]' : 'text-white/50'
+                      }`}
+                    >
+                      Ketik angka di keyboard · Esc untuk batal
+                    </p>
+                  )}
+                </div>
               </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* Centered Biometric Verification Popup Overlay (In-App Face ID / Touch ID — Never Auto-Unlocks) */}
       {(authPopup === 'face' || authPopup === 'touch') && (() => {

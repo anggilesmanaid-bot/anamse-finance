@@ -161,7 +161,7 @@ export function ImportStatementPanel() {
             {fileName || 'Unggah File Mutasi Bank'}
           </p>
           <p className="text-[11.5px] text-[#8E8E93] mt-0.5">
-            Mendukung format <strong>CSV, TSV, Excel (.xlsx / .xls)</strong> dari BCA, Mandiri, BRI, BNI, Jago, SeaBank, atau template Arta.
+            Mendukung format <strong>CSV, TSV, Excel (.xlsx / .xls)</strong> dari BCA, Mandiri, BRI, BNI, Jago, SeaBank, atau template Anamsel.
           </p>
         </div>
         <div className="flex items-center justify-center gap-2 flex-wrap pt-1">

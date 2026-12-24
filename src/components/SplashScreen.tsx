@@ -4,7 +4,7 @@ interface SplashScreenProps {
   onFinish: () => void;
 }
 
-const VIDEO_SRC = '/assets/aistudio/anamsel_splash_dark.mp4';
+const VIDEO_SRC = '/assets/aistudio/anamsel_splash_dark.mp4?v=2';
 const FALLBACK_LOGO_SRC = '/assets/aistudio/logo_anamsel_transparent.png';
 
 export function SplashScreen({ onFinish }: SplashScreenProps) {

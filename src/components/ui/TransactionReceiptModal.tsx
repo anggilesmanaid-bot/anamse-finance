@@ -41,7 +41,7 @@ function buildReceiptText(
   fmt: (val: number) => string
 ): string {
   const lines: string[] = [
-    receipt.kind === 'konversi' ? 'BUKTI KONVERSI ARTA' : 'BUKTI TRANSAKSI ARTA',
+    receipt.kind === 'konversi' ? 'BUKTI KONVERSI ANAMSEL' : 'BUKTI TRANSAKSI ANAMSEL',
     `Status       : Berhasil`,
     `No. Referensi: ${receipt.referenceNo}`,
     `Waktu        : ${receipt.timestampText}`,
@@ -216,7 +216,7 @@ function downloadReceiptPNG(
   ctx.textAlign = 'center';
   ctx.fillStyle = textMuted;
   ctx.font = '500 14px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-  ctx.fillText('Resi digital tercatat di Arta Keuangan', width / 2, height - 64);
+  ctx.fillText('Resi digital tercatat di Anamsel Keuangan', width / 2, height - 64);
 
   const link = document.createElement('a');
   link.href = canvas.toDataURL('image/png');
@@ -309,7 +309,7 @@ export function TransactionReceiptModal({
         {/* Top Bar */}
         <div className="flex items-center justify-between px-5 pt-4 pb-2 shrink-0">
           <span className="text-xs font-medium text-[#8E8E93] tracking-tight">
-            Arta · Bukti Transaksi
+            Anamsel · Bukti Transaksi
           </span>
           <button
             type="button"

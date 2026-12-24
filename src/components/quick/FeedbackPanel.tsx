@@ -32,7 +32,7 @@ export function FeedbackPanel() {
       <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
         <div>
           <span className="block text-xs font-medium text-[#A1A1A6] mb-2">
-            Seberapa nyaman Anda menggunakan Arta?
+            Seberapa nyaman Anda menggunakan Anamsel?
           </span>
           <div className="flex items-center gap-2">
             {[1, 2, 3, 4, 5].map((star) => (

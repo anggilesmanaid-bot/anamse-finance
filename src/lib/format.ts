@@ -296,7 +296,7 @@ export function exportTransactionsCSV(transactions: TransactionItem[], filename?
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = filename || `arta-mutasi-${todayISO()}.csv`;
+  a.download = filename || `anamsel-mutasi-${todayISO()}.csv`;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
@@ -309,7 +309,7 @@ export function exportBackupJSON(payload: ArtaBackupPayload): void {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `arta-backup-${todayISO()}.json`;
+  a.download = `anamsel-backup-${todayISO()}.json`;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);

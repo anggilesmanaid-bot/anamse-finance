@@ -38,8 +38,6 @@ const QUICK_MENUS: {
   quickMenu?: QuickMenuKey;
   subView?: ProfileSubView;
 }[] = [
-  { key: 'kalender', icon: 'kalender', label: 'Kalender', desc: 'Arus kas & tempo', quickMenu: 'kalender' },
-  { key: 'split_bill', icon: 'split_bill', label: 'Split Bill', desc: 'Bagi tagihan', quickMenu: 'split_bill' },
   { key: 'kategori', icon: 'kategori', label: 'Kategori', desc: 'Atur pos', quickMenu: 'kategori' },
   { key: 'aset_fisik', icon: 'aset_fisik', label: 'Aset Fisik', desc: 'Emas & properti', subView: 'aset_fisik' },
   { key: 'hutang_piutang', icon: 'hutang_piutang', label: 'Hutang Piutang', desc: 'Kewajiban & cicilan', subView: 'kewajiban' },
@@ -348,7 +346,7 @@ export function HomeView() {
           <div
             className="w-full shrink-0 snap-center snap-always relative overflow-hidden rounded-[22px] border border-white/20 px-4 py-5 sm:px-6 sm:py-6 min-h-[178px] sm:min-h-[196px] flex flex-col justify-between"
             style={{
-              background: getBankCardBackground('', 'Arta', accentHex),
+              background: getBankCardBackground('', 'Anamsel', accentHex),
             }}
           >
             <div
@@ -862,7 +860,7 @@ export function HomeView() {
         <div className="flex items-center justify-between mb-2.5">
           <h2 className="text-base font-semibold tracking-tight text-[#F5F5F7]">Menu Lainnya</h2>
         </div>
-        <div className="grid grid-cols-3 sm:grid-cols-6 gap-x-2 gap-y-3 sm:gap-x-3">
+        <div className="grid grid-cols-4 gap-x-2 gap-y-3 sm:gap-x-3">
           {QUICK_MENUS.map((item) => (
             <button
               key={item.key}

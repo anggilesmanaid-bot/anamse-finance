@@ -16,14 +16,14 @@ import { KesehatanPanel } from './quick/KesehatanPanel';
 import { KalkulatorPanel } from './quick/KalkulatorPanel';
 
 const META: Record<QuickMenuKey, { title: string; subtitle: string }> = {
-  panduan: { title: 'Panduan', subtitle: 'Ringkasan cara kerja fitur dan rumus keuangan Arta.' },
+  panduan: { title: 'Panduan', subtitle: 'Ringkasan cara kerja fitur dan rumus keuangan Anamsel.' },
   kategori: { title: 'Kategori', subtitle: 'Atur kategori pemasukan dan pengeluaran sesuai kebutuhan.' },
   anggota: { title: 'Anggota', subtitle: 'Kelola anggota keluarga atau dompet bersama.' },
   otomatis: { title: 'Transaksi Otomatis', subtitle: 'Jadwalkan pemasukan dan pengeluaran rutin Anda.' },
   hutang_piutang: { title: 'Hutang Piutang', subtitle: 'Pantau pinjaman aktif, jatuh tempo, dan pelunasan.' },
   anggaran: { title: 'Anggaran & Target', subtitle: 'Atur batas belanja bulanan dan pantau target tabungan Anda.' },
   personalisasi: { title: 'Personalisasi', subtitle: 'Sesuaikan mode tampilan, mata uang, dan tampilan angka.' },
-  feedback: { title: 'Feedback', subtitle: 'Kirim saran atau laporan untuk meningkatkan Arta.' },
+  feedback: { title: 'Feedback', subtitle: 'Kirim saran atau laporan untuk meningkatkan Anamsel.' },
   target_tabungan: { title: 'Anggaran & Target', subtitle: 'Pantau progres impian finansial dan estimasi setoran bulanan.' },
   impor_mutasi: { title: 'Impor Mutasi Bank', subtitle: 'Unggah file CSV atau Excel dari bank untuk impor otomatis.' },
   kalender: { title: 'Kalender Arus Kas', subtitle: 'Pantau transaksi, jadwal rutin, dan jatuh tempo dalam satu kalender.' },

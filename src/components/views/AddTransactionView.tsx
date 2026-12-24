@@ -252,7 +252,7 @@ export function AddTransactionModal() {
   const buildRefNo = () => {
     const stamp = todayISO().replace(/-/g, '');
     const code = Math.floor(1000 + Math.random() * 9000);
-    return `ARTA-${stamp}-${code}`;
+    return `ANAMSEL-${stamp}-${code}`;
   };
 
   const buildTimestampText = () => {

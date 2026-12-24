@@ -936,7 +936,7 @@ export function ProfileView() {
     setSaving(true);
     try {
       await updatePreferences({
-        displayName: displayName.trim() || 'Pengguna Arta',
+        displayName: displayName.trim() || 'Pengguna Anamsel',
         monthlyTarget: Math.max(0, Number(monthlyTarget) || 0),
         photoURL: photoURL.trim(),
         phoneNumber: phoneNumber.trim(),
@@ -1191,7 +1191,7 @@ export function ProfileView() {
                   return;
                 }
                 const suffix = mutasiMonth === 'all' ? todayISO() : mutasiMonth;
-                exportTransactionsCSV(filteredMutasi, `arta-mutasi-${suffix}.csv`);
+                exportTransactionsCSV(filteredMutasi, `anamsel-mutasi-${suffix}.csv`);
                 showToast('Mutasi berhasil diunduh', 'success');
               }}
               className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl accent-bg text-white text-xs sm:text-sm font-medium transition-colors cursor-pointer whitespace-nowrap"
@@ -1265,7 +1265,7 @@ export function ProfileView() {
                     return;
                   }
                   const suffix = mutasiMonth === 'all' ? todayISO() : mutasiMonth;
-                  exportTransactionsCSV(filteredMutasi, `arta-mutasi-${suffix}.csv`);
+                  exportTransactionsCSV(filteredMutasi, `anamsel-mutasi-${suffix}.csv`);
                   showToast('Mutasi CSV berhasil diunduh', 'success');
                 }}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#0088FF]/15 hover:bg-[#0088FF]/25 text-[#0088FF] text-xs font-semibold transition-colors cursor-pointer shrink-0"

@@ -232,7 +232,7 @@ const createDefaultProfile = (ownerId: string, name?: string | null, email?: str
   }
   return {
     ownerId,
-    displayName: (name?.trim() || 'Pengguna Arta').slice(0, FIELD_LIMITS.displayName),
+    displayName: (name?.trim() || 'Pengguna Anamsel').slice(0, FIELD_LIMITS.displayName),
     email: email ? email.slice(0, FIELD_LIMITS.email) : undefined,
     accentColor: useLogoRed ? 'red' : ((cached.accentColor as AccentColor) || 'red'),
     themeMode: cached.themeMode === 'light' ? 'light' : 'dark',
@@ -339,7 +339,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     root.classList.toggle('light', profile.themeMode === 'light');
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) {
-      metaTheme.setAttribute('content', profile.themeMode === 'light' ? '#FFFFFF' : '#000000');
+      metaTheme.setAttribute('content', profile.themeMode === 'light' ? '#F3F3F6' : '#1B1B1F');
     }
     writeCachedPrefs({
       accentColor: profile.accentColor,
@@ -399,7 +399,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
           markLogoRedMigrated();
           setProfile({
             ownerId: uid,
-            displayName: String(d.displayName || user?.displayName || 'Pengguna Arta'),
+            displayName: String(d.displayName || user?.displayName || 'Pengguna Anamsel'),
             email: typeof d.email === 'string' ? d.email : user?.email || undefined,
             phoneNumber: typeof d.phoneNumber === 'string' ? d.phoneNumber : undefined,
             photoURL: typeof d.photoURL === 'string' ? d.photoURL : undefined,
@@ -640,7 +640,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
         ...profile,
         ...patch,
         themeMode: (patch.themeMode ?? profile.themeMode) === 'light' ? 'light' : 'dark',
-        displayName: (patch.displayName ?? profile.displayName).trim().slice(0, FIELD_LIMITS.displayName) || 'Pengguna Arta',
+        displayName: (patch.displayName ?? profile.displayName).trim().slice(0, FIELD_LIMITS.displayName) || 'Pengguna Anamsel',
         email: patch.email !== undefined ? patch.email.trim().slice(0, FIELD_LIMITS.email) : profile.email,
         phoneNumber: patch.phoneNumber !== undefined ? patch.phoneNumber.trim().slice(0, FIELD_LIMITS.phoneNumber) : profile.phoneNumber,
         photoURL: patch.photoURL !== undefined ? patch.photoURL.trim().slice(0, FIELD_LIMITS.photoURL) : profile.photoURL,

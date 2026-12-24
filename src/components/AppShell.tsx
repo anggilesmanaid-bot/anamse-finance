@@ -272,38 +272,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   </span>
                 )}
               </button>
-              {isGuestMode ? (
-                <button
-                  type="button"
-                  onClick={() => void signInGoogle()}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl accent-bg text-white text-xs sm:text-sm font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0"
-                >
-                  <LogIn className="w-3.5 h-3.5 shrink-0" />
-                  <span>Masuk</span>
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('profil')}
-                  aria-label={profile.displayName || 'Profil'}
-                  title={profile.displayName || 'Profil'}
-                  className={`w-8 h-8 sm:w-9 sm:h-9 rounded-full overflow-hidden p-0 transition-transform duration-200 cursor-pointer shrink-0 active:scale-[0.94] hover:brightness-105 ${
-                    !notificationsOpen && activeTab === 'profil'
-                      ? 'ring-2 ring-[#FF3B30] ring-offset-1 ring-offset-transparent'
-                      : 'ring-1 ring-black/10 dark:ring-white/15'
-                  }`}
-                >
-                  <img
-                    src={photoSrc}
-                    alt={profile.displayName || 'Profil'}
-                    referrerPolicy="no-referrer"
-                    onError={(e) => {
-                      (e.currentTarget as HTMLImageElement).src = AVATAR_FALLBACK;
-                    }}
-                    className="w-full h-full object-cover bg-[#2C2C2E]"
-                  />
-                </button>
-              )}
             </div>
           </div>
         </header>
