@@ -841,98 +841,131 @@ button,
   transition-timing-function: var(--ios-spring);
 }
 
-/* Splash Screen — Centered Left-to-Right Ribbon Trace (4s) on Pure White */
+/* Splash Screen — Pure Black OLED + Seamless Red Ribbon Video + White Wordmark */
 .splash-surface {
-  background-color: #FFFFFF;
+  background-color: #000000;
   background-image: none;
 }
 
-@keyframes splashFoldSweep1 {
-  0% { transform: translateX(0px); }
-  100% { transform: translateX(152px); }
-}
-
-@keyframes splashFoldSweep2 {
-  0% { transform: translateX(0px); }
-  100% { transform: translateX(190px); }
-}
-
-@keyframes splashFoldSweep3 {
-  0% { transform: translateX(0px); }
-  100% { transform: translateX(196px); }
-}
-
-@keyframes splashFoldSweep4 {
-  0% { transform: translateX(0px); }
-  100% { transform: translateX(260px); }
-}
-
-.splash-fold-1 {
-  animation: splashFoldSweep1 0.58s cubic-bezier(0.32, 0.0, 0.24, 1) 0s forwards;
-  will-change: transform;
-}
-
-.splash-fold-2 {
-  animation: splashFoldSweep2 0.64s cubic-bezier(0.32, 0.0, 0.24, 1) 0.32s forwards;
-  will-change: transform;
-}
-
-.splash-fold-3 {
-  animation: splashFoldSweep3 0.60s cubic-bezier(0.32, 0.0, 0.24, 1) 0.78s forwards;
-  will-change: transform;
-}
-
-.splash-fold-4 {
-  animation: splashFoldSweep4 0.86s cubic-bezier(0.32, 0.0, 0.24, 1) 1.12s forwards;
-  will-change: transform;
-}
-
-@keyframes splashLtrSheen {
+/* Subtle floating micro-lift and grounded breathing settle on the centered mark */
+@keyframes splashLogoStage {
   0% {
-    transform: translateX(0) skewX(-18deg);
-    opacity: 0;
+    transform: scale(0.955) translateY(3px);
   }
-  20% {
-    opacity: 0.85;
-  }
-  80% {
-    opacity: 0.48;
+  65% {
+    transform: scale(1.012) translateY(-1px);
   }
   100% {
-    transform: translateX(410px) skewX(-18deg);
-    opacity: 0;
+    transform: scale(1) translateY(0);
   }
 }
 
-.splash-ltr-sheen {
+.splash-logo-stage {
+  animation: splashLogoStage 2.2s cubic-bezier(0.22, 1, 0.36, 1) 0.08s both;
+  will-change: transform;
+}
+
+/* Soft contact shadow grounding the completed 3D ribbon */
+@keyframes splashGroundShadow {
+  0% {
+    opacity: 0;
+    transform: scaleX(0.42);
+  }
+  55% {
+    opacity: 0.72;
+    transform: scaleX(0.94);
+  }
+  100% {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+}
+
+.splash-ground-shadow {
+  background: radial-gradient(
+    ellipse at center,
+    rgba(130, 12, 20, 0.16) 0%,
+    rgba(28, 28, 30, 0.07) 42%,
+    rgba(255, 255, 255, 0) 74%
+  );
+  filter: blur(6px);
   opacity: 0;
-  animation: splashLtrSheen 0.78s cubic-bezier(0.22, 1, 0.36, 1) 2.18s forwards;
+  animation: splashGroundShadow 1.85s cubic-bezier(0.22, 1, 0.36, 1) 0.42s forwards;
+  will-change: transform, opacity;
 }
 
-/* Zoomed-in ANAMSEL FINANCE wordmark springing forward smoothly */
-@keyframes splashWordmarkZoom {
+/* Refined ANAMSEL wordmark lift */
+@keyframes splashWordmarkLift {
   0% {
     opacity: 0;
-    transform: scale(0.68) translateY(10px);
-    filter: blur(4px);
-  }
-  50% {
-    opacity: 1;
-    transform: scale(1.03) translateY(0);
-    filter: blur(0);
+    transform: translateY(10px) scale(0.96);
   }
   100% {
     opacity: 1;
-    transform: scale(1.08) translateY(0);
-    filter: blur(0);
+    transform: translateY(0) scale(1);
   }
 }
 
-.splash-wordmark-zoom {
+.splash-wordmark-lift {
   opacity: 0;
   transform-origin: center top;
-  animation: splashWordmarkZoom 1.25s cubic-bezier(0.22, 1, 0.36, 1) 1.55s forwards;
+  animation: splashWordmarkLift 0.78s cubic-bezier(0.22, 1, 0.36, 1) 1.62s forwards;
   will-change: transform, opacity;
+}
+
+/* Delicate crimson divider expanding symmetrically from center */
+@keyframes splashHairlineExpand {
+  0% {
+    opacity: 0;
+    transform: scaleX(0);
+  }
+  100% {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+}
+
+.splash-hairline {
+  opacity: 0;
+  transform-origin: center;
+  animation: splashHairlineExpand 0.65s cubic-bezier(0.22, 1, 0.36, 1) 1.88s forwards;
+  will-change: transform, opacity;
+}
+
+/* Subtitle tracking settle for an executive fintech finish */
+@keyframes splashSubtitleSettle {
+  0% {
+    opacity: 0;
+    letter-spacing: 0.6em;
+    padding-left: 0.6em;
+    transform: translateY(6px);
+  }
+  100% {
+    opacity: 1;
+    letter-spacing: 0.44em;
+    padding-left: 0.44em;
+    transform: translateY(0);
+  }
+}
+
+.splash-subtitle {
+  opacity: 0;
+  letter-spacing: 0.44em;
+  padding-left: 0.44em;
+  animation: splashSubtitleSettle 0.78s cubic-bezier(0.22, 1, 0.36, 1) 1.98s forwards;
+  will-change: opacity, transform, letter-spacing;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .splash-logo-stage,
+  .splash-ground-shadow,
+  .splash-wordmark-lift,
+  .splash-hairline,
+  .splash-subtitle {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
 }
 
 @keyframes biometricScanBeam {

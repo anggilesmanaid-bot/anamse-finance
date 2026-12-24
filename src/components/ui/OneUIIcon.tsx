@@ -74,6 +74,10 @@ const ONE_UI_GRADIENTS: Record<OneUIAppIconName, [string, string]> = {
   seed: ['#A78BFA', '#6D28D9'],
   target_tabungan: ['#34D399', '#0D9488'],
   impor_mutasi: ['#38BDF8', '#059669'],
+  kalender: ['#FF5E54', '#D70015'],
+  split_bill: ['#5E5CE6', '#3634A3'],
+  kesehatan: ['#30D158', '#0A84FF'],
+  kalkulator: ['#FF9F0A', '#FF6B00'],
 };
 
 export function OneUIAppIcon({
@@ -328,6 +332,57 @@ export function OneUIAppIcon({
               strokeLinejoin="round"
               fill="none"
             />
+          </>
+        );
+      case 'kalender':
+        return (
+          <>
+            <rect x="12" y="14" width="24" height="22" rx="4" fill="#FFFFFF" />
+            <rect x="17" y="11" width="3" height="6" rx="1.5" fill="#FFFFFF" />
+            <rect x="28" y="11" width="3" height="6" rx="1.5" fill="#FFFFFF" />
+            <rect x="16" y="23" width="5" height="4" rx="1" fill={to} />
+            <rect x="23" y="23" width="5" height="4" rx="1" fill={to} opacity="0.45" />
+            <rect x="16" y="29" width="5" height="4" rx="1" fill={to} opacity="0.45" />
+            <rect x="23" y="29" width="5" height="4" rx="1" fill={to} />
+          </>
+        );
+      case 'split_bill':
+        return (
+          <>
+            <rect x="14" y="11" width="20" height="26" rx="4" fill="#FFFFFF" />
+            <circle cx="20" cy="20" r="2.2" fill={to} />
+            <circle cx="28" cy="28" r="2.2" fill={to} />
+            <path d="M29 18 19 30" stroke={to} strokeWidth="2.8" strokeLinecap="round" />
+          </>
+        );
+      case 'kesehatan':
+        return (
+          <>
+            <path
+              d="M24 37.5s-11.5-7-14.2-14.2C8 18.2 11.1 13 16.4 13c3 0 5.7 1.5 7.6 3.9 1.9-2.4 4.6-3.9 7.6-3.9 5.3 0 8.4 5.2 6.6 10.3C35.5 30.5 24 37.5 24 37.5Z"
+              fill="#FFFFFF"
+            />
+            <path
+              d="M14.5 24.5h4l2.2-4.6 3.4 8.8 2.4-5.2h7"
+              stroke={to}
+              strokeWidth="2.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              fill="none"
+            />
+          </>
+        );
+      case 'kalkulator':
+        return (
+          <>
+            <rect x="13" y="10" width="22" height="28" rx="4.5" fill="#FFFFFF" />
+            <rect x="17" y="14" width="14" height="6" rx="2" fill={to} />
+            <circle cx="19" cy="24.5" r="2" fill={to} opacity="0.6" />
+            <circle cx="24" cy="24.5" r="2" fill={to} opacity="0.6" />
+            <circle cx="29" cy="24.5" r="2" fill={to} />
+            <circle cx="19" cy="30" r="2" fill={to} opacity="0.6" />
+            <circle cx="24" cy="30" r="2" fill={to} opacity="0.6" />
+            <circle cx="29" cy="30" r="2" fill={to} />
           </>
         );
     }

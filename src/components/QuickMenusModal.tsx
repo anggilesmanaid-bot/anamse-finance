@@ -10,6 +10,10 @@ import { AnggaranPanel } from './quick/AnggaranPanel';
 import { PersonalisasiPanel } from './quick/PersonalisasiPanel';
 import { FeedbackPanel } from './quick/FeedbackPanel';
 import { ImportStatementPanel } from './quick/ImportStatementPanel';
+import { KalenderPanel } from './quick/KalenderPanel';
+import { SplitBillPanel } from './quick/SplitBillPanel';
+import { KesehatanPanel } from './quick/KesehatanPanel';
+import { KalkulatorPanel } from './quick/KalkulatorPanel';
 
 const META: Record<QuickMenuKey, { title: string; subtitle: string }> = {
   panduan: { title: 'Panduan', subtitle: 'Ringkasan cara kerja fitur dan rumus keuangan Arta.' },
@@ -22,6 +26,10 @@ const META: Record<QuickMenuKey, { title: string; subtitle: string }> = {
   feedback: { title: 'Feedback', subtitle: 'Kirim saran atau laporan untuk meningkatkan Arta.' },
   target_tabungan: { title: 'Anggaran & Target', subtitle: 'Pantau progres impian finansial dan estimasi setoran bulanan.' },
   impor_mutasi: { title: 'Impor Mutasi Bank', subtitle: 'Unggah file CSV atau Excel dari bank untuk impor otomatis.' },
+  kalender: { title: 'Kalender Arus Kas', subtitle: 'Pantau transaksi, jadwal rutin, dan jatuh tempo dalam satu kalender.' },
+  split_bill: { title: 'Split Bill', subtitle: 'Bagi tagihan ke teman dan catat otomatis sebagai piutang aktif.' },
+  kesehatan: { title: 'Skor Kesehatan Keuangan', subtitle: 'Analisis otomatis rasio tabungan, dana darurat, dan beban kewajiban Anda.' },
+  kalkulator: { title: 'Kalkulator Keuangan', subtitle: 'Simulasi cicilan/KPR, target nabung bulanan, dan perhitungan zakat.' },
 };
 
 export function QuickMenusModal() {
@@ -49,6 +57,10 @@ export function QuickMenusModal() {
       {activeQuickMenu === 'personalisasi' && <PersonalisasiPanel />}
       {activeQuickMenu === 'feedback' && <FeedbackPanel />}
       {activeQuickMenu === 'impor_mutasi' && <ImportStatementPanel />}
+      {activeQuickMenu === 'kalender' && <KalenderPanel />}
+      {activeQuickMenu === 'split_bill' && <SplitBillPanel />}
+      {activeQuickMenu === 'kesehatan' && <KesehatanPanel />}
+      {activeQuickMenu === 'kalkulator' && <KalkulatorPanel />}
     </Modal>
   );
 }

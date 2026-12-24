@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Bell,
   BookOpen,
+  FileText,
   HardDrive,
   MessageSquareHeart,
   Palette,
@@ -50,6 +51,7 @@ import { useFinance } from '../../context/FinanceContext';
 import {
   advanceDueDateByMonths,
   buildDueDateFromDayMonth,
+  currentMonthISO,
   exportBackupJSON,
   exportTransactionsCSV,
   formatCurrency,
@@ -62,6 +64,7 @@ import {
   sanitizeIdSegment,
   todayISO,
 } from '../../lib/format';
+import { exportMonthlyReportPDF } from '../../lib/monthlyReport';
 import {
   ACCOUNT_COLORS,
   FIELD_LIMITS,
@@ -281,6 +284,7 @@ export function ProfileView() {
     budgets,
     goals,
     netWorth,
+    totalAset,
     totalAsetFisik,
     totalKewajiban,
     totalPiutang,
@@ -954,6 +958,27 @@ export function ProfileView() {
     showToast('Mutasi CSV berhasil diunduh', 'success');
   };
 
+  const handleExportPDF = (targetMonth?: string) => {
+    const monthISO = targetMonth && targetMonth !== 'all' ? targetMonth : currentMonthISO();
+    const ok = exportMonthlyReportPDF({
+      monthISO,
+      currency: profile.currency,
+      displayName: user?.displayName || profile.displayName || 'Pengguna ANAMSEL',
+      accounts,
+      debts,
+      goals,
+      transactions,
+      netWorth,
+      totalAset,
+      totalKewajiban,
+    });
+    if (ok) {
+      showToast(`Membuka pratinjau PDF (${formatMonthLong(monthISO)})`, 'success');
+    } else {
+      showToast('Gagal menyiapkan laporan PDF', 'error');
+    }
+  };
+
   const handleDownloadFullBackup = () => {
     const payload: ArtaBackupPayload = {
       version: 1,
@@ -1148,22 +1173,33 @@ export function ProfileView() {
             <IOS27ArrowLeft className="w-4 h-4 text-[#0088FF]" />
           </button>
 
-          <button
-            type="button"
-            onClick={() => {
-              if (filteredMutasi.length === 0) {
-                showToast('Tidak ada mutasi sesuai filter untuk diunduh', 'info');
-                return;
-              }
-              const suffix = mutasiMonth === 'all' ? todayISO() : mutasiMonth;
-              exportTransactionsCSV(filteredMutasi, `arta-mutasi-${suffix}.csv`);
-              showToast('Mutasi berhasil diunduh', 'success');
-            }}
-            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl accent-bg text-white text-xs sm:text-sm font-medium transition-colors cursor-pointer whitespace-nowrap"
-          >
-            <IOS27Download className="w-4 h-4 shrink-0" />
-            <span>Download Mutasi</span>
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => handleExportPDF(mutasiMonth)}
+              className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#1C1C1E] hover:bg-[#2C2C2E] border border-white/[0.1] text-[#F5F5F7] text-xs sm:text-sm font-medium transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <FileText className="w-4 h-4 shrink-0 text-[#FF453A]" />
+              <span>Laporan PDF</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                if (filteredMutasi.length === 0) {
+                  showToast('Tidak ada mutasi sesuai filter untuk diunduh', 'info');
+                  return;
+                }
+                const suffix = mutasiMonth === 'all' ? todayISO() : mutasiMonth;
+                exportTransactionsCSV(filteredMutasi, `arta-mutasi-${suffix}.csv`);
+                showToast('Mutasi berhasil diunduh', 'success');
+              }}
+              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl accent-bg text-white text-xs sm:text-sm font-medium transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <IOS27Download className="w-4 h-4 shrink-0" />
+              <span>Download Mutasi</span>
+            </button>
+          </div>
         </div>
 
         {/* Ringkasan Penyimpanan */}
@@ -1378,6 +1414,15 @@ export function ProfileView() {
               <span>Semua Mutasi (CSV)</span>
             </button>
           </div>
+
+          <button
+            type="button"
+            onClick={() => handleExportPDF(mutasiMonth)}
+            className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#FF453A]/12 hover:bg-[#FF453A]/20 border border-[#FF453A]/25 text-[#FF6961] text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
+          >
+            <FileText className="w-4 h-4 shrink-0" />
+            <span>Cetak / Simpan Laporan Bulanan (PDF)</span>
+          </button>
 
           <button
             type="button"

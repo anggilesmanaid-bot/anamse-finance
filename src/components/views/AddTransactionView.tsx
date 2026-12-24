@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { Star, X } from 'lucide-react';
 import {
   IOS27ArrowDownRight,
   IOS27ArrowLeftRight,
@@ -18,6 +19,12 @@ import {
   TransactionReceiptModal,
   type TransactionReceiptData,
 } from '../ui/TransactionReceiptModal';
+import {
+  addQuickTemplate,
+  loadQuickTemplates,
+  removeQuickTemplate,
+  type QuickTransactionTemplate,
+} from '../../lib/quickTemplates';
 
 const CURRENCY_DENOMINATIONS: Record<CurrencyCode, number[]> = {
   IDR: [2000, 5000, 10000, 20000, 50000, 100000],
@@ -65,6 +72,7 @@ function getAccountTypeLabel(acc: FinanceAccount): string {
 
 export function AddTransactionModal() {
   const {
+    user,
     categories,
     accounts,
     members,
@@ -75,6 +83,8 @@ export function AddTransactionModal() {
     closeAddTxModal,
     saveTransaction,
     convertAccountCash,
+    transferBetweenAccounts,
+    showToast,
   } = useFinance();
 
   const [mode, setMode] = useState<AddTransactionMode>(addTxInitialMode);
@@ -88,11 +98,21 @@ export function AddTransactionModal() {
   const [submitting, setSubmitting] = useState(false);
   const [receipt, setReceipt] = useState<TransactionReceiptData | null>(null);
 
-  // Konversi Rekening <-> Tunai state
+  // Transfer / Konversi state
+  const [transferSubMode, setTransferSubMode] = useState<'antar_akun' | 'tunai'>('antar_akun');
+  const [sourceTransferId, setSourceTransferId] = useState('');
+  const [targetTransferId, setTargetTransferId] = useState('');
+  const [transferAdminFee, setTransferAdminFee] = useState('0');
+  const [transferNote, setTransferNote] = useState('');
   const [convertDirection, setConvertDirection] = useState<'to_cash' | 'to_bank'>('to_cash');
   const [bankAccountId, setBankAccountId] = useState('');
   const [cashAccountId, setCashAccountId] = useState('');
   const [convertAmount, setConvertAmount] = useState('');
+  const [templates, setTemplates] = useState<QuickTransactionTemplate[]>([]);
+
+  useEffect(() => {
+    setTemplates(loadQuickTemplates(user?.uid));
+  }, [user?.uid, addTxModalOpen]);
 
   useEffect(() => {
     if (addTxModalOpen) {
@@ -165,6 +185,13 @@ export function AddTransactionModal() {
   const selectedCash =
     cashAccounts.find((a) => a.id === cashAccountId) || cashAccounts[0] || null;
 
+  const selectedTransferSource =
+    liquidAccounts.find((a) => a.id === sourceTransferId) || liquidAccounts[0] || null;
+  const selectedTransferTarget =
+    liquidAccounts.find((a) => a.id === targetTransferId && a.id !== selectedTransferSource?.id) ||
+    liquidAccounts.find((a) => a.id !== selectedTransferSource?.id) ||
+    null;
+
   const fmt = (val: number) =>
     formatCurrency(val, profile.currency, {
       hidden: profile.hideBalances,
@@ -179,6 +206,47 @@ export function AddTransactionModal() {
   const handleAddQuickConvert = (val: number) => {
     const current = Number(convertAmount) || 0;
     setConvertAmount(String(current + val));
+  };
+
+  const modeTemplates = useMemo(
+    () => templates.filter((t) => t.type === txType),
+    [templates, txType]
+  );
+
+  const handleApplyTemplate = (tpl: QuickTransactionTemplate) => {
+    setAmount(String(tpl.amount));
+    setTitle(tpl.title);
+    setCategoryName(tpl.categoryName);
+    if (tpl.accountId) setSelectedAccountId(tpl.accountId);
+    setNote(tpl.note || '');
+    showToast(`Template "${tpl.label}" diterapkan`, 'info');
+  };
+
+  const handleSaveAsTemplate = () => {
+    const num = Number(amount) || 0;
+    const trimmed = title.trim();
+    if (!trimmed || num <= 0) {
+      showToast('Isi judul & nominal dulu untuk disimpan sebagai favorit', 'info');
+      return;
+    }
+    const updated = addQuickTemplate(
+      {
+        label: trimmed,
+        type: txType,
+        title: trimmed,
+        amount: num,
+        categoryName: selectedCat || 'Lainnya',
+        accountId: isAutoCreditCardSelected ? AUTO_CREDIT_CARD_ACCOUNT_ID : selectedAccObj?.id || '',
+        note: note.trim(),
+      },
+      user?.uid
+    );
+    setTemplates(updated);
+    showToast(`"${trimmed}" disimpan ke template favorit`, 'success');
+  };
+
+  const handleDeleteTemplate = (id: string) => {
+    setTemplates(removeQuickTemplate(id, user?.uid));
   };
 
   const buildRefNo = () => {
@@ -318,16 +386,67 @@ export function AddTransactionModal() {
     }
   };
 
+  const parsedAdminFee = Math.max(0, Number(transferAdminFee) || 0);
+  const insufficientForTransfer =
+    Boolean(selectedTransferSource) &&
+    parsedConvertAmount + parsedAdminFee > (selectedTransferSource?.balance ?? 0);
+
+  const handleSubmitTransfer = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedTransferSource || !selectedTransferTarget || parsedConvertAmount <= 0) return;
+    setSubmitting(true);
+    try {
+      const ok = await transferBetweenAccounts({
+        sourceAccountId: selectedTransferSource.id,
+        targetAccountId: selectedTransferTarget.id,
+        amount: parsedConvertAmount,
+        adminFee: parsedAdminFee,
+        date,
+        note: transferNote,
+      });
+      if (ok) {
+        const nextTargetBalance = selectedTransferTarget.balance + parsedConvertAmount;
+        setConvertAmount('');
+        setTransferAdminFee('0');
+        setTransferNote('');
+        closeAddTxModal();
+        setReceipt({
+          kind: 'konversi',
+          referenceNo: buildRefNo(),
+          timestampText: buildTimestampText(),
+          title:
+            parsedAdminFee > 0
+              ? `Transfer (Biaya Admin ${fmt(parsedAdminFee)})`
+              : 'Transfer Antar Rekening / E-Wallet',
+          amount: parsedConvertAmount,
+          convertDirection: 'to_bank',
+          sourceAccountName: selectedTransferSource.name,
+          targetAccountName: selectedTransferTarget.name,
+          dateISO: date,
+          note: transferNote.trim() || undefined,
+          updatedAccountLabel: `Saldo ${selectedTransferTarget.name}`,
+          updatedAccountBalance: nextTargetBalance,
+        });
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   const modalTitle =
     mode === 'konversi'
-      ? 'Konversi Rekening ↔ Tunai'
+      ? transferSubMode === 'antar_akun'
+        ? 'Transfer Antar Rekening'
+        : 'Konversi Rekening ↔ Tunai'
       : mode === 'pemasukan'
         ? 'Tambah Pemasukan'
         : 'Tambah Pengeluaran';
 
   const modalSubtitle =
     mode === 'konversi'
-      ? 'Pindahkan saldo antara rekening bank dan uang tunai'
+      ? transferSubMode === 'antar_akun'
+        ? 'Pindahkan saldo antar bank, tabungan, atau top-up e-wallet'
+        : 'Pindahkan saldo antara rekening bank dan uang tunai'
       : 'Catat transaksi keuangan Anda dengan cepat';
 
   return (
@@ -387,12 +506,228 @@ export function AddTransactionModal() {
             }`}
           >
             <IOS27ArrowLeftRight className="w-4 h-4 text-[#0088FF] shrink-0" />
-            <span>Konversi</span>
+            <span>Transfer</span>
           </button>
         </div>
 
         {mode === 'konversi' ? (
-          <form key="form-konversi" onSubmit={(e) => void handleSubmitConvert(e)} className="space-y-4 ios-animate-in">
+          <div key="form-transfer-wrap" className="space-y-4 ios-animate-in">
+            {/* Sub-mode Toggle: Antar Rekening / E-Wallet vs Tunai */}
+            <div className="grid grid-cols-2 gap-1 p-1 rounded-2xl bg-[#242426] border border-white/[0.06]">
+              <button
+                type="button"
+                onClick={() => setTransferSubMode('antar_akun')}
+                className={`py-2 px-2 rounded-xl text-[11px] sm:text-xs font-semibold transition-colors cursor-pointer ${
+                  transferSubMode === 'antar_akun'
+                    ? 'bg-[#0088FF] text-white'
+                    : 'text-[#8E8E93] hover:text-[#F5F5F7]'
+                }`}
+              >
+                Antar Bank / E-Wallet
+              </button>
+              <button
+                type="button"
+                onClick={() => setTransferSubMode('tunai')}
+                className={`py-2 px-2 rounded-xl text-[11px] sm:text-xs font-semibold transition-colors cursor-pointer ${
+                  transferSubMode === 'tunai'
+                    ? 'bg-[#248A3D] text-white'
+                    : 'text-[#8E8E93] hover:text-[#F5F5F7]'
+                }`}
+              >
+                Rekening ↔ Tunai
+              </button>
+            </div>
+
+            {transferSubMode === 'antar_akun' ? (
+              <form key="form-antar-akun" onSubmit={(e) => void handleSubmitTransfer(e)} className="space-y-4">
+                <div className="rounded-2xl bg-[#242426] p-4 space-y-3 border border-white/[0.06]">
+                  <label htmlFor="trf-amount" className="block text-xs font-medium text-[#A1A1A6]">
+                    Nominal Transfer (IDR)
+                  </label>
+                  <div className="flex items-baseline gap-2 border-b border-white/[0.08] pb-2.5">
+                    <CurrencyInput
+                      id="trf-amount"
+                      min={1}
+                      required
+                      value={convertAmount}
+                      onValueChange={setConvertAmount}
+                      placeholder="Rp. 0"
+                      className="w-full bg-transparent text-2xl sm:text-3xl font-semibold tracking-tight text-[#F5F5F7] placeholder:text-[#8E8E93] tabular-nums focus:outline-none"
+                    />
+                  </div>
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    {QUICK_CONVERT_AMOUNTS.map((val) => (
+                      <button
+                        key={val}
+                        type="button"
+                        onClick={() => handleAddQuickConvert(val)}
+                        className="px-2.5 py-1 rounded-lg bg-white/[0.08] hover:bg-white/[0.15] text-[11px] font-medium text-[#F5F5F7] tabular-nums transition-colors cursor-pointer"
+                      >
+                        +{val >= 1000000 ? `${val / 1000000}jt` : `${val / 1000}rb`}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Source & Target Selectors with Swap */}
+                <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr] items-end gap-2.5">
+                  <div>
+                    <label htmlFor="trf-src" className="block text-xs font-medium text-[#A1A1A6] mb-1.5">
+                      Dari Rekening / E-Wallet
+                    </label>
+                    <select
+                      id="trf-src"
+                      value={selectedTransferSource?.id || ''}
+                      onChange={(e) => setSourceTransferId(e.target.value)}
+                      className="apple-input w-full rounded-xl px-3.5 py-2.5 text-sm"
+                    >
+                      {liquidAccounts.length === 0 && <option value="">Belum ada rekening</option>}
+                      {liquidAccounts.map((acc) => (
+                        <option key={acc.id} value={acc.id} className="bg-[#1C1C1E]">
+                          {acc.name} ({fmt(acc.balance)})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!selectedTransferSource || !selectedTransferTarget) return;
+                      setSourceTransferId(selectedTransferTarget.id);
+                      setTargetTransferId(selectedTransferSource.id);
+                    }}
+                    aria-label="Tukar rekening sumber dan tujuan"
+                    title="Tukar rekening"
+                    className="hidden sm:flex w-9 h-9 rounded-full bg-white/[0.08] hover:bg-white/[0.15] text-[#F5F5F7] items-center justify-center transition-colors cursor-pointer shrink-0 mb-0.5"
+                  >
+                    <IOS27ArrowLeftRight className="w-4 h-4" />
+                  </button>
+
+                  <div>
+                    <label htmlFor="trf-dst" className="block text-xs font-medium text-[#A1A1A6] mb-1.5">
+                      Ke Rekening / E-Wallet
+                    </label>
+                    <select
+                      id="trf-dst"
+                      value={selectedTransferTarget?.id || ''}
+                      onChange={(e) => setTargetTransferId(e.target.value)}
+                      className="apple-input w-full rounded-xl px-3.5 py-2.5 text-sm"
+                    >
+                      {liquidAccounts.filter((a) => a.id !== selectedTransferSource?.id).length === 0 && (
+                        <option value="">Tambah rekening ke-2 dulu</option>
+                      )}
+                      {liquidAccounts
+                        .filter((a) => a.id !== selectedTransferSource?.id)
+                        .map((acc) => (
+                          <option key={acc.id} value={acc.id} className="bg-[#1C1C1E]">
+                            {acc.name} ({fmt(acc.balance)})
+                          </option>
+                        ))}
+                    </select>
+                  </div>
+                </div>
+
+                {/* Admin Fee & Note */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label htmlFor="trf-fee" className="block text-xs font-medium text-[#A1A1A6] mb-1.5">
+                      Biaya Admin (opsional)
+                    </label>
+                    <CurrencyInput
+                      id="trf-fee"
+                      min={0}
+                      value={transferAdminFee}
+                      onValueChange={setTransferAdminFee}
+                      placeholder="Rp. 0"
+                      className="apple-input w-full rounded-xl px-3.5 py-2.5 text-sm tabular-nums"
+                    />
+                    <div className="flex items-center gap-1.5 mt-1.5">
+                      {[0, 2500, 6500].map((fee) => (
+                        <button
+                          key={fee}
+                          type="button"
+                          onClick={() => setTransferAdminFee(String(fee))}
+                          className={`px-2 py-0.5 rounded-md text-[10px] font-medium cursor-pointer transition-colors ${
+                            parsedAdminFee === fee
+                              ? 'bg-[#0088FF] text-white'
+                              : 'bg-white/[0.08] text-[#A1A1A6] hover:text-[#F5F5F7]'
+                          }`}
+                        >
+                          {fee === 0 ? 'Gratis' : `Rp ${fee.toLocaleString('id-ID')}`}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <label htmlFor="trf-note" className="block text-xs font-medium text-[#A1A1A6] mb-1.5">
+                      Catatan (opsional)
+                    </label>
+                    <input
+                      id="trf-note"
+                      type="text"
+                      maxLength={FIELD_LIMITS.note}
+                      value={transferNote}
+                      onChange={(e) => setTransferNote(e.target.value)}
+                      placeholder="Mis. Top-up GoPay / BI-FAST"
+                      className="apple-input w-full rounded-xl px-3.5 py-2.5 text-sm"
+                    />
+                  </div>
+                </div>
+
+                {/* Live Transfer Preview */}
+                {selectedTransferSource && selectedTransferTarget && (
+                  <div className="rounded-2xl bg-[#242426] border border-white/[0.06] p-3.5 space-y-2 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[#8E8E93]">{selectedTransferSource.name}</span>
+                      <span className="tabular-nums font-medium text-[#F5F5F7]">
+                        {fmt(selectedTransferSource.balance)} →{' '}
+                        <span className="text-[#FF453A]">
+                          {fmt(Math.max(0, selectedTransferSource.balance - parsedConvertAmount - parsedAdminFee))}
+                        </span>
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[#8E8E93]">{selectedTransferTarget.name}</span>
+                      <span className="tabular-nums font-medium text-[#F5F5F7]">
+                        {fmt(selectedTransferTarget.balance)} →{' '}
+                        <span className="text-[#30D158]">
+                          {fmt(selectedTransferTarget.balance + parsedConvertAmount)}
+                        </span>
+                      </span>
+                    </div>
+                    {parsedAdminFee > 0 && (
+                      <p className="text-[11px] text-[#FF9F0A] pt-1 border-t border-white/[0.06]">
+                        Biaya admin {fmt(parsedAdminFee)} otomatis dicatat sebagai pengeluaran.
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                {insufficientForTransfer && (
+                  <div className="rounded-xl bg-[#FF453A]/15 border border-[#FF453A]/25 px-3.5 py-2.5 text-xs text-[#FF453A]">
+                    Saldo {selectedTransferSource?.name} tidak mencukupi untuk nominal + biaya admin.
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={
+                    submitting ||
+                    !selectedTransferSource ||
+                    !selectedTransferTarget ||
+                    parsedConvertAmount <= 0 ||
+                    insufficientForTransfer
+                  }
+                  className="w-full h-11 rounded-2xl accent-bg text-white text-sm font-semibold flex items-center justify-center gap-2 transition-all active:scale-[0.99] cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+                >
+                  <IOS27ArrowLeftRight className="w-4 h-4" />
+                  <span>{submitting ? 'Memproses...' : 'Transfer Sekarang'}</span>
+                </button>
+              </form>
+            ) : (
+          <form key="form-konversi" onSubmit={(e) => void handleSubmitConvert(e)} className="space-y-4">
             {/* Direction Toggle */}
             <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-1.5 sm:gap-2 rounded-2xl bg-[#242426] p-1.5 sm:p-2 border border-white/[0.06]">
               <button
@@ -597,8 +932,52 @@ export function AddTransactionModal() {
               </span>
             </button>
           </form>
+            )}
+          </div>
         ) : (
           <form key="form-transaksi" onSubmit={(e) => void handleSubmitTransaction(e)} className="space-y-4 ios-animate-in">
+            {/* Favorite 1-tap Templates */}
+            {modeTemplates.length > 0 && (
+              <div className="space-y-1.5">
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#A1A1A6]">
+                  <Star className="w-3 h-3 text-[#FF9F0A]" />
+                  Template Cepat (ketuk untuk isi otomatis)
+                </span>
+                <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
+                  {modeTemplates.map((tpl) => (
+                    <div
+                      key={tpl.id}
+                      className="inline-flex items-center rounded-xl bg-[#242426] border border-white/[0.08] overflow-hidden shrink-0"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => handleApplyTemplate(tpl)}
+                        className="px-3 py-1.5 text-left hover:bg-white/[0.06] transition-colors cursor-pointer"
+                      >
+                        <p className="text-xs font-medium text-[#F5F5F7] leading-tight whitespace-nowrap">
+                          {tpl.label}
+                        </p>
+                        <p className="text-[10.5px] text-[#8E8E93] tabular-nums leading-tight mt-0.5 whitespace-nowrap">
+                          {formatCurrency(tpl.amount, profile.currency, {
+                            hidden: profile.hideBalances,
+                            compact: true,
+                          })}
+                        </p>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteTemplate(tpl.id)}
+                        aria-label={`Hapus template ${tpl.label}`}
+                        className="px-1.5 py-2 text-[#8E8E93] hover:text-[#FF453A] hover:bg-white/[0.04] transition-colors cursor-pointer"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {/* Amount Card */}
             <div className="rounded-2xl bg-[#242426] p-4 space-y-3 border border-white/[0.06]">
               <label htmlFor="tx-amount" className="block text-xs font-medium text-[#A1A1A6]">
@@ -827,14 +1206,25 @@ export function AddTransactionModal() {
               )
             )}
 
-            <button
-              type="submit"
-              disabled={submitting}
-              className="w-full h-11 rounded-2xl accent-bg text-white text-sm font-semibold flex items-center justify-center gap-2 transition-all active:scale-[0.99] cursor-pointer disabled:opacity-50"
-            >
-              <IOS27Check className="w-4 h-4" />
-              <span>{submitting ? 'Menyimpan...' : 'Simpan Transaksi'}</span>
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleSaveAsTemplate}
+                title="Simpan sebagai template cepat"
+                className="h-11 px-3.5 rounded-2xl bg-[#242426] hover:bg-[#2C2C2E] border border-white/[0.08] text-[#FF9F0A] text-xs font-semibold flex items-center justify-center gap-1.5 shrink-0 transition-colors cursor-pointer"
+              >
+                <Star className="w-4 h-4" />
+                <span className="hidden sm:inline">Favorit</span>
+              </button>
+              <button
+                type="submit"
+                disabled={submitting}
+                className="flex-1 h-11 rounded-2xl accent-bg text-white text-sm font-semibold flex items-center justify-center gap-2 transition-all active:scale-[0.99] cursor-pointer disabled:opacity-50"
+              >
+                <IOS27Check className="w-4 h-4" />
+                <span>{submitting ? 'Menyimpan...' : 'Simpan Transaksi'}</span>
+              </button>
+            </div>
           </form>
         )}
         </div>

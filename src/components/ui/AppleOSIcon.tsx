@@ -37,7 +37,11 @@ export type AppleOSIconName =
   | 'kewajiban'
   | 'penyimpanan'
   | 'ekspor'
-  | 'seed';
+  | 'seed'
+  | 'kalender'
+  | 'split_bill'
+  | 'kesehatan'
+  | 'kalkulator';
 
 const APPLEOS_GRADIENTS: Record<AppleOSIconName, [string, string]> = {
   panduan: ['#FFB340', '#FF6B00'],      // Apple Books / Tips Amber-Orange
@@ -57,6 +61,10 @@ const APPLEOS_GRADIENTS: Record<AppleOSIconName, [string, string]> = {
   seed: ['#CA72FF', '#7B32D0'],         // Apple Developer Royal Purple
   target_tabungan: ['#30D158', '#0D9488'], // Apple Savings Emerald-Teal
   impor_mutasi: ['#34C759', '#007AFF'],    // Apple Numbers/Import Green-Blue
+  kalender: ['#FF5E54', '#D70015'],        // Apple Calendar Red
+  split_bill: ['#5E5CE6', '#3634A3'],      // Apple Indigo Split
+  kesehatan: ['#30D158', '#0A84FF'],       // Apple Health Emerald-Blue
+  kalkulator: ['#FF9F0A', '#FF6B00'],      // Apple Calculator Amber-Orange
 };
 
 export function AppleOSAppIcon({
@@ -310,6 +318,63 @@ export function AppleOSAppIcon({
               strokeLinecap="round"
               strokeLinejoin="round"
             />
+          </svg>
+        );
+      case 'kalender':
+        return (
+          <svg viewBox="0 0 24 24" fill="none" className="w-full h-full">
+            <rect x="3.5" y="5" width="17" height="15.5" rx="3" fill="#FFFFFF" />
+            <path d="M3.5 8a3 3 0 0 1 3-3h11a3 3 0 0 1 3 3v2h-17V8Z" fill="#FFD1CE" />
+            <rect x="7" y="2.8" width="2.2" height="4.2" rx="1.1" fill="#FFFFFF" />
+            <rect x="14.8" y="2.8" width="2.2" height="4.2" rx="1.1" fill="#FFFFFF" />
+            <rect x="6.5" y="12.5" width="2.8" height="2.4" rx="0.7" fill={to} />
+            <rect x="10.6" y="12.5" width="2.8" height="2.4" rx="0.7" fill={to} opacity="0.45" />
+            <rect x="14.7" y="12.5" width="2.8" height="2.4" rx="0.7" fill={to} opacity="0.45" />
+            <rect x="6.5" y="16.2" width="2.8" height="2.4" rx="0.7" fill={to} opacity="0.45" />
+            <rect x="10.6" y="16.2" width="2.8" height="2.4" rx="0.7" fill={to} />
+          </svg>
+        );
+      case 'split_bill':
+        return (
+          <svg viewBox="0 0 24 24" fill="none" className="w-full h-full">
+            <path
+              d="M5 4h14a1 1 0 0 1 1 1v14.5l-2.4-1.5-2.4 1.5-2.4-1.5-2.4 1.5-2.4-1.5L4 19.5V5a1 1 0 0 1 1-1Z"
+              fill="#FFFFFF"
+            />
+            <circle cx="9.2" cy="9.5" r="1.5" fill={to} />
+            <circle cx="14.8" cy="13.5" r="1.5" fill={to} />
+            <path d="M15.3 8.2 8.7 14.8" stroke={to} strokeWidth="2" strokeLinecap="round" />
+          </svg>
+        );
+      case 'kesehatan':
+        return (
+          <svg viewBox="0 0 24 24" fill="none" className="w-full h-full">
+            <path
+              d="M12 20.2s-7.2-4.35-8.9-8.8C1.9 8.25 3.9 5 7.2 5c1.9 0 3.6.95 4.8 2.45C13.2 5.95 14.9 5 16.8 5c3.3 0 5.3 3.25 4.1 6.4-1.7 4.45-8.9 8.8-8.9 8.8Z"
+              fill="#FFFFFF"
+            />
+            <path
+              d="M6.2 12.2h2.4l1.4-2.8 2.1 5.4 1.5-3.2h4.2"
+              stroke={to}
+              strokeWidth="1.9"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        );
+      case 'kalkulator':
+        return (
+          <svg viewBox="0 0 24 24" fill="none" className="w-full h-full">
+            <rect x="4.5" y="3" width="15" height="18" rx="3" fill="#FFFFFF" />
+            <rect x="7" y="5.5" width="10" height="4" rx="1.2" fill={to} />
+            <circle cx="8.2" cy="12.5" r="1.2" fill={to} opacity="0.6" />
+            <circle cx="12" cy="12.5" r="1.2" fill={to} opacity="0.6" />
+            <circle cx="15.8" cy="12.5" r="1.2" fill={to} />
+            <circle cx="8.2" cy="16.2" r="1.2" fill={to} opacity="0.6" />
+            <circle cx="12" cy="16.2" r="1.2" fill={to} opacity="0.6" />
+            <rect x="14.6" y="15" width="2.4" height="3.8" rx="1.2" fill={to} />
+            <circle cx="8.2" cy="18.6" r="1.05" fill={to} opacity="0.45" />
+            <circle cx="12" cy="18.6" r="1.05" fill={to} opacity="0.45" />
           </svg>
         );
     }

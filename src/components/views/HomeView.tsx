@@ -3,6 +3,9 @@ import {
   Area,
   AreaChart,
   CartesianGrid,
+  Cell,
+  Pie,
+  PieChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -35,6 +38,8 @@ const QUICK_MENUS: {
   quickMenu?: QuickMenuKey;
   subView?: ProfileSubView;
 }[] = [
+  { key: 'kalender', icon: 'kalender', label: 'Kalender', desc: 'Arus kas & tempo', quickMenu: 'kalender' },
+  { key: 'split_bill', icon: 'split_bill', label: 'Split Bill', desc: 'Bagi tagihan', quickMenu: 'split_bill' },
   { key: 'kategori', icon: 'kategori', label: 'Kategori', desc: 'Atur pos', quickMenu: 'kategori' },
   { key: 'aset_fisik', icon: 'aset_fisik', label: 'Aset Fisik', desc: 'Emas & properti', subView: 'aset_fisik' },
   { key: 'hutang_piutang', icon: 'hutang_piutang', label: 'Hutang Piutang', desc: 'Kewajiban & cicilan', subView: 'kewajiban' },
@@ -99,6 +104,66 @@ export function HomeView() {
     });
 
   const trendData = useMemo(() => getTrendData(range), [getTrendData, range]);
+
+  const monthAnalytics = useMemo(() => {
+    const thisMonth = currentMonthISO();
+    const [yy, mm] = thisMonth.split('-').map(Number);
+    const prevDate = new Date(yy, mm - 2, 1);
+    const prevMonth = `${prevDate.getFullYear()}-${String(prevDate.getMonth() + 1).padStart(2, '0')}`;
+
+    let prevIncome = 0;
+    let prevExpense = 0;
+    const catTotals = new Map<string, number>();
+
+    for (const tx of transactions) {
+      const m = tx.date.slice(0, 7);
+      if (m === prevMonth) {
+        if (tx.type === 'pemasukan') prevIncome += tx.amount;
+        else prevExpense += tx.amount;
+      }
+      if (m === thisMonth && tx.type === 'pengeluaran') {
+        const key = tx.categoryName || 'Lainnya';
+        catTotals.set(key, (catTotals.get(key) || 0) + tx.amount);
+      }
+    }
+
+    const FALLBACK_COLORS = ['#FF453A', '#FF9F0A', '#0A84FF', '#30D158', '#BF5AF2', '#5AC8FA', '#FF375F'];
+    const totalExpenseThisMonth = Array.from(catTotals.values()).reduce((s, v) => s + v, 0);
+    const sorted = Array.from(catTotals.entries())
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 5)
+      .map(([name, value], idx) => {
+        const catObj = categories.find((c) => c.name === name);
+        return {
+          name,
+          value,
+          color: catObj?.color || FALLBACK_COLORS[idx % FALLBACK_COLORS.length],
+          pct: totalExpenseThisMonth > 0 ? Math.round((value / totalExpenseThisMonth) * 100) : 0,
+        };
+      });
+
+    const otherValue = totalExpenseThisMonth - sorted.reduce((s, x) => s + x.value, 0);
+    if (otherValue > 0) {
+      sorted.push({
+        name: 'Lainnya',
+        value: otherValue,
+        color: '#8E8E93',
+        pct: totalExpenseThisMonth > 0 ? Math.round((otherValue / totalExpenseThisMonth) * 100) : 0,
+      });
+    }
+
+    const pctDelta = (curr: number, prev: number): number | null => {
+      if (prev <= 0) return null;
+      return Math.round(((curr - prev) / prev) * 100);
+    };
+
+    return {
+      incomeDelta: pctDelta(monthlyIncome, prevIncome),
+      expenseDelta: pctDelta(monthlyExpense, prevExpense),
+      categoryBreakdown: sorted,
+      totalExpenseThisMonth,
+    };
+  }, [transactions, categories, monthlyIncome, monthlyExpense]);
 
   const assetSharePct =
     totalAset + totalKewajiban > 0
@@ -797,7 +862,7 @@ export function HomeView() {
         <div className="flex items-center justify-between mb-2.5">
           <h2 className="text-base font-semibold tracking-tight text-[#F5F5F7]">Menu Lainnya</h2>
         </div>
-        <div className="grid grid-cols-4 gap-x-2 gap-y-3 sm:gap-x-4">
+        <div className="grid grid-cols-3 sm:grid-cols-6 gap-x-2 gap-y-3 sm:gap-x-3">
           {QUICK_MENUS.map((item) => (
             <button
               key={item.key}
@@ -843,6 +908,15 @@ export function HomeView() {
                 <p className="text-[15px] sm:text-lg lg:text-xl font-semibold tracking-tight leading-snug text-[#30D158] tabular-nums mt-0.5 break-words">
                   {fmt(monthlyIncome, { showSign: true })}
                 </p>
+                {monthAnalytics.incomeDelta !== null && (
+                  <p
+                    className={`text-[10.5px] font-medium mt-0.5 tabular-nums ${
+                      monthAnalytics.incomeDelta >= 0 ? 'text-[#30D158]' : 'text-[#FF453A]'
+                    }`}
+                  >
+                    {monthAnalytics.incomeDelta >= 0 ? '↑' : '↓'} {Math.abs(monthAnalytics.incomeDelta)}% vs bulan lalu
+                  </p>
+                )}
               </div>
             </div>
 
@@ -860,6 +934,15 @@ export function HomeView() {
                 <p className="text-[15px] sm:text-lg lg:text-xl font-semibold tracking-tight leading-snug text-[#FF453A] tabular-nums mt-0.5 break-words">
                   {profile.hideBalances ? fmt(monthlyExpense) : `−${fmt(monthlyExpense)}`}
                 </p>
+                {monthAnalytics.expenseDelta !== null && (
+                  <p
+                    className={`text-[10.5px] font-medium mt-0.5 tabular-nums ${
+                      monthAnalytics.expenseDelta <= 0 ? 'text-[#30D158]' : 'text-[#FF453A]'
+                    }`}
+                  >
+                    {monthAnalytics.expenseDelta >= 0 ? '↑' : '↓'} {Math.abs(monthAnalytics.expenseDelta)}% vs bulan lalu
+                  </p>
+                )}
               </div>
             </div>
           </div>
@@ -1055,6 +1138,103 @@ export function HomeView() {
           )}
         </div>
       </section>
+
+      {/* 3b. Expense Category Donut Analytics */}
+      {monthAnalytics.categoryBreakdown.length > 0 && (
+        <section className="apple-card rounded-[24px] p-4 sm:p-6 space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h2 className="text-base font-semibold tracking-tight text-[#F5F5F7]">
+                Porsi Pengeluaran Bulan Ini
+              </h2>
+              <p className="text-xs text-[#8E8E93] mt-0.5">
+                {formatMonthLong(currentMonthISO())} · {monthAnalytics.categoryBreakdown.length} kategori terbesar
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => openQuickMenu('anggaran')}
+              className="text-xs font-medium text-[#0A84FF] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              Atur Anggaran
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-[190px_1fr] items-center gap-5">
+            <div className="relative h-[180px] w-full max-w-[190px] mx-auto">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={monthAnalytics.categoryBreakdown}
+                    dataKey="value"
+                    nameKey="name"
+                    cx="50%"
+                    cy="50%"
+                    innerRadius={56}
+                    outerRadius={80}
+                    paddingAngle={2.5}
+                    strokeWidth={0}
+                  >
+                    {monthAnalytics.categoryBreakdown.map((entry) => (
+                      <Cell key={entry.name} fill={entry.color} />
+                    ))}
+                  </Pie>
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: profile.themeMode === 'light' ? '#FFFFFF' : '#242426',
+                      border:
+                        profile.themeMode === 'light'
+                          ? '1px solid rgba(0,0,0,0.1)'
+                          : '1px solid rgba(255,255,255,0.12)',
+                      borderRadius: '12px',
+                      fontSize: '12px',
+                      color: profile.themeMode === 'light' ? '#1C1C1E' : '#F5F5F7',
+                    }}
+                    formatter={(value) => fmt(Number(value || 0), { forceFull: true })}
+                  />
+                </PieChart>
+              </ResponsiveContainer>
+              <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center px-3">
+                <span className="text-[10px] text-[#8E8E93]">Total</span>
+                <span className="text-[12.5px] font-bold text-[#F5F5F7] tabular-nums leading-tight truncate max-w-[96px]">
+                  {fmt(monthAnalytics.totalExpenseThisMonth)}
+                </span>
+              </div>
+            </div>
+
+            <div className="space-y-3 min-w-0">
+              {monthAnalytics.categoryBreakdown.map((item) => (
+                <div key={item.name} className="space-y-1">
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="inline-flex items-center gap-2 min-w-0 text-[#F5F5F7] font-medium">
+                      <span
+                        className="w-2.5 h-2.5 rounded-full shrink-0"
+                        style={{ backgroundColor: item.color }}
+                      />
+                      <span className="truncate">{item.name}</span>
+                    </span>
+                    <span className="shrink-0 tabular-nums text-[#A1A1A6]">
+                      <strong className="text-[#F5F5F7] font-semibold">
+                        {fmt(item.value)}
+                      </strong>{' '}
+                      · {item.pct}%
+                    </span>
+                  </div>
+                  <div className="h-1.5 rounded-full bg-white/[0.08] overflow-hidden">
+                    <div
+                      className="h-full rounded-full transition-all duration-500"
+                      style={{
+                        width: `${Math.max(3, item.pct)}%`,
+                        backgroundColor: item.color,
+                      }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* 4. Recent Transactions Peek */}
       <section className="apple-card rounded-[24px] overflow-hidden">

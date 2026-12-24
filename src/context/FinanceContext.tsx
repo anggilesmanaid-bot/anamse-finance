@@ -145,6 +145,14 @@ interface FinanceContextValue {
     cashAccountId?: string;
     amount: number;
   }) => Promise<boolean>;
+  transferBetweenAccounts: (payload: {
+    sourceAccountId: string;
+    targetAccountId: string;
+    amount: number;
+    adminFee?: number;
+    date?: string;
+    note?: string;
+  }) => Promise<boolean>;
   sellPhysicalAsset: (payload: {
     assetId: string;
     salePrice: number;
@@ -1339,6 +1347,118 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     [accounts, uid, showToast]
   );
 
+  const transferBetweenAccounts = useCallback(
+    async ({
+      sourceAccountId,
+      targetAccountId,
+      amount,
+      adminFee = 0,
+      date,
+      note,
+    }: {
+      sourceAccountId: string;
+      targetAccountId: string;
+      amount: number;
+      adminFee?: number;
+      date?: string;
+      note?: string;
+    }): Promise<boolean> => {
+      const cleanAmount = Math.max(0, Number(amount) || 0);
+      const cleanFee = Math.max(0, Number(adminFee) || 0);
+      if (cleanAmount <= 0) {
+        showToast('Masukkan nominal transfer yang valid', 'error');
+        return false;
+      }
+      if (!sourceAccountId || !targetAccountId || sourceAccountId === targetAccountId) {
+        showToast('Pilih rekening sumber dan tujuan yang berbeda', 'error');
+        return false;
+      }
+      const sourceAcc = accounts.find(
+        (a) => a.id === sourceAccountId && (a.kind === 'rekening' || a.kind === 'tabungan')
+      );
+      const targetAcc = accounts.find(
+        (a) => a.id === targetAccountId && (a.kind === 'rekening' || a.kind === 'tabungan')
+      );
+      if (!sourceAcc || !targetAcc) {
+        showToast('Rekening sumber atau tujuan tidak ditemukan', 'error');
+        return false;
+      }
+      const totalDebit = cleanAmount + cleanFee;
+      if (totalDebit > sourceAcc.balance) {
+        showToast(`Saldo ${sourceAcc.name} tidak mencukupi (termasuk biaya admin)`, 'error');
+        return false;
+      }
+
+      const nextSourceBalance = Math.max(0, sourceAcc.balance - totalDebit);
+      const nextTargetBalance = targetAcc.balance + cleanAmount;
+      const feeTxId = sanitizeIdSegment('tx');
+      const feeCategory =
+        categories.find((c) => c.type === 'pengeluaran' && /tagihan|admin|bank|lain/i.test(c.name))?.name ||
+        categories.find((c) => c.type === 'pengeluaran')?.name ||
+        'Lainnya';
+      const txDate = date || todayISO();
+      const feeTxPayload: Omit<TransactionItem, 'id' | 'ownerId'> | null =
+        cleanFee > 0
+          ? {
+              type: 'pengeluaran',
+              title: `Biaya Admin Transfer (${sourceAcc.name} → ${targetAcc.name})`.slice(0, FIELD_LIMITS.txTitle),
+              amount: cleanFee,
+              categoryName: feeCategory,
+              accountName: sourceAcc.name.slice(0, FIELD_LIMITS.accountName),
+              memberName: profile.displayName.slice(0, FIELD_LIMITS.memberName),
+              date: txDate,
+              note: (note?.trim() || `Biaya admin transfer ke ${targetAcc.name}`).slice(0, FIELD_LIMITS.note),
+            }
+          : null;
+
+      if (!uid) {
+        setAccounts((prev) =>
+          prev.map((a) => {
+            if (a.id === sourceAcc.id) return { ...a, balance: nextSourceBalance };
+            if (a.id === targetAcc.id) return { ...a, balance: nextTargetBalance };
+            return a;
+          })
+        );
+        if (feeTxPayload) {
+          setTransactions((prev) =>
+            [{ id: feeTxId, ownerId: 'guest', ...feeTxPayload }, ...prev].sort(
+              (a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id)
+            )
+          );
+        }
+        showToast(`Transfer ke ${targetAcc.name} berhasil`, 'success');
+        return true;
+      }
+
+      try {
+        const batch = writeBatch(db);
+        batch.update(doc(db, `users/${uid}/accounts/${sourceAcc.id}`), {
+          balance: nextSourceBalance,
+          updatedAt: serverTimestamp(),
+        });
+        batch.update(doc(db, `users/${uid}/accounts/${targetAcc.id}`), {
+          balance: nextTargetBalance,
+          updatedAt: serverTimestamp(),
+        });
+        if (feeTxPayload) {
+          batch.set(doc(db, `users/${uid}/transactions/${feeTxId}`), {
+            ownerId: uid,
+            ...feeTxPayload,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        }
+        await batch.commit();
+        showToast(`Transfer ke ${targetAcc.name} berhasil`, 'success');
+        return true;
+      } catch (err) {
+        handleFirestoreError(err, OperationType.WRITE, `users/${uid}/accounts`);
+        return false;
+      }
+    },
+    [accounts, categories, profile.displayName, uid, showToast]
+  );
+
   const sellPhysicalAsset = useCallback(
     async ({
       assetId,
@@ -2506,6 +2626,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     restoreBackupData,
     saveAccount,
     convertAccountCash,
+    transferBetweenAccounts,
     sellPhysicalAsset,
     deleteAccount,
     saveDebt,
