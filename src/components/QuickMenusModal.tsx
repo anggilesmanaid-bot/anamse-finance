@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { useFinance } from '../context/FinanceContext';
 import type { QuickMenuKey } from '../types/finance';
 import { Modal } from './ui/Modal';
@@ -22,11 +23,20 @@ const META: Record<QuickMenuKey, { title: string; subtitle: string }> = {
   feedback: { title: 'Feedback', subtitle: 'Kirim saran atau laporan untuk meningkatkan Arta.' },
   target_tabungan: { title: 'Anggaran & Target', subtitle: 'Pantau progres impian finansial dan estimasi setoran bulanan.' },
   impor_mutasi: { title: 'Impor Mutasi Bank', subtitle: 'Unggah file CSV atau Excel dari bank untuk impor otomatis.' },
+  qris: { title: 'QRIS Otomatis', subtitle: 'Pindai QRIS dan bayar langsung dari rekening bank Anda.' },
 };
 
 export function QuickMenusModal() {
-  const { activeQuickMenu, openQuickMenu } = useFinance();
-  if (!activeQuickMenu) return null;
+  const { activeQuickMenu, openQuickMenu, openQrisModal } = useFinance();
+
+  useEffect(() => {
+    if (activeQuickMenu === 'qris') {
+      openQrisModal();
+      openQuickMenu(null);
+    }
+  }, [activeQuickMenu, openQrisModal, openQuickMenu]);
+
+  if (!activeQuickMenu || activeQuickMenu === 'qris') return null;
 
   const info = META[activeQuickMenu];
 

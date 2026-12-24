@@ -37,7 +37,8 @@ export type AppleOSIconName =
   | 'kewajiban'
   | 'penyimpanan'
   | 'ekspor'
-  | 'seed';
+  | 'seed'
+  | 'qris';
 
 const APPLEOS_GRADIENTS: Record<AppleOSIconName, [string, string]> = {
   panduan: ['#FFB340', '#FF6B00'],      // Apple Books / Tips Amber-Orange
@@ -57,6 +58,7 @@ const APPLEOS_GRADIENTS: Record<AppleOSIconName, [string, string]> = {
   seed: ['#CA72FF', '#7B32D0'],         // Apple Developer Royal Purple
   target_tabungan: ['#30D158', '#0D9488'], // Apple Savings Emerald-Teal
   impor_mutasi: ['#34C759', '#007AFF'],    // Apple Numbers/Import Green-Blue
+  qris: ['#FF3B30', '#9F0F16'],            // Apple QRIS Red-Crimson
 };
 
 export function AppleOSAppIcon({
@@ -310,6 +312,21 @@ export function AppleOSAppIcon({
               strokeLinecap="round"
               strokeLinejoin="round"
             />
+          </svg>
+        );
+      case 'qris':
+        return (
+          <svg viewBox="0 0 24 24" fill="none" className="w-full h-full">
+            <rect x="3" y="3" width="7" height="7" rx="1.5" fill="#FFFFFF" />
+            <rect x="5" y="5" width="3" height="3" rx="0.5" fill={to} />
+            <rect x="14" y="3" width="7" height="7" rx="1.5" fill="#FFFFFF" />
+            <rect x="16" y="5" width="3" height="3" rx="0.5" fill={to} />
+            <rect x="3" y="14" width="7" height="7" rx="1.5" fill="#FFFFFF" />
+            <rect x="5" y="16" width="3" height="3" rx="0.5" fill={to} />
+            <rect x="14" y="14" width="3" height="3" rx="1" fill="#FFFFFF" />
+            <rect x="18" y="14" width="3" height="3" rx="1" fill="#FFFFFF" />
+            <rect x="14" y="18" width="3" height="3" rx="1" fill="#FFFFFF" />
+            <rect x="18" y="18" width="3" height="3" rx="1" fill="#FFFFFF" />
           </svg>
         );
     }

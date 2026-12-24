@@ -108,6 +108,9 @@ interface FinanceContextValue {
   notificationsOpen: boolean;
   openNotifications: () => void;
   closeNotifications: () => void;
+  qrisModalOpen: boolean;
+  openQrisModal: () => void;
+  closeQrisModal: () => void;
   financeFilterKind: AccountKind | 'semua';
   setFinanceFilterKind: (kind: AccountKind | 'semua') => void;
   toast: ToastMessage | null;
@@ -263,6 +266,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
   const [profileSubViewReturnTab, setProfileSubViewReturnTab] = useState<MainTab>('profil');
   const [activeQuickMenu, setActiveQuickMenu] = useState<QuickMenuKey | null>(null);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [qrisModalOpen, setQrisModalOpen] = useState(false);
   const [financeFilterKind, setFinanceFilterKind] = useState<AccountKind | 'semua'>('semua');
   const [toast, setToast] = useState<ToastMessage | null>(null);
 
@@ -272,6 +276,14 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
 
   const closeNotifications = useCallback(() => {
     setNotificationsOpen(false);
+  }, []);
+
+  const openQrisModal = useCallback(() => {
+    setQrisModalOpen(true);
+  }, []);
+
+  const closeQrisModal = useCallback(() => {
+    setQrisModalOpen(false);
   }, []);
 
   const openAddTxModal = useCallback((mode: AddTransactionMode = 'pengeluaran') => {
@@ -2491,6 +2503,9 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     notificationsOpen,
     openNotifications,
     closeNotifications,
+    qrisModalOpen,
+    openQrisModal,
+    closeQrisModal,
     financeFilterKind,
     setFinanceFilterKind,
     toast,

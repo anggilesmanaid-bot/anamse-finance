@@ -35,6 +35,7 @@ const QUICK_MENUS: {
   quickMenu?: QuickMenuKey;
   subView?: ProfileSubView;
 }[] = [
+  { key: 'qris', icon: 'qris', label: 'QRIS Bank', desc: 'Bayar & catat otomatis', quickMenu: 'qris' },
   { key: 'kategori', icon: 'kategori', label: 'Kategori', desc: 'Atur pos', quickMenu: 'kategori' },
   { key: 'aset_fisik', icon: 'aset_fisik', label: 'Aset Fisik', desc: 'Emas & properti', subView: 'aset_fisik' },
   { key: 'hutang_piutang', icon: 'hutang_piutang', label: 'Hutang Piutang', desc: 'Kewajiban & cicilan', subView: 'kewajiban' },
@@ -797,7 +798,7 @@ export function HomeView() {
         <div className="flex items-center justify-between mb-2.5">
           <h2 className="text-base font-semibold tracking-tight text-[#F5F5F7]">Menu Lainnya</h2>
         </div>
-        <div className="grid grid-cols-4 gap-x-2 gap-y-3 sm:gap-x-5">
+        <div className="grid grid-cols-5 gap-x-2 gap-y-3 sm:gap-x-4">
           {QUICK_MENUS.map((item) => (
             <button
               key={item.key}
