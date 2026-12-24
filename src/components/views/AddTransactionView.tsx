@@ -88,11 +88,19 @@ export function AddTransactionModal() {
     return nonCash.length > 0 ? nonCash : liquidAccounts;
   }, [liquidAccounts]);
 
+  const txSourceAccounts = useMemo(
+    () => accounts.filter((a) => a.kind === 'rekening' || isCashAccount(a)),
+    [accounts]
+  );
+
   const selectedCat =
     filteredCats.find((c) => c.name === categoryName)?.name ||
     filteredCats[0]?.name ||
     (txType === 'pemasukan' ? 'Pemasukan' : 'Lainnya');
-  const selectedAcc = accountName || liquidAccounts[0]?.name || accounts[0]?.name || '';
+  const selectedAcc =
+    txSourceAccounts.find((a) => a.name === accountName)?.name ||
+    txSourceAccounts[0]?.name ||
+    '';
   const selectedMember = members[0]?.name || profile.displayName;
 
   const selectedBank =
@@ -613,8 +621,10 @@ export function AddTransactionModal() {
                 onChange={(e) => setAccountName(e.target.value)}
                 className="apple-input w-full rounded-xl px-3.5 py-2.5 text-sm"
               >
-                {accounts.length === 0 && <option value="">Tidak ada akun</option>}
-                {accounts.map((a) => (
+                {txSourceAccounts.length === 0 && (
+                  <option value="">Tidak ada akun tunai / rekening</option>
+                )}
+                {txSourceAccounts.map((a) => (
                   <option key={a.id} value={a.name} className="bg-[#1C1C1E]">
                     {a.name}
                   </option>
@@ -654,7 +664,7 @@ export function AddTransactionModal() {
             </div>
 
             {/* Toggle auto update account balance */}
-            {accounts.some((a) => a.name === selectedAcc && a.kind !== 'kewajiban') && (
+            {txSourceAccounts.some((a) => a.name === selectedAcc) && (
               <button
                 type="button"
                 onClick={() => setUpdateBalance((v) => !v)}
