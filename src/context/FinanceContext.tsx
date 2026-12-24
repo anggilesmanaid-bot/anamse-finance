@@ -130,7 +130,7 @@ interface FinanceContextValue {
   getTrendData: (monthsCount: 3 | 6 | 12) => MonthlyTrendPoint[];
 
   // Auth & profile actions
-  signInGoogle: () => Promise<void>;
+  signInGoogle: () => Promise<boolean>;
   signOutUser: () => Promise<void>;
   updatePreferences: (patch: Partial<Pick<UserProfile, 'displayName' | 'email' | 'phoneNumber' | 'photoURL' | 'accentColor' | 'themeMode' | 'hideBalances' | 'compactNumbers' | 'monthlyTarget' | 'currency'>>) => Promise<void>;
   seedDemoData: () => Promise<void>;
@@ -609,15 +609,17 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
   }, [authReady, uid, user?.displayName, user?.email]);
 
   // Auth actions
-  const signInGoogle = useCallback(async () => {
+  const signInGoogle = useCallback(async (): Promise<boolean> => {
     try {
       await signInWithPopup(auth, googleProvider);
       showToast('Berhasil masuk dengan akun Google', 'success');
+      return true;
     } catch (err) {
       const msg = err instanceof Error ? err.message : '';
       if (!msg.includes('popup-closed-by-user')) {
         showToast('Gagal masuk dengan Google. Silakan coba lagi.', 'error');
       }
+      return false;
     }
   }, [showToast]);
 

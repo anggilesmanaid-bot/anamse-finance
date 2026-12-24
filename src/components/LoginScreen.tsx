@@ -902,16 +902,14 @@ export function LoginScreen() {
   const handleGoogleLogin = async () => {
     setSigningInGoogle(true);
     try {
-      await signInGoogle();
-      if (!pinEnabled && !securityConfig.faceIdEnabled && !securityConfig.touchIdEnabled) {
+      const ok = await signInGoogle();
+      if (ok && !pinEnabled && !securityConfig.faceIdEnabled && !securityConfig.touchIdEnabled) {
         closeLoginScreen();
       }
     } finally {
       setSigningInGoogle(false);
     }
   };
-
-  if (!loginScreenOpen) return null;
 
   const formatTitleCase = (value: string) =>
     value
@@ -976,6 +974,8 @@ export function LoginScreen() {
       observer.disconnect();
     };
   }, [loginScreenOpen, greetingName, stageLayout.copy.scale]);
+
+  if (!loginScreenOpen) return null;
 
   const hasAnyBiometric = securityConfig.faceIdEnabled || securityConfig.touchIdEnabled;
 
