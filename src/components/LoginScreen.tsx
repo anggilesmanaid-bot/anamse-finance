@@ -1316,52 +1316,55 @@ export function LoginScreen() {
       {/* Full-screen Passcode / PIN Entry Page */}
       {authPopup === 'pin' && (
         <div
-          className={`fixed inset-0 z-[75] min-h-dvh flex flex-col justify-between overflow-y-auto overscroll-contain ios-page-enter pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] ${
+          className={`fixed inset-0 z-[75] h-dvh flex flex-col overflow-y-auto overscroll-contain ios-page-enter pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] ${
             isLight
-              ? 'bg-[#F7F1F2]/80 text-[#1C1415]'
-              : 'bg-[#0C0708]/78 text-[#FBF9F9]'
+              ? 'text-[#1C1C1E]'
+              : 'text-[#F5F5F7]'
           }`}
           style={{
-            backdropFilter: 'blur(48px) saturate(185%)',
-            WebkitBackdropFilter: 'blur(48px) saturate(185%)',
+            background: isLight
+              ? 'linear-gradient(160deg, rgba(255,255,255,0.92) 0%, rgba(236,236,240,0.9) 52%, rgba(215,215,222,0.92) 100%)'
+              : 'linear-gradient(160deg, rgba(39,39,43,0.92) 0%, rgba(20,20,23,0.93) 48%, rgba(7,7,9,0.95) 82%, rgba(0,0,0,0.97) 100%)',
+            backdropFilter: 'blur(40px) saturate(160%)',
+            WebkitBackdropFilter: 'blur(40px) saturate(160%)',
           }}
           role="dialog"
           aria-modal="true"
           aria-label="Halaman Masukkan PIN"
         >
-          {/* Ambient red glow depth behind frosted glass */}
+          {/* Subtle monochrome radial depth behind frosted glass */}
           <div
             aria-hidden="true"
             className="pointer-events-none fixed inset-0 overflow-hidden"
           >
             <div
-              className="absolute top-[-14%] left-1/2 -translate-x-1/2 w-[clamp(320px,80vw,640px)] h-[clamp(240px,45dvh,420px)] rounded-full blur-[110px]"
+              className="absolute top-[-16%] left-1/2 -translate-x-1/2 w-[clamp(300px,78vw,640px)] h-[clamp(220px,42dvh,420px)] rounded-full blur-[110px]"
               style={{
                 background: isLight
-                  ? 'radial-gradient(circle, rgba(221, 25, 34, 0.22) 0%, transparent 72%)'
-                  : 'radial-gradient(circle, rgba(221, 25, 34, 0.34) 0%, transparent 72%)',
+                  ? 'radial-gradient(circle, rgba(255, 255, 255, 0.85) 0%, transparent 72%)'
+                  : 'radial-gradient(circle, rgba(255, 255, 255, 0.12) 0%, transparent 72%)',
               }}
             />
             <div
-              className="absolute bottom-[-16%] right-[-10%] w-[clamp(280px,65vw,520px)] h-[clamp(220px,42dvh,400px)] rounded-full blur-[110px]"
+              className="absolute bottom-[-18%] right-[-10%] w-[clamp(260px,62vw,520px)] h-[clamp(200px,40dvh,380px)] rounded-full blur-[110px]"
               style={{
                 background: isLight
-                  ? 'radial-gradient(circle, rgba(255, 112, 108, 0.2) 0%, transparent 74%)'
-                  : 'radial-gradient(circle, rgba(168, 18, 28, 0.26) 0%, transparent 74%)',
+                  ? 'radial-gradient(circle, rgba(0, 0, 0, 0.08) 0%, transparent 74%)'
+                  : 'radial-gradient(circle, rgba(160, 160, 170, 0.1) 0%, transparent 74%)',
               }}
             />
           </div>
 
           {/* Responsive top bar */}
-          <div className="relative z-10 w-full max-w-[420px] sm:max-w-[520px] lg:max-w-[600px] mx-auto px-4 sm:px-6 pt-2.5 sm:pt-4 pb-1 flex items-center justify-between shrink-0">
+          <div className="relative z-10 w-full max-w-[460px] md:max-w-[720px] mx-auto px-1 sm:px-2 pt-2 sm:pt-3 pb-1 flex items-center justify-between shrink-0">
             <button
               type="button"
               onClick={() => setAuthPopup('none')}
               aria-label="Kembali ke halaman login"
-              className={`inline-flex items-center gap-1 h-9 pl-2.5 pr-3.5 rounded-full text-[13px] font-medium transition-all active:scale-95 cursor-pointer backdrop-blur-xl touch-manipulation ${
+              className={`inline-flex items-center gap-1 h-9 pl-2.5 pr-3.5 rounded-full text-[13px] font-medium transition-all active:scale-95 cursor-pointer backdrop-blur-2xl touch-manipulation ${
                 isLight
-                  ? 'bg-black/[0.05] hover:bg-black/[0.09] text-[#1C1415]'
-                  : 'bg-white/[0.09] hover:bg-white/[0.15] text-white/92'
+                  ? 'bg-black/[0.06] hover:bg-black/[0.1] text-[#1C1C1E]'
+                  : 'bg-white/[0.1] hover:bg-white/[0.16] text-white/92'
               }`}
             >
               <IOS27ArrowLeft className="w-4 h-4" />
@@ -1369,108 +1372,106 @@ export function LoginScreen() {
             </button>
           </div>
 
-          {/* Centered responsive Lock Screen PIN layout (stacks on portrait, side-by-side on short landscape) */}
-          <div className="relative z-10 flex-1 w-full max-w-[400px] sm:max-w-[460px] [@media(max-height:540px)]:max-w-[680px] mx-auto px-4 sm:px-6 py-[clamp(8px,2.4dvh,28px)] flex flex-col [@media(max-height:540px)]:flex-row items-center justify-center gap-[clamp(14px,3.2dvh,32px)] [@media(max-height:540px)]:gap-8">
-            {/* Lock icon + title */}
-            <div className="flex flex-col items-center text-center gap-[clamp(8px,1.6dvh,14px)] [@media(max-height:540px)]:max-w-[230px] shrink-0">
-              <div
-                className={`w-[clamp(44px,6.2dvh,56px)] h-[clamp(44px,6.2dvh,56px)] rounded-[22.5%] flex items-center justify-center backdrop-blur-2xl ${
-                  pinError
-                    ? 'bg-[#FF3B30]/20 text-[#FF3B30]'
-                    : isLight
-                      ? 'bg-white/65 text-[#1C1415] shadow-[0_2px_10px_rgba(32,12,14,0.08)]'
-                      : 'bg-white/[0.12] text-[#FBF9F9]'
-                }`}
-              >
-                <IOS27Lock className="w-[clamp(19px,2.6dvh,24px)] h-[clamp(19px,2.6dvh,24px)]" />
-              </div>
-
-              <div className="space-y-1">
-                <h2 className="text-[clamp(18px,2.6vw,24px)] font-semibold tracking-tight leading-tight">
-                  Masukkan Kode Sandi
-                </h2>
-                <p
-                  className={`text-[clamp(12px,1.8vw,14px)] leading-relaxed min-h-[18px] transition-colors max-w-[260px] mx-auto ${
-                    pinMessage
-                      ? isLight
-                        ? 'text-[#C9151E] font-medium'
-                        : 'text-[#FF6961] font-medium'
+          {/* Centered device-adaptive PIN layout (full-bleed on phones, refined glass panel on tablet/desktop, side-by-side on short landscape) */}
+          <div className="relative z-10 flex-1 w-full flex items-center justify-center py-[clamp(8px,2.2dvh,28px)]">
+            <div
+              className={`w-full max-w-[400px] sm:max-w-[420px] [@media(max-height:540px)]:max-w-[660px] px-3 sm:px-8 [@media(max-height:540px)]:px-6 py-[clamp(8px,2.4dvh,24px)] sm:py-9 [@media(max-height:540px)]:py-5 flex flex-col [@media(max-height:540px)]:flex-row items-center justify-center gap-[clamp(16px,3.2dvh,30px)] [@media(max-height:540px)]:gap-8 sm:rounded-[32px] transition-colors ${
+                isLight
+                  ? 'sm:bg-white/48 sm:shadow-[0_24px_64px_rgba(0,0,0,0.08)] sm:backdrop-blur-3xl'
+                  : 'sm:bg-white/[0.05] sm:shadow-[0_24px_64px_rgba(0,0,0,0.48)] sm:backdrop-blur-3xl'
+              }`}
+            >
+              {/* Lock icon + title */}
+              <div className="flex flex-col items-center text-center gap-[clamp(8px,1.6dvh,14px)] [@media(max-height:540px)]:max-w-[220px] shrink-0">
+                <div
+                  className={`w-[clamp(46px,6.4dvh,58px)] h-[clamp(46px,6.4dvh,58px)] rounded-[22.5%] flex items-center justify-center backdrop-blur-2xl ${
+                    pinError
+                      ? 'bg-[#FF3B30]/18 text-[#FF3B30]'
                       : isLight
-                        ? 'text-[#6E5C5E]'
-                        : 'text-white/62'
+                        ? 'bg-white/75 text-[#1C1C1E] shadow-[0_6px_20px_rgba(0,0,0,0.08)]'
+                        : 'bg-white/[0.11] text-[#F5F5F7] shadow-[0_6px_20px_rgba(0,0,0,0.3)]'
                   }`}
                 >
-                  {pinMessage
-                    ? pinMessage
-                    : usingTempPin
-                      ? `PIN sementara pratinjau: ${TEMP_PREVIEW_PIN}`
-                      : 'Masukkan 6 digit kunci sandi Anda'}
-                </p>
-              </div>
-            </div>
+                  <IOS27Lock className="w-[clamp(20px,2.7dvh,24px)] h-[clamp(20px,2.7dvh,24px)]" />
+                </div>
 
-            {/* Passcode Dots + Glass Keypad */}
-            <div className="w-full max-w-[300px] [@media(max-height:540px)]:max-w-[260px]">
-              <PinKeypad
-                variant="ios27"
-                value={pinInput}
-                length={6}
-                error={pinError}
-                lightSurface={isLight}
-                onChange={(next) => {
-                  setPinError(false);
-                  setPinMessage('');
-                  setPinInput(next);
-                }}
-                leftAction={
-                  hasAnyBiometric ? (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        openBiometricPopup(securityConfig.faceIdEnabled ? 'face' : 'touch')
-                      }
-                      aria-label={
-                        securityConfig.faceIdEnabled ? 'Gunakan Face ID' : 'Gunakan Touch ID'
-                      }
-                      className={`w-12 h-12 rounded-full flex items-center justify-center transition-all active:scale-90 cursor-pointer touch-manipulation ${
-                        isLight
-                          ? 'text-[#DD1922] hover:bg-black/[0.06]'
-                          : 'text-[#FF4B55] hover:bg-white/[0.1]'
-                      }`}
-                    >
-                      {securityConfig.faceIdEnabled ? (
-                        <IOS27ScanFace className="w-6 h-6" />
-                      ) : (
-                        <IOS27Fingerprint className="w-6 h-6" />
-                      )}
-                    </button>
-                  ) : null
-                }
-                rightEmptyAction={
-                  <button
-                    type="button"
-                    onClick={() => setAuthPopup('none')}
-                    className={`px-2.5 py-1.5 rounded-full text-[clamp(13px,2vw,15px)] font-medium tracking-tight transition-all active:scale-90 cursor-pointer touch-manipulation whitespace-nowrap ${
-                      isLight
-                        ? 'text-[#1C1415]/82 hover:bg-black/[0.06]'
-                        : 'text-white/85 hover:bg-white/[0.1]'
+                <div className="space-y-1">
+                  <h2 className="text-[clamp(19px,2.6vw,23px)] font-semibold tracking-tight leading-tight">
+                    Masukkan Kode Sandi
+                  </h2>
+                  <p
+                    className={`text-[clamp(12px,1.8vw,13.5px)] leading-relaxed min-h-[18px] transition-colors max-w-[260px] mx-auto ${
+                      pinMessage
+                        ? isLight
+                          ? 'text-[#C9151E] font-medium'
+                          : 'text-[#FF6961] font-medium'
+                        : isLight
+                          ? 'text-[#6E6E73]'
+                          : 'text-white/60'
                     }`}
                   >
-                    Batal
-                  </button>
-                }
-              />
-            </div>
-          </div>
+                    {pinMessage
+                      ? pinMessage
+                      : usingTempPin
+                        ? `PIN sementara pratinjau: ${TEMP_PREVIEW_PIN}`
+                        : 'Masukkan 6 digit kunci sandi Anda'}
+                  </p>
+                </div>
+              </div>
 
-          {/* Bottom home indicator safe spacing */}
-          <div className="relative z-10 w-full flex items-center justify-center pt-1 pb-2 shrink-0 [@media(max-height:540px)]:hidden">
-            <div
-              aria-hidden="true"
-              className={`w-28 h-1 rounded-full ${
-                isLight ? 'bg-black/18' : 'bg-white/24'
-              }`}
-            />
+              {/* Passcode Dots + Glass Keypad */}
+              <div className="w-full max-w-[300px] [@media(max-height:540px)]:max-w-[250px]">
+                <PinKeypad
+                  variant="ios27"
+                  value={pinInput}
+                  length={6}
+                  error={pinError}
+                  lightSurface={isLight}
+                  onChange={(next) => {
+                    setPinError(false);
+                    setPinMessage('');
+                    setPinInput(next);
+                  }}
+                  leftAction={
+                    hasAnyBiometric ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          openBiometricPopup(securityConfig.faceIdEnabled ? 'face' : 'touch')
+                        }
+                        aria-label={
+                          securityConfig.faceIdEnabled ? 'Gunakan Face ID' : 'Gunakan Touch ID'
+                        }
+                        className={`w-12 h-12 rounded-full flex items-center justify-center transition-all active:scale-90 cursor-pointer touch-manipulation ${
+                          isLight
+                            ? 'text-[#1C1C1E] hover:bg-black/[0.06]'
+                            : 'text-white/90 hover:bg-white/[0.1]'
+                        }`}
+                      >
+                        {securityConfig.faceIdEnabled ? (
+                          <IOS27ScanFace className="w-6 h-6" />
+                        ) : (
+                          <IOS27Fingerprint className="w-6 h-6" />
+                        )}
+                      </button>
+                    ) : null
+                  }
+                  rightEmptyAction={
+                    <button
+                      type="button"
+                      onClick={() => setAuthPopup('none')}
+                      className={`px-2.5 py-1.5 rounded-full text-[clamp(13px,2vw,15px)] font-medium tracking-tight transition-all active:scale-90 cursor-pointer touch-manipulation whitespace-nowrap ${
+                        isLight
+                          ? 'text-[#1C1C1E]/80 hover:bg-black/[0.06]'
+                          : 'text-white/82 hover:bg-white/[0.1]'
+                      }`}
+                    >
+                      Batal
+                    </button>
+                  }
+                />
+              </div>
+            </div>
           </div>
         </div>
       )}

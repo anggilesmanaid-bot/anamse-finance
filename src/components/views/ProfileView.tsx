@@ -36,22 +36,29 @@ import {
   IOS27X,
 } from '../ui/IOS27Icon';
 import {
-  composeNoteWithTenor,
+  composeLiabilityNote,
   isLoanAppInstitution,
   LENDER_GROUPS,
   LENDER_PRESETS,
   LenderLogo,
   matchLenderPreset,
-  parseTenorFromNote,
+  parseLiabilityMetaFromNote,
+  type LiabilityEntryType,
 } from '../ui/LenderLogo';
 import { AppleOSAppIcon } from '../ui/AppleOSIcon';
 import { useFinance } from '../../context/FinanceContext';
 import {
+  advanceDueDateByMonths,
+  buildDueDateFromDayMonth,
   exportBackupJSON,
   exportTransactionsCSV,
   formatCurrency,
   formatDateID,
+  formatDayMonthID,
+  formatDayMonthLongID,
   formatMonthLong,
+  MONTHS_FULL_ID,
+  parseDayMonthFromISO,
   sanitizeIdSegment,
   todayISO,
 } from '../../lib/format';
@@ -99,6 +106,93 @@ function getLiabilityMetrics(item: FinanceAccount) {
   const remaining = Math.max(0, principal - paid);
   const pct = principal > 0 ? Math.min(100, Math.round((paid / principal) * 100)) : 0;
   return { debtKind, principal, paid, remaining, pct };
+}
+
+function DayMonthPicker({
+  idPrefix,
+  value,
+  onChange,
+  compact = false,
+}: {
+  idPrefix: string;
+  value: string;
+  onChange: (nextIso: string) => void;
+  compact?: boolean;
+}) {
+  const parsed = parseDayMonthFromISO(value);
+  const padClass = compact ? 'px-2.5 py-2' : 'px-3 py-2.5';
+
+  const handleDayChange = (nextDayStr: string) => {
+    if (!nextDayStr) {
+      onChange('');
+      return;
+    }
+    const dayNum = Number(nextDayStr);
+    if (parsed.month) {
+      onChange(
+        buildDueDateFromDayMonth(dayNum, Number(parsed.month), {
+          preferredYear: parsed.year,
+          rollForwardIfPast: !parsed.year,
+        })
+      );
+      return;
+    }
+    const now = new Date();
+    const monthNum = now.getDate() <= dayNum ? now.getMonth() + 1 : ((now.getMonth() + 1) % 12) + 1;
+    onChange(
+      buildDueDateFromDayMonth(dayNum, monthNum, {
+        rollForwardIfPast: true,
+      })
+    );
+  };
+
+  const handleMonthChange = (nextMonthStr: string) => {
+    if (!nextMonthStr) {
+      onChange('');
+      return;
+    }
+    const monthNum = Number(nextMonthStr);
+    const dayNum = parsed.day ? Number(parsed.day) : new Date().getDate();
+    onChange(
+      buildDueDateFromDayMonth(dayNum, monthNum, {
+        preferredYear: parsed.year,
+        rollForwardIfPast: !parsed.year,
+      })
+    );
+  };
+
+  return (
+    <div className="grid grid-cols-[minmax(0,0.85fr)_minmax(0,1.35fr)] gap-2">
+      <select
+        id={`${idPrefix}-day`}
+        aria-label="Tanggal jatuh tempo"
+        value={parsed.day}
+        onChange={(e) => handleDayChange(e.target.value)}
+        className={`apple-input w-full rounded-xl ${padClass} text-sm tabular-nums cursor-pointer`}
+      >
+        <option value="">Tgl</option>
+        {Array.from({ length: 31 }, (_, i) => i + 1).map((d) => (
+          <option key={d} value={String(d)}>
+            {d}
+          </option>
+        ))}
+      </select>
+      <select
+        id={`${idPrefix}-month`}
+        aria-label="Bulan jatuh tempo"
+        value={parsed.month}
+        onChange={(e) => handleMonthChange(e.target.value)}
+        className={`apple-input w-full rounded-xl ${padClass} text-sm cursor-pointer`}
+      >
+        <option value="">Bulan</option>
+        {MONTHS_FULL_ID.map((label, idx) => (
+          <option key={label} value={String(idx + 1)}>
+            {label}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
 }
 
 function AssetPhotoThumb({
@@ -212,8 +306,12 @@ export function ProfileView() {
   const assetPhotoInputRef = useRef<HTMLInputElement>(null);
   const [itemDebtKind, setItemDebtKind] = useState<LiabilityDebtKind>('utang');
   const [itemStatusMode, setItemStatusMode] = useState<'baru' | 'berjalan'>('baru');
+  const [itemLiabilityType, setItemLiabilityType] = useState<LiabilityEntryType>('pinjam');
+  const [itemProductName, setItemProductName] = useState('');
   const [itemPaidAmount, setItemPaidAmount] = useState('');
   const [itemTenor, setItemTenor] = useState('');
+  const [itemMonthlyInstallment, setItemMonthlyInstallment] = useState('');
+  const [itemRepaymentTotal, setItemRepaymentTotal] = useState('');
   const [lenderDropdownOpen, setLenderDropdownOpen] = useState(false);
   const [lenderSearch, setLenderSearch] = useState('');
   const [itemDueDate, setItemDueDate] = useState('');
@@ -241,6 +339,11 @@ export function ProfileView() {
   const [adjInstitution, setAdjInstitution] = useState('');
   const [adjPrincipal, setAdjPrincipal] = useState('');
   const [adjPaid, setAdjPaid] = useState('');
+  const [adjMonthlyInstallment, setAdjMonthlyInstallment] = useState('');
+  const [adjTenor, setAdjTenor] = useState('');
+  const [adjBasePrincipal, setAdjBasePrincipal] = useState('');
+  const [adjLiabilityType, setAdjLiabilityType] = useState<LiabilityEntryType>('pinjam');
+  const [adjProductName, setAdjProductName] = useState('');
   const [adjDueDate, setAdjDueDate] = useState('');
   const [adjNote, setAdjNote] = useState('');
 
@@ -299,8 +402,12 @@ export function ProfileView() {
     setItemPhotoFailed(false);
     setItemDebtKind('utang');
     setItemStatusMode('baru');
+    setItemLiabilityType('pinjam');
+    setItemProductName('');
     setItemPaidAmount('');
     setItemTenor('');
+    setItemMonthlyInstallment('');
+    setItemRepaymentTotal('');
     setLenderDropdownOpen(false);
     setLenderSearch('');
     setItemDueDate('');
@@ -311,18 +418,33 @@ export function ProfileView() {
 
   const openEditSubItem = (item: FinanceAccount) => {
     const existingPaid = Math.max(0, Number(item.paidAmount) || 0);
-    const parsedNote = parseTenorFromNote(item.note);
+    const parsedNote = parseLiabilityMetaFromNote(item.note);
+    const storedTotal =
+      item.kind === 'kewajiban' && typeof item.principalAmount === 'number'
+        ? item.principalAmount
+        : item.balance;
     setEditingItem(item);
     setItemName(item.name);
     setItemInstitution(item.institution);
-    setItemBalance(String(item.kind === 'kewajiban' && typeof item.principalAmount === 'number' ? item.principalAmount : item.balance));
+    if (item.kind === 'kewajiban' && parsedNote.basePrincipal && parsedNote.basePrincipal > 0) {
+      setItemBalance(String(parsedNote.basePrincipal));
+      setItemRepaymentTotal(String(storedTotal));
+    } else {
+      setItemBalance(String(storedTotal));
+      setItemRepaymentTotal('');
+    }
     setItemNote(item.kind === 'kewajiban' ? parsedNote.cleanNote : item.note);
     setItemPhotoURL(item.photoURL || '');
     setItemPhotoFailed(false);
     setItemDebtKind(item.debtKind === 'piutang' ? 'piutang' : 'utang');
     setItemStatusMode(existingPaid > 0 ? 'berjalan' : 'baru');
+    setItemLiabilityType(parsedNote.liabilityType);
+    setItemProductName(parsedNote.productName);
     setItemPaidAmount(existingPaid > 0 ? String(existingPaid) : '');
     setItemTenor(parsedNote.tenor ? String(parsedNote.tenor) : '');
+    setItemMonthlyInstallment(
+      parsedNote.monthlyInstallment ? String(parsedNote.monthlyInstallment) : ''
+    );
     setLenderDropdownOpen(false);
     setLenderSearch('');
     setItemDueDate(item.dueDate || '');
@@ -466,49 +588,86 @@ export function ProfileView() {
     setConfirmDeleteLiability(false);
 
     if (tab === 'bayar') {
-      setActionAmount('');
+      const meta = parseLiabilityMetaFromNote(selectedLiability.note);
+      if (meta.monthlyInstallment && meta.monthlyInstallment > 0 && metrics.remaining > 0) {
+        setActionAmount(String(Math.min(meta.monthlyInstallment, metrics.remaining)));
+      } else {
+        setActionAmount('');
+      }
     } else if (tab === 'tambah') {
       setActionAmount('');
     } else if (tab === 'sesuaikan') {
+      const meta = parseLiabilityMetaFromNote(selectedLiability.note);
       setAdjDebtKind(metrics.debtKind);
       setAdjName(selectedLiability.name);
       setAdjInstitution(selectedLiability.institution);
       setAdjPrincipal(String(metrics.principal));
       setAdjPaid(String(metrics.paid));
+      setAdjMonthlyInstallment(meta.monthlyInstallment ? String(meta.monthlyInstallment) : '');
+      setAdjTenor(meta.tenor ? String(meta.tenor) : '');
+      setAdjBasePrincipal(meta.basePrincipal ? String(meta.basePrincipal) : '');
+      setAdjLiabilityType(meta.liabilityType);
+      setAdjProductName(meta.productName);
       setAdjDueDate(selectedLiability.dueDate || '');
-      setAdjNote(selectedLiability.note || '');
+      setAdjNote(meta.cleanNote);
     }
   };
 
   const handleSaveSubItem = async (e: React.FormEvent) => {
     e.preventDefault();
-    if ((activeSubView !== 'aset_fisik' && activeSubView !== 'kewajiban') || !itemName.trim()) return;
+    if (activeSubView !== 'aset_fisik' && activeSubView !== 'kewajiban') return;
+    const isCicilan = activeSubView === 'kewajiban' && itemLiabilityType === 'cicilan';
+    const effectiveName = isCicilan
+      ? itemName.trim() || itemProductName.trim()
+      : itemName.trim();
+    if (!effectiveName) return;
+    if (isCicilan && !itemProductName.trim()) {
+      showToast('Masukkan nama barang untuk PayLater / Cicilan', 'error');
+      return;
+    }
     setSavingItem(true);
     try {
       const amount = Math.max(0, Number(itemBalance.replace(/[^\d.]/g, '')) || 0);
       if (activeSubView === 'kewajiban') {
+        const repaymentVal = Math.max(0, Number(itemRepaymentTotal.replace(/[^\d.]/g, '')) || 0);
+        const effectiveTotal = repaymentVal > 0 ? repaymentVal : amount;
         const paidAmount =
           itemStatusMode === 'berjalan'
             ? Math.max(0, Number(itemPaidAmount.replace(/[^\d.]/g, '')) || 0)
             : 0;
-        if (itemStatusMode === 'berjalan' && paidAmount > amount) {
-          showToast('Nominal sudah terbayar tidak boleh melebihi pokok', 'error');
+        if (itemStatusMode === 'berjalan' && paidAmount > effectiveTotal) {
+          showToast(
+            repaymentVal > 0
+              ? 'Nominal sudah terbayar tidak boleh melebihi jumlah pelunasan'
+              : 'Nominal sudah terbayar tidak boleh melebihi pokok',
+            'error'
+          );
           return;
         }
-        const remainingBalance = Math.max(0, amount - paidAmount);
-        const includeTenor = isLoanAppInstitution(itemInstitution);
-        const finalNote = composeNoteWithTenor(itemNote, itemTenor, includeTenor);
+        const remainingBalance = Math.max(0, effectiveTotal - paidAmount);
+        const includeTenor =
+          isLoanAppInstitution(itemInstitution) || isCicilan || Boolean(itemTenor);
+        const finalNote = composeLiabilityNote({
+          cleanNote: itemNote,
+          tenorValue: itemTenor,
+          monthlyInstallmentValue: itemMonthlyInstallment,
+          basePrincipalValue:
+            repaymentVal > 0 && amount > 0 && amount !== repaymentVal ? String(amount) : '',
+          liabilityType: itemLiabilityType,
+          productName: isCicilan ? itemProductName : '',
+          includeTenor,
+        });
         await saveAccount(
           {
             kind: 'kewajiban',
-            name: itemName.trim(),
+            name: effectiveName,
             institution: itemInstitution.trim(),
             accountNumber: '',
             balance: remainingBalance,
             note: finalNote,
             color: itemColor,
             debtKind: itemDebtKind,
-            principalAmount: amount,
+            principalAmount: effectiveTotal,
             paidAmount,
             dueDate: itemDueDate,
             installmentHistory: editingItem?.installmentHistory || [],
@@ -545,14 +704,33 @@ export function ProfileView() {
       return;
     }
     const metrics = getLiabilityMetrics(selectedLiability);
+    const meta = parseLiabilityMetaFromNote(selectedLiability.note);
     const nextPaid = metrics.paid + payVal;
     const nextRemaining = Math.max(0, metrics.principal - nextPaid);
+    const currentDueDate = selectedLiability.dueDate || '';
+
+    let nextDueDate = currentDueDate;
+    let advancedMonths = 0;
+    if (nextRemaining > 0 && currentDueDate) {
+      if (meta.monthlyInstallment && meta.monthlyInstallment > 0) {
+        if (payVal >= meta.monthlyInstallment) {
+          advancedMonths = Math.max(1, Math.min(24, Math.floor(payVal / meta.monthlyInstallment)));
+          nextDueDate = advanceDueDateByMonths(currentDueDate, advancedMonths);
+        }
+      } else {
+        advancedMonths = 1;
+        nextDueDate = advanceDueDateByMonths(currentDueDate, 1);
+      }
+    }
+
     const entry: DebtInstallmentEntry = {
       id: sanitizeIdSegment('cicil'),
       action: 'bayar',
       amount: payVal,
       date: actionDate || todayISO(),
-      note: actionNote.trim() || (metrics.debtKind === 'piutang' ? 'Penerimaan cicilan' : 'Pembayaran cicilan'),
+      note:
+        actionNote.trim() ||
+        (metrics.debtKind === 'piutang' ? 'Penerimaan cicilan' : 'Pembayaran cicilan'),
       balanceAfter: nextRemaining,
     };
     const nextHistory = [entry, ...(selectedLiability.installmentHistory || [])].slice(0, 30);
@@ -571,11 +749,19 @@ export function ProfileView() {
           debtKind: metrics.debtKind,
           principalAmount: metrics.principal,
           paidAmount: nextPaid,
-          dueDate: selectedLiability.dueDate || '',
+          dueDate: nextDueDate,
           installmentHistory: nextHistory,
         },
         selectedLiability.id
       );
+      if (nextRemaining === 0) {
+        showToast(`${selectedLiability.name} telah lunas`, 'success');
+      } else if (advancedMonths > 0 && nextDueDate) {
+        showToast(
+          `Cicilan dicatat · Jatuh tempo berikutnya ${formatDayMonthID(nextDueDate)}`,
+          'success'
+        );
+      }
       setLiabilityAction(null);
       setActionAmount('');
       setActionNote('');
@@ -650,6 +836,21 @@ export function ProfileView() {
     };
     const nextHistory = [entry, ...(selectedLiability.installmentHistory || [])].slice(0, 30);
 
+    const basePokokNum = Math.max(0, Number(adjBasePrincipal.replace(/[^\d.]/g, '')) || 0);
+    const nextNote = composeLiabilityNote({
+      cleanNote: adjNote,
+      tenorValue: adjTenor,
+      monthlyInstallmentValue: adjMonthlyInstallment,
+      basePrincipalValue:
+        basePokokNum > 0 && basePokokNum !== nextPrincipal ? String(basePokokNum) : '',
+      liabilityType: adjLiabilityType,
+      productName: adjLiabilityType === 'cicilan' ? adjProductName : '',
+      includeTenor:
+        isLoanAppInstitution(adjInstitution) ||
+        Boolean(adjTenor) ||
+        adjLiabilityType === 'cicilan',
+    });
+
     setSavingAction(true);
     try {
       await saveAccount(
@@ -659,7 +860,7 @@ export function ProfileView() {
           institution: adjInstitution.trim(),
           accountNumber: selectedLiability.accountNumber || '',
           balance: nextRemaining,
-          note: adjNote.trim(),
+          note: nextNote,
           color: selectedLiability.color,
           debtKind: adjDebtKind,
           principalAmount: nextPrincipal,
@@ -1381,7 +1582,8 @@ export function ProfileView() {
                 {filteredLiabilities.map((item) => {
               const metrics = getLiabilityMetrics(item);
               const isPiutang = metrics.debtKind === 'piutang';
-              const { tenor: itemParsedTenor } = parseTenorFromNote(item.note);
+              const { tenor: itemParsedTenor, monthlyInstallment: itemParsedMonthly } =
+                parseLiabilityMetaFromNote(item.note);
               return (
                 <div
                   key={item.id}
@@ -1419,8 +1621,13 @@ export function ProfileView() {
                       </div>
                       <p className="text-xs text-[#8E8E93] truncate mt-0.5">
                         {item.institution || 'Kewajiban'}
-                        {itemParsedTenor ? ` · Tenor ${itemParsedTenor} bln` : ''}
-                        {item.dueDate ? ` · Jatuh tempo ${formatDateID(item.dueDate)}` : ''}
+                        {itemParsedTenor ? ` · ${itemParsedTenor} bln` : ''}
+                        {itemParsedMonthly ? ` · ${fmt(itemParsedMonthly)}/bln` : ''}
+                        {metrics.remaining === 0
+                          ? ' · Lunas'
+                          : item.dueDate
+                            ? ` · Tempo ${formatDayMonthID(item.dueDate)}`
+                            : ''}
                       </p>
                       <div className="mt-2 h-1.5 w-full max-w-[200px] rounded-full bg-black/[0.08] dark:bg-white/[0.08] overflow-hidden">
                         <div
@@ -1671,18 +1878,62 @@ export function ProfileView() {
                     {selectedMetrics.debtKind === 'piutang' ? 'Piutang' : 'Utang'}
                   </span>
                 </div>
+                {(() => {
+                  const headerMeta = parseLiabilityMetaFromNote(selectedLiability.note);
+                  return (
+                    <>
+                      {headerMeta.liabilityType === 'cicilan' && (
+                        <div className="flex items-center justify-between px-4 py-2.5 text-xs sm:text-sm gap-3">
+                          <span className="text-[#8E8E93]">Tipe</span>
+                          <span className="font-medium text-[#F5F5F7]">PayLater / Cicilan</span>
+                        </div>
+                      )}
+                      {headerMeta.productName && (
+                        <div className="flex items-center justify-between px-4 py-2.5 text-xs sm:text-sm gap-3">
+                          <span className="text-[#8E8E93] shrink-0">Nama Barang</span>
+                          <span className="font-medium text-[#F5F5F7] text-right truncate">
+                            {headerMeta.productName}
+                          </span>
+                        </div>
+                      )}
+                    </>
+                  );
+                })()}
                 <div className="flex items-center justify-between px-4 py-2.5 text-xs sm:text-sm gap-3">
                   <span className="text-[#8E8E93] shrink-0">Nama Barang / Orang</span>
                   <span className="font-medium text-[#F5F5F7] text-right truncate">
                     {selectedLiability.name}
                   </span>
                 </div>
-                <div className="flex items-center justify-between px-4 py-2.5 text-xs sm:text-sm gap-3">
-                  <span className="text-[#8E8E93]">Pokok</span>
-                  <span className="font-semibold text-[#F5F5F7] tabular-nums">
-                    {fmt(selectedMetrics.principal)}
-                  </span>
-                </div>
+                {(() => {
+                  const pokokMeta = parseLiabilityMetaFromNote(selectedLiability.note);
+                  const hasSeparateRepayment =
+                    Boolean(pokokMeta.basePrincipal) &&
+                    pokokMeta.basePrincipal !== selectedMetrics.principal;
+                  return hasSeparateRepayment ? (
+                    <>
+                      <div className="flex items-center justify-between px-4 py-2.5 text-xs sm:text-sm gap-3">
+                        <span className="text-[#8E8E93]">Pokok</span>
+                        <span className="font-medium text-[#F5F5F7] tabular-nums">
+                          {fmt(pokokMeta.basePrincipal!)}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between px-4 py-2.5 text-xs sm:text-sm gap-3">
+                        <span className="text-[#8E8E93]">Jumlah Pelunasan</span>
+                        <span className="font-semibold text-[#F5F5F7] tabular-nums">
+                          {fmt(selectedMetrics.principal)}
+                        </span>
+                      </div>
+                    </>
+                  ) : (
+                    <div className="flex items-center justify-between px-4 py-2.5 text-xs sm:text-sm gap-3">
+                      <span className="text-[#8E8E93]">Pokok</span>
+                      <span className="font-semibold text-[#F5F5F7] tabular-nums">
+                        {fmt(selectedMetrics.principal)}
+                      </span>
+                    </div>
+                  );
+                })()}
                 <div className="flex items-center justify-between px-4 py-2.5 text-xs sm:text-sm gap-3">
                   <span className="text-[#8E8E93]">Sudah Dibayar</span>
                   <span className="font-semibold text-[#30D158] tabular-nums">
@@ -1709,19 +1960,43 @@ export function ProfileView() {
                     <span>Jatuh Tempo</span>
                   </span>
                   <span className="font-medium text-[#F5F5F7] tabular-nums">
-                    {selectedLiability.dueDate ? formatDateID(selectedLiability.dueDate) : 'Belum diatur'}
+                    {selectedMetrics.remaining === 0
+                      ? 'Lunas'
+                      : selectedLiability.dueDate
+                        ? formatDayMonthLongID(selectedLiability.dueDate)
+                        : 'Belum diatur'}
                   </span>
                 </div>
                 {(() => {
-                  const detailTenor = parseTenorFromNote(selectedLiability.note).tenor;
-                  if (!detailTenor) return null;
+                  const detailMeta = parseLiabilityMetaFromNote(selectedLiability.note);
+                  const remainingCount =
+                    detailMeta.monthlyInstallment && selectedMetrics.remaining > 0
+                      ? Math.ceil(selectedMetrics.remaining / detailMeta.monthlyInstallment)
+                      : null;
                   return (
-                    <div className="flex items-center justify-between px-4 py-2.5 text-xs sm:text-sm gap-3">
-                      <span className="text-[#8E8E93]">Tenor</span>
-                      <span className="font-medium text-[#F5F5F7] tabular-nums">
-                        {detailTenor} bulan
-                      </span>
-                    </div>
+                    <>
+                      {detailMeta.monthlyInstallment ? (
+                        <div className="flex items-center justify-between px-4 py-2.5 text-xs sm:text-sm gap-3">
+                          <span className="text-[#8E8E93]">Cicilan / Bulan</span>
+                          <span className="font-semibold text-[#F5F5F7] tabular-nums">
+                            {fmt(detailMeta.monthlyInstallment)}
+                            {remainingCount ? (
+                              <span className="text-[11px] font-normal text-[#8E8E93] ml-1.5">
+                                (± {remainingCount}x lagi)
+                              </span>
+                            ) : null}
+                          </span>
+                        </div>
+                      ) : null}
+                      {detailMeta.tenor ? (
+                        <div className="flex items-center justify-between px-4 py-2.5 text-xs sm:text-sm gap-3">
+                          <span className="text-[#8E8E93]">Tenor</span>
+                          <span className="font-medium text-[#F5F5F7] tabular-nums">
+                            {detailMeta.tenor} bulan
+                          </span>
+                        </div>
+                      ) : null}
+                    </>
                   );
                 })()}
               </div>
@@ -1784,84 +2059,164 @@ export function ProfileView() {
                 </button>
               </div>
 
-              {/* Form Bayar */}
-              {liabilityAction === 'bayar' && (
-                <form
-                  onSubmit={(e) => void handlePayLiability(e)}
-                  className="rounded-2xl bg-[#242426] border border-white/[0.08] p-4 space-y-3"
+              {/* Tombol Hapus Utama */}
+              {!confirmDeleteLiability ? (
+                <button
+                  type="button"
+                  onClick={() => setConfirmDeleteLiability(true)}
+                  className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl bg-[#FF453A]/15 hover:bg-[#FF453A]/25 text-[#FF453A] text-xs font-semibold transition-colors cursor-pointer"
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="text-xs font-semibold text-[#F5F5F7]">Catat Pembayaran Cicilan</p>
-                    {selectedMetrics.remaining > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => setActionAmount(String(selectedMetrics.remaining))}
-                        className="text-[11px] font-medium px-2 py-1 rounded-lg bg-[#30D158]/15 text-[#30D158] hover:bg-[#30D158]/25 cursor-pointer"
-                      >
-                        Lunasi ({fmt(selectedMetrics.remaining)})
-                      </button>
-                    )}
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label htmlFor="pay-amount" className="block text-[11px] text-[#A1A1A6] mb-1">
-                        Nominal Bayar (IDR)
-                      </label>
-                      <CurrencyInput
-                        id="pay-amount"
-                        min={1}
-                        required
-                        value={actionAmount}
-                        onValueChange={setActionAmount}
-                        placeholder="Rp. 0,00"
-                        className="apple-input w-full rounded-xl px-3 py-2 text-sm tabular-nums"
-                      />
-                    </div>
-                    <div>
-                      <label htmlFor="pay-date" className="block text-[11px] text-[#A1A1A6] mb-1">
-                        Tanggal
-                      </label>
-                      <input
-                        id="pay-date"
-                        type="date"
-                        value={actionDate}
-                        onChange={(e) => setActionDate(e.target.value)}
-                        className="apple-input w-full rounded-xl px-3 py-2 text-sm"
-                      />
-                    </div>
-                  </div>
-                  <div>
-                    <label htmlFor="pay-note" className="block text-[11px] text-[#A1A1A6] mb-1">
-                      Catatan (opsional)
-                    </label>
-                    <input
-                      id="pay-note"
-                      type="text"
-                      maxLength={FIELD_LIMITS.note}
-                      value={actionNote}
-                      onChange={(e) => setActionNote(e.target.value)}
-                      placeholder="Contoh: Cicilan bulan ini"
-                      className="apple-input w-full rounded-xl px-3 py-2 text-sm"
-                    />
-                  </div>
-                  <div className="flex justify-end gap-2 pt-1">
+                  <IOS27Trash className="w-4 h-4" />
+                  <span>
+                    Hapus Catatan {selectedMetrics.debtKind === 'piutang' ? 'Piutang' : 'Utang'}
+                  </span>
+                </button>
+              ) : (
+                <div className="rounded-xl bg-[#FF453A]/12 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                  <p className="text-xs font-medium text-[#FF453A]">
+                    Hapus catatan {selectedLiability.name} beserta riwayatnya?
+                  </p>
+                  <div className="flex items-center justify-end gap-2 shrink-0">
                     <button
                       type="button"
-                      onClick={() => setLiabilityAction(null)}
-                      className="px-3.5 py-2 rounded-xl bg-white/[0.08] text-xs font-medium text-[#F5F5F7] cursor-pointer"
+                      onClick={() => setConfirmDeleteLiability(false)}
+                      disabled={savingAction}
+                      className="px-3 py-1.5 rounded-lg bg-black/[0.08] dark:bg-white/[0.1] text-xs font-medium text-[#1C1C1E] dark:text-[#F5F5F7] cursor-pointer disabled:opacity-50"
                     >
                       Batal
                     </button>
                     <button
-                      type="submit"
+                      type="button"
+                      onClick={() => void handleDeleteLiabilityFromDetail()}
                       disabled={savingAction}
-                      className="px-4 py-2 rounded-xl bg-[#30D158] text-black text-xs font-semibold cursor-pointer disabled:opacity-50"
+                      className="px-3.5 py-1.5 rounded-lg bg-[#FF453A] hover:bg-[#FF3B30] text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
                     >
-                      {savingAction ? 'Menyimpan...' : 'Simpan Bayar'}
+                      {savingAction ? 'Menghapus...' : 'Ya, Hapus'}
                     </button>
                   </div>
-                </form>
+                </div>
               )}
+
+              {/* Form Bayar */}
+              {liabilityAction === 'bayar' && (() => {
+                const payMeta = parseLiabilityMetaFromNote(selectedLiability.note);
+                const monthly = payMeta.monthlyInstallment || 0;
+                const numericPay = Math.max(0, Number(actionAmount.replace(/[^\d.]/g, '')) || 0);
+                const remAfter = Math.max(0, selectedMetrics.remaining - numericPay);
+                const currentDue = selectedLiability.dueDate || '';
+                const willAdvanceMonths =
+                  numericPay > 0 && remAfter > 0 && currentDue
+                    ? monthly > 0
+                      ? numericPay >= monthly
+                        ? Math.max(1, Math.min(24, Math.floor(numericPay / monthly)))
+                        : 0
+                      : 1
+                    : 0;
+                const nextDuePreview =
+                  willAdvanceMonths > 0
+                    ? advanceDueDateByMonths(currentDue, willAdvanceMonths)
+                    : '';
+
+                return (
+                  <form
+                    onSubmit={(e) => void handlePayLiability(e)}
+                    className="rounded-2xl bg-[#242426] border border-white/[0.08] p-4 space-y-3"
+                  >
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <p className="text-xs font-semibold text-[#F5F5F7]">Catat Pembayaran Cicilan</p>
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        {monthly > 0 && selectedMetrics.remaining > monthly && (
+                          <button
+                            type="button"
+                            onClick={() => setActionAmount(String(monthly))}
+                            className="text-[11px] font-medium px-2 py-1 rounded-lg bg-[#0A84FF]/15 text-[#0A84FF] hover:bg-[#0A84FF]/25 cursor-pointer"
+                          >
+                            Cicilan ({fmt(monthly)})
+                          </button>
+                        )}
+                        {selectedMetrics.remaining > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => setActionAmount(String(selectedMetrics.remaining))}
+                            className="text-[11px] font-medium px-2 py-1 rounded-lg bg-[#30D158]/15 text-[#30D158] hover:bg-[#30D158]/25 cursor-pointer"
+                          >
+                            Lunasi ({fmt(selectedMetrics.remaining)})
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label htmlFor="pay-amount" className="block text-[11px] text-[#A1A1A6] mb-1">
+                          Nominal Bayar (IDR)
+                        </label>
+                        <CurrencyInput
+                          id="pay-amount"
+                          min={1}
+                          required
+                          value={actionAmount}
+                          onValueChange={setActionAmount}
+                          placeholder="Rp. 0,00"
+                          className="apple-input w-full rounded-xl px-3 py-2 text-sm tabular-nums"
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor="pay-date" className="block text-[11px] text-[#A1A1A6] mb-1">
+                          Tanggal Bayar
+                        </label>
+                        <input
+                          id="pay-date"
+                          type="date"
+                          value={actionDate}
+                          onChange={(e) => setActionDate(e.target.value)}
+                          className="apple-input w-full rounded-xl px-3 py-2 text-sm"
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <label htmlFor="pay-note" className="block text-[11px] text-[#A1A1A6] mb-1">
+                        Catatan (opsional)
+                      </label>
+                      <input
+                        id="pay-note"
+                        type="text"
+                        maxLength={FIELD_LIMITS.note}
+                        value={actionNote}
+                        onChange={(e) => setActionNote(e.target.value)}
+                        placeholder="Contoh: Cicilan bulan ini"
+                        className="apple-input w-full rounded-xl px-3 py-2 text-sm"
+                      />
+                    </div>
+                    {numericPay > 0 && (
+                      <p className="text-[11px] text-[#A1A1A6] rounded-xl bg-black/[0.05] dark:bg-white/[0.05] px-3 py-2">
+                        {remAfter === 0
+                          ? 'Setelah disimpan, kewajiban ini akan ditandai Lunas.'
+                          : nextDuePreview
+                            ? `Setelah dibayar, jatuh tempo berikutnya otomatis pindah ke ${formatDayMonthLongID(nextDuePreview)}.`
+                            : monthly > 0 && currentDue
+                              ? `Nominal kurang dari cicilan bulanan (${fmt(monthly)}), jatuh tempo tetap ${formatDayMonthLongID(currentDue)}.`
+                              : `Sisa setelah bayar: ${fmt(remAfter)}.`}
+                      </p>
+                    )}
+                    <div className="flex justify-end gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => setLiabilityAction(null)}
+                        className="px-3.5 py-2 rounded-xl bg-white/[0.08] text-xs font-medium text-[#F5F5F7] cursor-pointer"
+                      >
+                        Batal
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={savingAction}
+                        className="px-4 py-2 rounded-xl bg-[#30D158] text-black text-xs font-semibold cursor-pointer disabled:opacity-50"
+                      >
+                        {savingAction ? 'Menyimpan...' : 'Simpan Bayar'}
+                      </button>
+                    </div>
+                  </form>
+                );
+              })()}
 
               {/* Form Tambah Utang/Piutang */}
               {liabilityAction === 'tambah' && (
@@ -2027,31 +2382,44 @@ export function ProfileView() {
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label htmlFor="adj-due" className="block text-[11px] text-[#A1A1A6] mb-1">
-                        Jatuh Tempo
+                      <label htmlFor="adj-monthly" className="block text-[11px] text-[#A1A1A6] mb-1">
+                        Cicilan per Bulan (IDR)
                       </label>
-                      <input
-                        id="adj-due"
-                        type="date"
-                        value={adjDueDate}
-                        onChange={(e) => setAdjDueDate(e.target.value)}
-                        className="apple-input w-full rounded-xl px-3 py-2 text-sm"
+                      <CurrencyInput
+                        id="adj-monthly"
+                        min={0}
+                        value={adjMonthlyInstallment}
+                        onValueChange={setAdjMonthlyInstallment}
+                        placeholder="Rp. 0,00"
+                        className="apple-input w-full rounded-xl px-3 py-2 text-sm tabular-nums"
                       />
                     </div>
                     <div>
-                      <label htmlFor="adj-reason" className="block text-[11px] text-[#A1A1A6] mb-1">
-                        Alasan Penyesuaian
+                      <label htmlFor="adj-due-day" className="block text-[11px] text-[#A1A1A6] mb-1">
+                        Jatuh Tempo (Tanggal & Bulan)
                       </label>
-                      <input
-                        id="adj-reason"
-                        type="text"
-                        maxLength={FIELD_LIMITS.note}
-                        value={actionNote}
-                        onChange={(e) => setActionNote(e.target.value)}
-                        placeholder="Contoh: Koreksi nominal"
-                        className="apple-input w-full rounded-xl px-3 py-2 text-sm"
+                      <DayMonthPicker
+                        idPrefix="adj-due"
+                        value={adjDueDate}
+                        onChange={setAdjDueDate}
+                        compact
                       />
                     </div>
+                  </div>
+
+                  <div>
+                    <label htmlFor="adj-reason" className="block text-[11px] text-[#A1A1A6] mb-1">
+                      Alasan Penyesuaian
+                    </label>
+                    <input
+                      id="adj-reason"
+                      type="text"
+                      maxLength={FIELD_LIMITS.note}
+                      value={actionNote}
+                      onChange={(e) => setActionNote(e.target.value)}
+                      placeholder="Contoh: Koreksi nominal"
+                      className="apple-input w-full rounded-xl px-3 py-2 text-sm"
+                    />
                   </div>
 
                   <div>
@@ -2068,51 +2436,21 @@ export function ProfileView() {
                     />
                   </div>
 
-                  <div className="flex items-center justify-between gap-2 pt-1">
-                    {!confirmDeleteLiability ? (
-                      <button
-                        type="button"
-                        onClick={() => setConfirmDeleteLiability(true)}
-                        className="px-3 py-2 rounded-xl bg-[#FF453A]/15 hover:bg-[#FF453A]/25 text-[#FF453A] text-xs font-medium cursor-pointer"
-                      >
-                        Hapus Catatan
-                      </button>
-                    ) : (
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => void handleDeleteLiabilityFromDetail()}
-                          disabled={savingAction}
-                          className="px-3 py-2 rounded-xl bg-[#FF453A] text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
-                        >
-                          Ya, Hapus
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setConfirmDeleteLiability(false)}
-                          className="px-2.5 py-2 rounded-xl bg-white/[0.08] text-xs text-[#A1A1A6] cursor-pointer"
-                        >
-                          Batal
-                        </button>
-                      </div>
-                    )}
-
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setLiabilityAction(null)}
-                        className="px-3.5 py-2 rounded-xl bg-white/[0.08] text-xs font-medium text-[#F5F5F7] cursor-pointer"
-                      >
-                        Tutup
-                      </button>
-                      <button
-                        type="submit"
-                        disabled={savingAction}
-                        className="px-4 py-2 rounded-xl bg-[#FF9F0A] text-black text-xs font-semibold cursor-pointer disabled:opacity-50"
-                      >
-                        {savingAction ? 'Menyimpan...' : 'Simpan'}
-                      </button>
-                    </div>
+                  <div className="flex items-center justify-end gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setLiabilityAction(null)}
+                      className="px-3.5 py-2 rounded-xl bg-white/[0.08] text-xs font-medium text-[#F5F5F7] cursor-pointer"
+                    >
+                      Tutup
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={savingAction}
+                      className="px-4 py-2 rounded-xl bg-[#FF9F0A] text-black text-xs font-semibold cursor-pointer disabled:opacity-50"
+                    >
+                      {savingAction ? 'Menyimpan...' : 'Simpan'}
+                    </button>
                   </div>
                 </form>
               )}
@@ -2355,66 +2693,110 @@ export function ProfileView() {
           ) : (
             <form onSubmit={(e) => void handleSaveSubItem(e)} className="space-y-4">
               {isLiability ? (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-medium text-[#A1A1A6] mb-1.5">Jenis</label>
-                    <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-[#242426] p-1 border border-white/[0.06]">
-                      <button
-                        type="button"
-                        onClick={() => setItemDebtKind('utang')}
-                        className={`py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
-                          itemDebtKind === 'utang'
-                            ? 'bg-[#FF453A] text-white'
-                            : 'text-[#8E8E93] hover:text-[#F5F5F7]'
-                        }`}
-                      >
-                        Utang
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setItemDebtKind('piutang')}
-                        className={`py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
-                          itemDebtKind === 'piutang'
-                            ? 'bg-[#30D158] text-black'
-                            : 'text-[#8E8E93] hover:text-[#F5F5F7]'
-                        }`}
-                      >
-                        Piutang
-                      </button>
+                <div className="space-y-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-medium text-[#A1A1A6] mb-1.5">Jenis</label>
+                      <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-[#242426] p-1 border border-white/[0.06]">
+                        <button
+                          type="button"
+                          onClick={() => setItemDebtKind('utang')}
+                          className={`py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                            itemDebtKind === 'utang'
+                              ? 'bg-[#FF453A] text-white'
+                              : 'text-[#8E8E93] hover:text-[#F5F5F7]'
+                          }`}
+                        >
+                          Utang
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setItemDebtKind('piutang')}
+                          className={`py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                            itemDebtKind === 'piutang'
+                              ? 'bg-[#30D158] text-black'
+                              : 'text-[#8E8E93] hover:text-[#F5F5F7]'
+                          }`}
+                        >
+                          Piutang
+                        </button>
+                      </div>
+                    </div>
+                    <div>
+                      <div className="grid grid-cols-2 gap-2.5">
+                        <div className="min-w-0">
+                          <label
+                            htmlFor="sub-item-status"
+                            className="block text-xs font-medium text-[#A1A1A6] mb-1.5"
+                          >
+                            Status
+                          </label>
+                          <select
+                            id="sub-item-status"
+                            value={itemStatusMode}
+                            onChange={(e) => {
+                              const next = e.target.value === 'berjalan' ? 'berjalan' : 'baru';
+                              setItemStatusMode(next);
+                              if (next === 'baru') setItemPaidAmount('');
+                            }}
+                            className="apple-input w-full rounded-xl px-3 py-2.5 text-sm cursor-pointer min-w-0"
+                          >
+                            <option value="baru">Baru</option>
+                            <option value="berjalan">Berjalan</option>
+                          </select>
+                        </div>
+                        <div className="min-w-0">
+                          <label
+                            htmlFor="sub-item-type"
+                            className="block text-xs font-medium text-[#A1A1A6] mb-1.5"
+                          >
+                            Tipe
+                          </label>
+                          <select
+                            id="sub-item-type"
+                            value={itemLiabilityType}
+                            onChange={(e) => {
+                              const next: LiabilityEntryType =
+                                e.target.value === 'cicilan' ? 'cicilan' : 'pinjam';
+                              setItemLiabilityType(next);
+                              const matched = matchLenderPreset(itemInstitution);
+                              if (
+                                (next === 'pinjam' && matched?.category === 'paylater') ||
+                                (next === 'cicilan' && matched?.category === 'pinjaman')
+                              ) {
+                                setItemInstitution('');
+                              }
+                            }}
+                            className="apple-input w-full rounded-xl px-3 py-2.5 text-sm cursor-pointer min-w-0"
+                          >
+                            <option value="pinjam">Pinjam</option>
+                            <option value="cicilan">PayLater/Cicilan</option>
+                          </select>
+                        </div>
+                      </div>
                     </div>
                   </div>
-                  <div>
-                    <label className="block text-xs font-medium text-[#A1A1A6] mb-1.5">
-                      Status
-                    </label>
-                    <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-[#242426] p-1 border border-white/[0.06]">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setItemStatusMode('baru');
-                          setItemPaidAmount('');
-                        }}
-                        className={`py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
-                          itemStatusMode === 'baru'
-                            ? 'accent-bg text-white'
-                            : 'text-[#8E8E93] hover:text-[#F5F5F7]'
-                        }`}
+
+                  {itemLiabilityType === 'cicilan' && (
+                    <div className="ios-animate-in">
+                      <label
+                        htmlFor="sub-item-product"
+                        className="block text-xs font-medium text-[#A1A1A6] mb-1.5"
                       >
-                        Baru
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setItemStatusMode('berjalan')}
-                        className={`py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
-                          itemStatusMode === 'berjalan'
-                            ? 'accent-bg text-white'
-                            : 'text-[#8E8E93] hover:text-[#F5F5F7]'
-                        }`}
-                      >
-                        Berjalan
-                      </button>
+                        Nama Barang
+                      </label>
+                      <input
+                        id="sub-item-product"
+                        type="text"
+                        required
+                        maxLength={60}
+                        value={itemProductName}
+                        onChange={(e) => setItemProductName(e.target.value)}
+                        placeholder="Contoh: iPhone 15, Laptop Asus, Kulkas"
+                        className="apple-input w-full rounded-xl px-3.5 py-2.5 text-sm"
+                      />
                     </div>
-                  </div>
+                  )}
                 </div>
               ) : (
                 <div>
@@ -2505,17 +2887,25 @@ export function ProfileView() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label htmlFor="sub-item-name" className="block text-xs font-medium text-[#A1A1A6] mb-1.5">
-                    {isLiability ? 'Nama Barang / Orang' : 'Nama Aset'}
+                    {isLiability
+                      ? itemLiabilityType === 'cicilan'
+                        ? 'Nama Pihak / Judul (opsional)'
+                        : 'Nama Orang / Pihak'
+                      : 'Nama Aset'}
                   </label>
                   <input
                     id="sub-item-name"
                     type="text"
-                    required
+                    required={!isLiability || itemLiabilityType !== 'cicilan'}
                     maxLength={FIELD_LIMITS.accountName}
                     value={itemName}
                     onChange={(e) => setItemName(e.target.value)}
                     placeholder={
-                      isLiability ? 'Contoh: Cicilan Laptop / Budi' : 'Contoh: Emas Antam 25g'
+                      isLiability
+                        ? itemLiabilityType === 'cicilan'
+                          ? 'Kosongkan untuk pakai Nama Barang'
+                          : 'Contoh: Budi / Pinjaman Tunai'
+                        : 'Contoh: Emas Antam 25g'
                     }
                     className="apple-input w-full rounded-xl px-3.5 py-2.5 text-sm"
                   />
@@ -2564,7 +2954,11 @@ export function ProfileView() {
                                 type="text"
                                 value={lenderSearch}
                                 onChange={(e) => setLenderSearch(e.target.value)}
-                                placeholder="Cari SPayLater, GoPay, AdaPundi..."
+                                placeholder={
+                                  itemLiabilityType === 'cicilan'
+                                    ? 'Cari SPayLater, GoPay Later, Kredivo...'
+                                    : 'Cari Pribadi, AdaPundi, SPinjam...'
+                                }
                                 className="w-full rounded-lg bg-white/[0.06] border border-white/[0.08] pl-8 pr-3 py-1.5 text-xs text-[#F5F5F7] placeholder:text-[#8E8E93] focus:outline-none focus:border-[#0A84FF]/60"
                               />
                             </div>
@@ -2576,8 +2970,19 @@ export function ProfileView() {
                             className="max-h-[240px] overflow-y-auto divide-y divide-white/[0.06]"
                           >
                             {(() => {
+                              const allowedGroups = LENDER_GROUPS.filter((g) =>
+                                itemLiabilityType === 'cicilan'
+                                  ? g.category !== 'pinjaman'
+                                  : g.category !== 'paylater'
+                              );
                               const q = lenderSearch.trim().toLowerCase();
                               const matching = LENDER_PRESETS.filter((p) => {
+                                if (itemLiabilityType === 'cicilan' && p.category === 'pinjaman') {
+                                  return false;
+                                }
+                                if (itemLiabilityType === 'pinjam' && p.category === 'paylater') {
+                                  return false;
+                                }
                                 if (!q) return true;
                                 return (
                                   p.label.toLowerCase().includes(q) ||
@@ -2607,7 +3012,7 @@ export function ProfileView() {
                                 );
                               }
 
-                              return LENDER_GROUPS.map((group) => {
+                              return allowedGroups.map((group) => {
                                 const groupItems = matching.filter(
                                   (p) => p.category === group.category,
                                 );
@@ -2696,70 +3101,133 @@ export function ProfileView() {
                     className="apple-input w-full rounded-xl px-3.5 py-2.5 text-sm tabular-nums"
                   />
                 </div>
-                {isLiability && (
-                  <div>
-                    <label htmlFor="sub-item-due" className="block text-xs font-medium text-[#A1A1A6] mb-1.5">
-                      Jatuh Tempo
-                    </label>
-                    <input
-                      id="sub-item-due"
-                      type="date"
-                      value={itemDueDate}
-                      onChange={(e) => setItemDueDate(e.target.value)}
-                      className="apple-input w-full rounded-xl px-3.5 py-2.5 text-sm"
-                    />
-                  </div>
-                )}
+                {isLiability && (() => {
+                  const mNum = Math.max(
+                    0,
+                    Number(itemMonthlyInstallment.replace(/[^\d.]/g, '')) || 0
+                  );
+                  const tNum = Math.max(0, Number(itemTenor.replace(/\D/g, '')) || 0);
+                  const estTotal = mNum > 0 && tNum > 0 ? Math.round(mNum * tNum) : 0;
+                  return (
+                    <div>
+                      <label
+                        htmlFor="sub-item-repayment"
+                        className="block text-xs font-medium text-[#A1A1A6] mb-1.5"
+                      >
+                        Jumlah Pelunasan (IDR)
+                      </label>
+                      <CurrencyInput
+                        id="sub-item-repayment"
+                        min={0}
+                        value={itemRepaymentTotal}
+                        onValueChange={setItemRepaymentTotal}
+                        placeholder="Rp. 0,00"
+                        className="apple-input w-full rounded-xl px-3.5 py-2.5 text-sm tabular-nums"
+                      />
+                      {estTotal > 0 && !itemRepaymentTotal && (
+                        <button
+                          type="button"
+                          onClick={() => setItemRepaymentTotal(String(estTotal))}
+                          className="mt-1.5 text-[11px] font-medium text-[#0A84FF] hover:opacity-80 cursor-pointer"
+                        >
+                          Pakai estimasi: {fmt(estTotal)}
+                        </button>
+                      )}
+                    </div>
+                  );
+                })()}
               </div>
 
-              {isLiability && isLoanAppInstitution(itemInstitution) && (
-                <div className="space-y-2 rounded-2xl bg-[#242426] border border-white/[0.08] p-3.5 ios-animate-in">
-                  <div className="flex items-center justify-between gap-2">
-                    <label htmlFor="sub-item-tenor" className="text-xs font-medium text-[#A1A1A6]">
-                      Tenor (Bulan)
+              {isLiability && (
+                <div>
+                  <div className="flex items-center justify-between gap-2 mb-1.5">
+                    <label htmlFor="sub-item-due-day" className="text-xs font-medium text-[#A1A1A6]">
+                      Jatuh Tempo (Tanggal & Bulan)
                     </label>
-                    <span className="text-[11px] text-[#8E8E93] truncate">
-                      {matchLenderPreset(itemInstitution)?.label || itemInstitution}
-                    </span>
+                    <span className="text-[11px] text-[#8E8E93]">Otomatis maju saat dibayar</span>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <input
-                      id="sub-item-tenor"
-                      type="text"
-                      inputMode="numeric"
-                      value={itemTenor}
-                      onChange={(e) =>
-                        setItemTenor(e.target.value.replace(/\D/g, '').slice(0, 3))
-                      }
-                      placeholder="Contoh: 12"
-                      className="apple-input w-full rounded-xl px-3.5 py-2 text-sm tabular-nums"
-                    />
-                    <span className="text-xs font-medium text-[#8E8E93] shrink-0">bulan</span>
-                  </div>
-                  <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
-                    {['1', '3', '6', '12', '24'].map((m) => (
-                      <button
-                        key={m}
-                        type="button"
-                        onClick={() => setItemTenor(m)}
-                        className={`px-2.5 py-1 rounded-lg text-[11px] font-medium transition-colors cursor-pointer ${
-                          itemTenor === m
-                            ? 'accent-bg text-white'
-                            : 'bg-white/[0.06] text-[#A1A1A6] hover:text-[#F5F5F7]'
-                        }`}
-                      >
-                        {m} bln
-                      </button>
-                    ))}
-                  </div>
+                  <DayMonthPicker
+                    idPrefix="sub-item-due"
+                    value={itemDueDate}
+                    onChange={setItemDueDate}
+                  />
                 </div>
               )}
 
+              {isLiability && (() => {
+                const pNum = Math.max(0, Number(itemBalance.replace(/[^\d.]/g, '')) || 0);
+                const rNum = Math.max(0, Number(itemRepaymentTotal.replace(/[^\d.]/g, '')) || 0);
+                const effectiveTotal = rNum > 0 ? rNum : pNum;
+                const tNum = Math.max(0, Number(itemTenor.replace(/\D/g, '')) || 0);
+                const estMonthly = effectiveTotal > 0 && tNum > 0 ? Math.ceil(effectiveTotal / tNum) : 0;
+                const presetTenors = ['1', '2', '3', '6', '9', '12', '18', '24', '36'];
+                const tenorOptions =
+                  itemTenor && !presetTenors.includes(itemTenor)
+                    ? [itemTenor, ...presetTenors].sort((a, b) => Number(a) - Number(b))
+                    : presetTenors;
+                return (
+                  <div className="grid grid-cols-[minmax(0,0.85fr)_minmax(0,1.25fr)] sm:grid-cols-2 gap-2.5 sm:gap-4 items-start">
+                    <div className="min-w-0">
+                      <label
+                        htmlFor="sub-item-tenor"
+                        className="block text-xs font-medium text-[#A1A1A6] mb-1.5 truncate"
+                      >
+                        Tenor
+                      </label>
+                      <select
+                        id="sub-item-tenor"
+                        value={itemTenor}
+                        onChange={(e) => setItemTenor(e.target.value)}
+                        className="apple-input w-full h-[42px] rounded-xl px-2.5 sm:px-3.5 text-sm cursor-pointer tabular-nums min-w-0"
+                      >
+                        <option value="">Pilih tenor</option>
+                        {tenorOptions.map((m) => (
+                          <option key={m} value={m}>
+                            {m} Bulan
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="min-w-0">
+                      <label
+                        htmlFor="sub-item-monthly"
+                        className="block text-xs font-medium text-[#A1A1A6] mb-1.5 truncate"
+                      >
+                        Cicilan per Bulan (IDR)
+                      </label>
+                      <CurrencyInput
+                        id="sub-item-monthly"
+                        min={0}
+                        value={itemMonthlyInstallment}
+                        onValueChange={setItemMonthlyInstallment}
+                        placeholder="Rp. 0,00"
+                        className="apple-input w-full h-[42px] rounded-xl px-3 sm:px-3.5 text-sm tabular-nums min-w-0"
+                      />
+                      {estMonthly > 0 && !itemMonthlyInstallment && (
+                        <button
+                          type="button"
+                          onClick={() => setItemMonthlyInstallment(String(estMonthly))}
+                          className="mt-1.5 text-[11px] font-medium text-[#0A84FF] hover:opacity-80 cursor-pointer"
+                        >
+                          Pakai estimasi: {fmt(estMonthly)}/bln
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })()}
+
               {isLiability && itemStatusMode === 'berjalan' && (() => {
-                const previewPrincipal = Math.max(0, Number(itemBalance.replace(/[^\d.]/g, '')) || 0);
+                const previewPokok = Math.max(0, Number(itemBalance.replace(/[^\d.]/g, '')) || 0);
+                const previewRepayment = Math.max(
+                  0,
+                  Number(itemRepaymentTotal.replace(/[^\d.]/g, '')) || 0
+                );
+                const previewTotal = previewRepayment > 0 ? previewRepayment : previewPokok;
+                const hasSeparateRepayment = previewRepayment > 0 && previewPokok !== previewRepayment;
                 const previewPaid = Math.max(0, Number(itemPaidAmount.replace(/[^\d.]/g, '')) || 0);
-                const exceedsPrincipal = previewPaid > previewPrincipal;
-                const previewRemaining = Math.max(0, previewPrincipal - previewPaid);
+                const exceedsTotal = previewPaid > previewTotal;
+                const previewRemaining = Math.max(0, previewTotal - previewPaid);
                 return (
                   <div className="space-y-3 rounded-2xl bg-[#242426] border border-white/[0.08] p-3.5 ios-animate-in">
                     <div>
@@ -2774,17 +3242,24 @@ export function ProfileView() {
                         placeholder="Rp. 0,00"
                         className="apple-input w-full rounded-xl px-3.5 py-2.5 text-sm tabular-nums"
                       />
-                      {exceedsPrincipal && (
+                      {exceedsTotal && (
                         <p className="text-[11px] font-medium text-[#FF453A] mt-1.5">
-                          Nominal terbayar melebihi pokok ({fmt(previewPrincipal)}).
+                          Nominal terbayar melebihi{' '}
+                          {hasSeparateRepayment ? 'jumlah pelunasan' : 'pokok'} ({fmt(previewTotal)}).
                         </p>
                       )}
                     </div>
 
                     <div className="rounded-xl bg-black/[0.04] dark:bg-white/[0.05] px-3.5 py-2.5 space-y-1.5 text-xs">
+                      {hasSeparateRepayment && (
+                        <div className="flex items-center justify-between gap-2 text-[#A1A1A6]">
+                          <span>Pokok</span>
+                          <span className="tabular-nums font-medium">{fmt(previewPokok)}</span>
+                        </div>
+                      )}
                       <div className="flex items-center justify-between gap-2 text-[#A1A1A6]">
-                        <span>Pokok</span>
-                        <span className="tabular-nums font-medium">{fmt(previewPrincipal)}</span>
+                        <span>{hasSeparateRepayment ? 'Jumlah Pelunasan' : 'Pokok'}</span>
+                        <span className="tabular-nums font-medium">{fmt(previewTotal)}</span>
                       </div>
                       <div className="flex items-center justify-between gap-2 text-[#A1A1A6]">
                         <span>Sudah Terbayar</span>
@@ -2802,6 +3277,21 @@ export function ProfileView() {
                           {fmt(previewRemaining)}
                         </span>
                       </div>
+                      {(() => {
+                        const previewMonthly = Math.max(
+                          0,
+                          Number(itemMonthlyInstallment.replace(/[^\d.]/g, '')) || 0
+                        );
+                        if (previewMonthly <= 0 || previewRemaining <= 0) return null;
+                        return (
+                          <div className="flex items-center justify-between gap-2 text-[#A1A1A6]">
+                            <span>Perkiraan Sisa Cicilan</span>
+                            <span className="tabular-nums font-medium text-[#F5F5F7]">
+                              ± {Math.ceil(previewRemaining / previewMonthly)}x bayar
+                            </span>
+                          </div>
+                        );
+                      })()}
                     </div>
                   </div>
                 );

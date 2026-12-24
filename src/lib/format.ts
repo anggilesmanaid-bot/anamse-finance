@@ -139,7 +139,7 @@ const MONTHS_ID = [
   'Des',
 ];
 
-const MONTHS_FULL_ID = [
+export const MONTHS_FULL_ID = [
   'Januari',
   'Februari',
   'Maret',
@@ -186,6 +186,71 @@ export function formatDateID(isoDate: string): string {
   const [y, m, d] = isoDate.slice(0, 10).split('-').map(Number);
   if (!y || !m || !d) return isoDate;
   return `${d} ${MONTHS_ID[m - 1] ?? ''} ${y}`;
+}
+
+export function formatDayMonthID(isoDate: string): string {
+  if (!isoDate || isoDate.length < 10) return isoDate;
+  const [y, m, d] = isoDate.slice(0, 10).split('-').map(Number);
+  if (!y || !m || !d) return isoDate;
+  return `${d} ${MONTHS_ID[m - 1] ?? ''}`;
+}
+
+export function formatDayMonthLongID(isoDate: string): string {
+  if (!isoDate || isoDate.length < 10) return isoDate;
+  const [y, m, d] = isoDate.slice(0, 10).split('-').map(Number);
+  if (!y || !m || !d) return isoDate;
+  return `${d} ${MONTHS_FULL_ID[m - 1] ?? ''}`;
+}
+
+export function parseDayMonthFromISO(isoDate?: string): { day: string; month: string; year: number | null } {
+  if (!isoDate || isoDate.length < 10) return { day: '', month: '', year: null };
+  const [y, m, d] = isoDate.slice(0, 10).split('-').map(Number);
+  if (!y || !m || !d || m < 1 || m > 12 || d < 1 || d > 31) {
+    return { day: '', month: '', year: null };
+  }
+  return { day: String(d), month: String(m), year: y };
+}
+
+function getDaysInMonth(year: number, month1To12: number): number {
+  return new Date(year, month1To12, 0).getDate();
+}
+
+export function buildDueDateFromDayMonth(
+  day: number,
+  month: number,
+  options?: { preferredYear?: number | null; rollForwardIfPast?: boolean }
+): string {
+  if (!Number.isFinite(day) || !Number.isFinite(month) || month < 1 || month > 12 || day < 1) {
+    return '';
+  }
+  const now = new Date();
+  let year =
+    options?.preferredYear && options.preferredYear >= 2000 && options.preferredYear <= 2100
+      ? options.preferredYear
+      : now.getFullYear();
+
+  const build = (y: number) => {
+    const safeDay = Math.min(Math.round(day), getDaysInMonth(y, month));
+    return `${y}-${String(month).padStart(2, '0')}-${String(safeDay).padStart(2, '0')}`;
+  };
+
+  let candidate = build(year);
+  if (options?.rollForwardIfPast && !options?.preferredYear && candidate < todayISO()) {
+    year += 1;
+    candidate = build(year);
+  }
+  return candidate;
+}
+
+export function advanceDueDateByMonths(isoDate: string, months = 1): string {
+  if (!isoDate || isoDate.length < 10) return '';
+  const [y, m, d] = isoDate.slice(0, 10).split('-').map(Number);
+  if (!y || !m || !d) return '';
+  const totalMonths = y * 12 + (m - 1) + Math.max(0, Math.round(months));
+  const nextYear = Math.floor(totalMonths / 12);
+  const nextMonth = (totalMonths % 12) + 1;
+  const safeDay = Math.min(d, getDaysInMonth(nextYear, nextMonth));
+  return `${nextYear}-${String(nextMonth).padStart(2, '0')}-${String(safeDay).padStart(2, '0')}`;
 }
 
 export function formatMonthShort(yyyyMM: string): string {

@@ -311,16 +311,124 @@ export function isLoanAppInstitution(institution?: string): boolean {
   return preset.category === 'paylater' || preset.category === 'pinjaman';
 }
 
+export type LiabilityEntryType = 'pinjam' | 'cicilan';
+
 const TENOR_PREFIX_RE = /^Tenor:\s*(\d{1,3})\s*bulan(?:\s*·\s*|\s*$)/i;
+const CICILAN_PREFIX_RE = /^Cicilan:\s*(\d+(?:\.\d{1,2})?)\s*\/bln(?:\s*·\s*|\s*$)/i;
+const TIPE_PREFIX_RE = /^Tipe:\s*(pinjam|cicilan)(?:\s*·\s*|\s*$)/i;
+const BARANG_PREFIX_RE = /^Barang:\s*([^·]+?)(?:\s*·\s*|\s*$)/i;
+const POKOK_PREFIX_RE = /^Pokok:\s*(\d+(?:\.\d{1,2})?)(?:\s*·\s*|\s*$)/i;
+
+export function parseLiabilityMetaFromNote(note?: string): {
+  tenor: number | null;
+  monthlyInstallment: number | null;
+  basePrincipal: number | null;
+  liabilityType: LiabilityEntryType;
+  productName: string;
+  cleanNote: string;
+} {
+  let rest = (note || '').trim();
+  let tenor: number | null = null;
+  let monthlyInstallment: number | null = null;
+  let basePrincipal: number | null = null;
+  let liabilityType: LiabilityEntryType = 'pinjam';
+  let productName = '';
+
+  for (let i = 0; i < 8 && rest; i += 1) {
+    const tipeMatch = rest.match(TIPE_PREFIX_RE);
+    if (tipeMatch) {
+      liabilityType = tipeMatch[1].toLowerCase() === 'cicilan' ? 'cicilan' : 'pinjam';
+      rest = rest.slice(tipeMatch[0].length).trim();
+      continue;
+    }
+    const barangMatch = rest.match(BARANG_PREFIX_RE);
+    if (barangMatch) {
+      productName = barangMatch[1].trim();
+      rest = rest.slice(barangMatch[0].length).trim();
+      continue;
+    }
+    const pokokMatch = rest.match(POKOK_PREFIX_RE);
+    if (pokokMatch) {
+      const parsed = Number(pokokMatch[1]);
+      if (Number.isFinite(parsed) && parsed > 0) basePrincipal = parsed;
+      rest = rest.slice(pokokMatch[0].length).trim();
+      continue;
+    }
+    const tenorMatch = rest.match(TENOR_PREFIX_RE);
+    if (tenorMatch) {
+      const parsed = Number(tenorMatch[1]);
+      if (Number.isFinite(parsed) && parsed > 0) tenor = parsed;
+      rest = rest.slice(tenorMatch[0].length).trim();
+      continue;
+    }
+    const cicilanMatch = rest.match(CICILAN_PREFIX_RE);
+    if (cicilanMatch) {
+      const parsed = Number(cicilanMatch[1]);
+      if (Number.isFinite(parsed) && parsed > 0) monthlyInstallment = parsed;
+      rest = rest.slice(cicilanMatch[0].length).trim();
+      continue;
+    }
+    break;
+  }
+
+  return { tenor, monthlyInstallment, basePrincipal, liabilityType, productName, cleanNote: rest };
+}
+
+export function composeLiabilityNote(params: {
+  cleanNote: string;
+  tenorValue?: string;
+  monthlyInstallmentValue?: string;
+  basePrincipalValue?: string;
+  liabilityType?: LiabilityEntryType;
+  productName?: string;
+  includeTenor?: boolean;
+}): string {
+  const parts: string[] = [];
+
+  if (params.liabilityType === 'cicilan') {
+    parts.push('Tipe: cicilan');
+    const cleanProduct = (params.productName || '').replace(/·/g, ' ').trim().slice(0, 60);
+    if (cleanProduct) {
+      parts.push(`Barang: ${cleanProduct}`);
+    }
+  }
+
+  if (params.basePrincipalValue) {
+    const cleaned = params.basePrincipalValue.replace(/[^\d.]/g, '');
+    const parsedPokok = Number(cleaned);
+    if (Number.isFinite(parsedPokok) && parsedPokok > 0) {
+      const rounded = Math.round(parsedPokok * 100) / 100;
+      parts.push(`Pokok: ${rounded}`);
+    }
+  }
+
+  if (params.includeTenor && params.tenorValue) {
+    const digits = params.tenorValue.replace(/\D/g, '');
+    const parsedTenor = Number(digits);
+    if (Number.isFinite(parsedTenor) && parsedTenor > 0) {
+      parts.push(`Tenor: ${Math.min(120, Math.round(parsedTenor))} bulan`);
+    }
+  }
+
+  if (params.monthlyInstallmentValue) {
+    const cleaned = params.monthlyInstallmentValue.replace(/[^\d.]/g, '');
+    const parsedMonthly = Number(cleaned);
+    if (Number.isFinite(parsedMonthly) && parsedMonthly > 0) {
+      const rounded = Math.round(parsedMonthly * 100) / 100;
+      parts.push(`Cicilan: ${rounded}/bln`);
+    }
+  }
+
+  const trimmedNote = params.cleanNote.trim();
+  const prefix = parts.join(' · ');
+  if (!prefix) return trimmedNote.slice(0, 240);
+  if (!trimmedNote) return prefix.slice(0, 240);
+  const maxNoteLen = Math.max(0, 240 - prefix.length - 3);
+  return maxNoteLen > 0 ? `${prefix} · ${trimmedNote.slice(0, maxNoteLen)}` : prefix.slice(0, 240);
+}
 
 export function parseTenorFromNote(note?: string): { tenor: number | null; cleanNote: string } {
-  const raw = (note || '').trim();
-  if (!raw) return { tenor: null, cleanNote: '' };
-  const match = raw.match(TENOR_PREFIX_RE);
-  if (!match) return { tenor: null, cleanNote: raw };
-  const parsed = Number(match[1]);
-  const tenor = Number.isFinite(parsed) && parsed > 0 ? parsed : null;
-  const cleanNote = raw.slice(match[0].length).trim();
+  const { tenor, cleanNote } = parseLiabilityMetaFromNote(note);
   return { tenor, cleanNote };
 }
 
@@ -329,14 +437,7 @@ export function composeNoteWithTenor(
   tenorValue: string,
   includeTenor: boolean,
 ): string {
-  const trimmedNote = cleanNote.trim();
-  if (!includeTenor) return trimmedNote;
-  const digits = tenorValue.replace(/\D/g, '');
-  const parsed = Number(digits);
-  if (!Number.isFinite(parsed) || parsed <= 0) return trimmedNote;
-  const clamped = Math.min(120, Math.round(parsed));
-  const prefix = `Tenor: ${clamped} bulan`;
-  return trimmedNote ? `${prefix} · ${trimmedNote}`.slice(0, 240) : prefix;
+  return composeLiabilityNote({ cleanNote, tenorValue, includeTenor });
 }
 
 export function LenderLogo({

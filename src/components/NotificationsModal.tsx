@@ -10,7 +10,13 @@ import {
   Wallet,
 } from 'lucide-react';
 import { useFinance } from '../context/FinanceContext';
-import { currentMonthISO, formatCurrency, formatDateID, todayISO } from '../lib/format';
+import {
+  currentMonthISO,
+  formatCurrency,
+  formatDateID,
+  formatDayMonthID,
+  todayISO,
+} from '../lib/format';
 import { IOS27ArrowLeft } from './ui/IOS27Icon';
 
 export type NotificationSeverity = 'urgent' | 'warning' | 'info';
@@ -132,7 +138,7 @@ export function useSmartNotifications() {
           severity,
           source: 'liability',
           title: `Tagihan ${a.name}`,
-          subtitle: `Sisa ${fmt(a.balance)} · Jatuh tempo ${formatDateID(a.dueDate || '')}`,
+          subtitle: `Sisa ${fmt(a.balance)} · Jatuh tempo ${formatDayMonthID(a.dueDate || '')}`,
           badgeText: formatDueBadge(days),
           sortOrder: days,
           actionLabel: 'Buka Kewajiban',
