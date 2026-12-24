@@ -327,7 +327,7 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     root.classList.toggle('light', profile.themeMode === 'light');
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) {
-      metaTheme.setAttribute('content', profile.themeMode === 'light' ? '#F4F6FB' : '#080A10');
+      metaTheme.setAttribute('content', profile.themeMode === 'light' ? '#FFFFFF' : '#090B10');
     }
     writeCachedPrefs({
       accentColor: profile.accentColor,

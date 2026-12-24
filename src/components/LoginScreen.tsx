@@ -808,7 +808,7 @@ export function LoginScreen() {
       </div>
 
       {/* Main Container */}
-      <div className="relative z-10 w-full max-w-[380px] mx-auto my-auto min-h-[min(100%,660px)] flex flex-col justify-between px-5 pt-4 pb-5">
+      <div className="relative z-10 w-full max-w-[380px] mx-auto my-auto min-h-[min(100%,660px)] flex flex-col justify-between pl-[max(1.25rem,env(safe-area-inset-left,0px))] pr-[max(1.25rem,env(safe-area-inset-right,0px))] pt-[max(1rem,calc(env(safe-area-inset-top,0px)+0.625rem))] pb-[max(1.25rem,calc(env(safe-area-inset-bottom,0px)+0.75rem))]">
         {/* Top Bar: Theme Toggle + Edit Button on Left */}
         <header className="flex items-center justify-between shrink-0 relative z-30">
           <div className="flex items-center gap-2">
@@ -1205,7 +1205,7 @@ export function LoginScreen() {
       {/* Floating Frosted Glass Object Editor Panel (visible when Edit Mode is ON) */}
       {isEditMode && (
         <div
-          className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-24px)] max-w-[366px] rounded-[24px] bg-[#140407]/82 backdrop-blur-2xl border border-white/25 p-3.5 shadow-[0_20px_50px_rgba(0,0,0,0.45)] space-y-3 ios-sheet-enter"
+          className="fixed bottom-[max(1rem,calc(env(safe-area-inset-bottom,0px)+0.5rem))] left-1/2 -translate-x-1/2 z-40 w-[calc(100%-24px)] max-w-[366px] rounded-[24px] bg-[#140407]/82 backdrop-blur-2xl border border-white/25 p-3.5 shadow-[0_20px_50px_rgba(0,0,0,0.45)] space-y-3 ios-sheet-enter"
           role="region"
           aria-label="Editor Posisi dan Ukuran Objek"
         >
@@ -1478,7 +1478,7 @@ export function LoginScreen() {
       {/* Centered Biometric Verification Popup Overlay (Face ID / Touch ID) */}
       {(authPopup === 'face' || authPopup === 'touch') && (
         <div
-          className="fixed inset-0 z-[75] flex items-center justify-center p-4 ios-modal-backdrop ios-backdrop-enter"
+          className="fixed inset-0 z-[75] flex items-center justify-center px-4 pt-[max(1rem,env(safe-area-inset-top,0px))] pb-[max(1rem,env(safe-area-inset-bottom,0px))] ios-modal-backdrop ios-backdrop-enter"
           onClick={() => setAuthPopup('none')}
           role="dialog"
           aria-modal="true"

@@ -183,84 +183,86 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* Main Column */}
       <div className="flex-1 min-w-0 flex flex-col">
-        {/* Compact Top Bar — 3 clean zones, single line */}
-        <header className="sticky top-0 z-30 h-[50px] lg:h-[58px] apple-glass px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-1.5 min-w-0 min-h-[28.5px] shrink-0">
-            <img
-              src="/assets/aistudio/logo_anamsel_transparent.png"
-              alt="Logo ANAMSEL"
-              className="lg:hidden h-[20px] sm:h-[22px] w-auto object-contain shrink-0 select-none pointer-events-none"
-            />
-            <h1 className="flex flex-col justify-center gap-[1.5px] min-w-0">
+        {/* Compact Top Bar — clears device status bar / notch when installed on iOS & Android */}
+        <header className="sticky top-0 z-30 apple-glass pt-safe">
+          <div className="h-[50px] lg:h-[58px] pl-[max(1rem,env(safe-area-inset-left,0px))] pr-[max(1rem,env(safe-area-inset-right,0px))] sm:px-6 lg:px-8 flex items-center justify-between gap-4">
+            <div className="flex items-center gap-1.5 min-w-0 min-h-[28.5px] shrink-0">
               <img
-                src="/assets/aistudio/Salinan_dari_COMING_2_829f2b0c.PNG"
-                alt="ANAMSEL"
-                className="h-[14px] sm:h-[15px] w-auto object-contain object-left invert dark:invert-0 select-none pointer-events-none"
+                src="/assets/aistudio/logo_anamsel_transparent.png"
+                alt="Logo ANAMSEL"
+                className="lg:hidden h-[20px] sm:h-[22px] w-auto object-contain shrink-0 select-none pointer-events-none"
               />
-              <span className="font-samsung-sharp text-[7.5px] sm:text-[8px] font-semibold tracking-[0.34em] uppercase text-[#1C1C1E]/80 dark:text-white/80 leading-none whitespace-nowrap pl-[2px]">
-                FINANCE
-              </span>
-            </h1>
-          </div>
-
-          <div className="flex items-center gap-2 shrink-0">
-            <PWAInstallButton variant="header" />
-            <button
-              type="button"
-              onClick={() => (notificationsOpen ? closeNotifications() : openNotifications())}
-              aria-label={unreadCount > 0 ? `Notifikasi (${unreadCount} belum dibaca)` : 'Notifikasi'}
-              aria-current={notificationsOpen ? 'page' : undefined}
-              title="Notifikasi"
-              className={`relative w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center transition-colors cursor-pointer shrink-0 active:scale-[0.94] ${
-                notificationsOpen
-                  ? 'accent-bg text-white shadow-[0_4px_12px_rgba(221,25,34,0.35)]'
-                  : 'bg-black/[0.05] hover:bg-black/[0.09] dark:bg-white/[0.07] dark:hover:bg-white/[0.13] text-[#1C1C1E] dark:text-[#F5F5F7]'
-              }`}
-            >
-              <Bell className="w-[17px] h-[17px]" />
-              {unreadCount > 0 && !notificationsOpen && (
-                <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-[16px] px-1 rounded-full bg-[#FF3B30] text-white text-[9.5px] font-bold flex items-center justify-center leading-none tabular-nums shadow-[0_2px_6px_rgba(255,59,48,0.45)]">
-                  {unreadCount > 9 ? '9+' : unreadCount}
+              <h1 className="flex flex-col justify-center gap-[1.5px] min-w-0">
+                <img
+                  src="/assets/aistudio/Salinan_dari_COMING_2_829f2b0c.PNG"
+                  alt="ANAMSEL"
+                  className="h-[14px] sm:h-[15px] w-auto object-contain object-left invert dark:invert-0 select-none pointer-events-none"
+                />
+                <span className="font-samsung-sharp text-[7.5px] sm:text-[8px] font-semibold tracking-[0.34em] uppercase text-[#1C1C1E]/80 dark:text-white/80 leading-none whitespace-nowrap pl-[2px]">
+                  FINANCE
                 </span>
-              )}
-            </button>
-            {isGuestMode ? (
+              </h1>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <PWAInstallButton variant="header" />
               <button
                 type="button"
-                onClick={() => void signInGoogle()}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl accent-bg text-white text-xs sm:text-sm font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0"
-              >
-                <LogIn className="w-3.5 h-3.5 shrink-0" />
-                <span>Masuk</span>
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setActiveTab('profil')}
-                aria-label={profile.displayName || 'Profil'}
-                title={profile.displayName || 'Profil'}
-                className={`w-8 h-8 sm:w-9 sm:h-9 rounded-full overflow-hidden p-0 transition-transform duration-200 cursor-pointer shrink-0 active:scale-[0.94] hover:brightness-105 ${
-                  !notificationsOpen && activeTab === 'profil'
-                    ? 'ring-2 ring-[#FF3B30] ring-offset-1 ring-offset-transparent'
-                    : 'ring-1 ring-black/10 dark:ring-white/15'
+                onClick={() => (notificationsOpen ? closeNotifications() : openNotifications())}
+                aria-label={unreadCount > 0 ? `Notifikasi (${unreadCount} belum dibaca)` : 'Notifikasi'}
+                aria-current={notificationsOpen ? 'page' : undefined}
+                title="Notifikasi"
+                className={`relative w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center transition-colors cursor-pointer shrink-0 active:scale-[0.94] ${
+                  notificationsOpen
+                    ? 'accent-bg text-white shadow-[0_4px_12px_rgba(221,25,34,0.35)]'
+                    : 'bg-black/[0.05] hover:bg-black/[0.09] dark:bg-white/[0.07] dark:hover:bg-white/[0.13] text-[#1C1C1E] dark:text-[#F5F5F7]'
                 }`}
               >
-                <img
-                  src={photoSrc}
-                  alt={profile.displayName || 'Profil'}
-                  referrerPolicy="no-referrer"
-                  onError={(e) => {
-                    (e.currentTarget as HTMLImageElement).src = AVATAR_FALLBACK;
-                  }}
-                  className="w-full h-full object-cover bg-[#2C2C2E]"
-                />
+                <Bell className="w-[17px] h-[17px]" />
+                {unreadCount > 0 && !notificationsOpen && (
+                  <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-[16px] px-1 rounded-full bg-[#FF3B30] text-white text-[9.5px] font-bold flex items-center justify-center leading-none tabular-nums shadow-[0_2px_6px_rgba(255,59,48,0.45)]">
+                    {unreadCount > 9 ? '9+' : unreadCount}
+                  </span>
+                )}
               </button>
-            )}
+              {isGuestMode ? (
+                <button
+                  type="button"
+                  onClick={() => void signInGoogle()}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl accent-bg text-white text-xs sm:text-sm font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  <LogIn className="w-3.5 h-3.5 shrink-0" />
+                  <span>Masuk</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('profil')}
+                  aria-label={profile.displayName || 'Profil'}
+                  title={profile.displayName || 'Profil'}
+                  className={`w-8 h-8 sm:w-9 sm:h-9 rounded-full overflow-hidden p-0 transition-transform duration-200 cursor-pointer shrink-0 active:scale-[0.94] hover:brightness-105 ${
+                    !notificationsOpen && activeTab === 'profil'
+                      ? 'ring-2 ring-[#FF3B30] ring-offset-1 ring-offset-transparent'
+                      : 'ring-1 ring-black/10 dark:ring-white/15'
+                  }`}
+                >
+                  <img
+                    src={photoSrc}
+                    alt={profile.displayName || 'Profil'}
+                    referrerPolicy="no-referrer"
+                    onError={(e) => {
+                      (e.currentTarget as HTMLImageElement).src = AVATAR_FALLBACK;
+                    }}
+                    className="w-full h-full object-cover bg-[#2C2C2E]"
+                  />
+                </button>
+              )}
+            </div>
           </div>
         </header>
 
         {/* Scrollable Content Viewport */}
-        <main className="flex-1 w-full max-w-[1080px] mx-auto px-4 sm:px-6 lg:px-8 pt-4 lg:pt-6 pb-24 lg:pb-10">
+        <main className="flex-1 w-full max-w-[1080px] mx-auto px-4 sm:px-6 lg:px-8 pt-4 lg:pt-6 pb-[calc(6rem+env(safe-area-inset-bottom,0px))] lg:pb-10">
           {notificationsOpen ? (
             <NotificationsPage
               onBack={closeNotifications}

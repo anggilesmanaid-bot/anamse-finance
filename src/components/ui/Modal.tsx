@@ -42,7 +42,7 @@ export function Modal({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[60] flex items-center justify-center p-3.5 sm:p-6 ios-modal-backdrop ios-backdrop-enter"
+      className="fixed inset-0 z-[60] flex items-center justify-center px-3.5 sm:px-6 pt-[max(0.875rem,env(safe-area-inset-top,0px))] pb-[max(0.875rem,env(safe-area-inset-bottom,0px))] ios-modal-backdrop ios-backdrop-enter"
       onClick={onClose}
       role="dialog"
       aria-modal="true"

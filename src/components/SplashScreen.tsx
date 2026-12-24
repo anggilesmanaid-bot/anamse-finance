@@ -5,14 +5,16 @@ interface SplashScreenProps {
 }
 
 /**
- * Exact continuous 3D ribbon centerline traced LEFT -> RIGHT across logo_anamsel_transparent.png (253x152):
- * 1. Bottom-left tip -> climbs over the left crest
- * 2. Curves down into the center valley
- * 3. Curves smoothly back up along the inner strap to the tall right crest
- * 4. Curves out and down to the bottom-right tip
+ * Pixel-verified 3D crease fold polygons matched directly against logo_anamsel_transparent.png (253x152)
+ * so every strand/fold unfurls along its true physical axis with zero cuts, spikes, or missing pixels.
  */
-const RIBBON_PATH_LTR =
-  'M 0 154 C 4 150, 11 142, 18 128 C 32 96, 46 65, 62 68 C 82 72, 92 104, 106 124 C 120 144, 142 140, 144 118 C 146 92, 114 66, 114 42 C 114 18, 132 10, 150 18 C 170 26, 182 62, 194 88 C 208 118, 226 134, 252 134';
+const FOLD_1_POLY = '-4,158 -4,52 60,52 54,60 47,68 43,75 49,74 58,76 66,83 72,94 76,108 78,120 78,158';
+const FOLD_2_POLY =
+  '43,75 47,68 54,60 60,52 95,52 98,60 103,64 106,68 108,72 111,76 112,80 114,84 116,88 118,92 120,96 121,100 123,104 125,108 127,112 129,116 131,120 133,124 136,128 140,132 149,136 159,134 162,158 84,158 76,108 72,94 66,83 58,76 49,74';
+const FOLD_3_POLY =
+  '94,20 99,25 104,22 110,20 116,22 122,28 125,32 128,36 130,40 133,44 135,48 137,52 139,56 141,60 142,64 144,68 146,72 148,76 150,80 152,84 154,88 156,92 157,96 160,100 161,106 162,124 161,134 159,134 149,136 140,132 136,128 133,124 131,120 129,116 127,112 125,108 123,104 121,100 120,96 118,92 116,88 114,84 112,80 111,76 108,72 106,68 103,64 98,60 94,54';
+const FOLD_4_POLY =
+  '94,-6 258,-6 258,158 161,158 161,106 160,100 157,96 156,92 154,88 152,84 150,80 148,76 146,72 144,68 142,64 141,60 139,56 137,52 135,48 133,44 130,40 128,36 125,32 122,28 116,22 110,20 104,22 99,25 94,20';
 
 export function SplashScreen({ onFinish }: SplashScreenProps) {
   const [exiting, setExiting] = useState(false);
@@ -59,42 +61,71 @@ export function SplashScreen({ onFinish }: SplashScreenProps) {
             aria-hidden="true"
           >
             <defs>
-              <linearGradient id="splashLtrGloss" x1="0%" y1="100%" x2="100%" y2="0%">
-                <stop offset="0%" stopColor="rgba(221,25,34,0)" />
-                <stop offset="45%" stopColor="rgba(255,75,84,0.65)" />
-                <stop offset="85%" stopColor="rgba(255,235,236,0.9)" />
-                <stop offset="100%" stopColor="rgba(255,255,255,0)" />
-              </linearGradient>
-
               <linearGradient id="splashLtrSheenGrad" x1="0%" y1="0%" x2="100%" y2="0%">
                 <stop offset="0%" stopColor="rgba(255,255,255,0)" />
-                <stop offset="46%" stopColor="rgba(255,255,255,0.62)" />
-                <stop offset="56%" stopColor="rgba(255,255,255,0.16)" />
+                <stop offset="46%" stopColor="rgba(255,255,255,0.58)" />
+                <stop offset="56%" stopColor="rgba(255,255,255,0.14)" />
                 <stop offset="100%" stopColor="rgba(255,255,255,0)" />
               </linearGradient>
 
-              <mask id="splashLtrMask">
-                <rect x="-12" y="-12" width="277" height="176" fill="#000" />
-                {/* Tight smooth stroke unveils strictly the active ribbon fold left -> right */}
-                <path
-                  d={RIBBON_PATH_LTR}
-                  fill="none"
-                  stroke="#FFFFFF"
-                  strokeWidth="42"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  pathLength={100}
-                  className="splash-ltr-mask-draw"
-                />
-                {/* Ensures every outer edge pixel finishes razor-sharp */}
-                <rect
-                  x="0"
-                  y="0"
-                  width="253"
-                  height="152"
-                  fill="#FFFFFF"
-                  className="splash-ltr-mask-lock"
-                />
+              {/* Soft feathered ribbon front so each fold unfolds organically like satin silk */}
+              <linearGradient id="splashFeatherMask" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stopColor="#FFFFFF" stopOpacity="1" />
+                <stop offset="92.5%" stopColor="#FFFFFF" stopOpacity="1" />
+                <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
+              </linearGradient>
+
+              <clipPath id="splashFold1">
+                <polygon points={FOLD_1_POLY} />
+              </clipPath>
+              <clipPath id="splashFold2">
+                <polygon points={FOLD_2_POLY} />
+              </clipPath>
+              <clipPath id="splashFold3">
+                <polygon points={FOLD_3_POLY} />
+              </clipPath>
+              <clipPath id="splashFold4">
+                <polygon points={FOLD_4_POLY} />
+              </clipPath>
+
+              <mask id="splashLtrMask" maskUnits="userSpaceOnUse" x="-40" y="-40" width="340" height="240">
+                <rect x="-40" y="-40" width="340" height="240" fill="#000" />
+
+                {/* Fold 1: Bottom-left leg gliding smoothly up-right to the left crest */}
+                <g clipPath="url(#splashFold1)">
+                  <g transform="rotate(-66.5)">
+                    <g className="splash-fold-1">
+                      <rect x="-508" y="-260" width="360" height="560" fill="url(#splashFeatherMask)" />
+                    </g>
+                  </g>
+                </g>
+
+                {/* Fold 2: Left crest flowing seamlessly down-right into the bottom valley */}
+                <g clipPath="url(#splashFold2)">
+                  <g transform="rotate(58.5)">
+                    <g className="splash-fold-2">
+                      <rect x="-290" y="-260" width="360" height="560" fill="url(#splashFeatherMask)" />
+                    </g>
+                  </g>
+                </g>
+
+                {/* Fold 3: Inner dark arch rising smoothly behind Fold 2 to the tall crest */}
+                <g clipPath="url(#splashFold3)">
+                  <g transform="rotate(-109.9)">
+                    <g className="splash-fold-3">
+                      <rect x="-548" y="-260" width="360" height="560" fill="url(#splashFeatherMask)" />
+                    </g>
+                  </g>
+                </g>
+
+                {/* Fold 4: Wide glossy front-right ribbon sweeping smoothly to the tail tip */}
+                <g clipPath="url(#splashFold4)">
+                  <g transform="rotate(47)">
+                    <g className="splash-fold-4">
+                      <rect x="-286" y="-260" width="360" height="560" fill="url(#splashFeatherMask)" />
+                    </g>
+                  </g>
+                </g>
               </mask>
 
               <mask id="splashLtrLogoShape">
@@ -109,7 +140,7 @@ export function SplashScreen({ onFinish }: SplashScreenProps) {
               </mask>
             </defs>
 
-            {/* Real 3D shaded ANAMSEL ribbon logo revealed seamlessly left -> right */}
+            {/* Real 3D shaded ANAMSEL ribbon logo revealed seamlessly fold by fold */}
             <image
               href="/assets/aistudio/logo_anamsel_transparent.png"
               x="0"
@@ -119,20 +150,6 @@ export function SplashScreen({ onFinish }: SplashScreenProps) {
               preserveAspectRatio="xMidYMid meet"
               mask="url(#splashLtrMask)"
             />
-
-            {/* Clean subtle specular ribbon tip gliding smoothly along the curve */}
-            <g mask="url(#splashLtrLogoShape)">
-              <path
-                d={RIBBON_PATH_LTR}
-                fill="none"
-                stroke="url(#splashLtrGloss)"
-                strokeWidth="10"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                pathLength={100}
-                className="splash-ltr-lead"
-              />
-            </g>
 
             {/* Elegant left-to-right sheen gliding across the completed 3D logo */}
             <g mask="url(#splashLtrLogoShape)">
