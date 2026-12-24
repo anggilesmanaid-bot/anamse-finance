@@ -70,6 +70,7 @@ import {
   type LiabilityDebtKind,
   type ProfileSubView,
 } from '../../types/finance';
+import { isCreditCardAccount } from '../../data/bankAccountTypes';
 import { CurrencyInput } from '../ui/CurrencyInput';
 import { Modal } from '../ui/Modal';
 import { SecurityView } from './SecurityView';
@@ -1480,8 +1481,9 @@ export function ProfileView() {
             {groupItems.map((item, idx) => {
               const metrics = getLiabilityMetrics(item);
               const isPiutang = metrics.debtKind === 'piutang';
-              const isCicilan = !isPiutang && isInstallmentLiability(item);
-              const isAppLoan = !isPiutang && !isCicilan && isAppLoanLiability(item);
+              const isCreditCard = !isPiutang && isCreditCardAccount(item);
+              const isCicilan = !isPiutang && !isCreditCard && isInstallmentLiability(item);
+              const isAppLoan = !isPiutang && !isCreditCard && !isCicilan && isAppLoanLiability(item);
               const isLast = idx === groupItems.length - 1;
               const {
                 tenor: itemParsedTenor,
@@ -1514,20 +1516,24 @@ export function ProfileView() {
                           className={`text-[10px] font-semibold uppercase tracking-wide px-1.5 py-0.5 rounded-md shrink-0 ${
                             isPiutang
                               ? 'bg-[#30D158]/15 text-[#30D158]'
-                              : isCicilan
-                                ? 'bg-[#0A84FF]/15 text-[#0A84FF]'
-                                : isAppLoan
-                                  ? 'bg-[#FF9500]/15 text-[#FF9500]'
-                                  : 'bg-[#FF453A]/15 text-[#FF453A]'
+                              : isCreditCard
+                                ? 'bg-[#FF375F]/15 text-[#FF375F]'
+                                : isCicilan
+                                  ? 'bg-[#0A84FF]/15 text-[#0A84FF]'
+                                  : isAppLoan
+                                    ? 'bg-[#FF9500]/15 text-[#FF9500]'
+                                    : 'bg-[#FF453A]/15 text-[#FF453A]'
                           }`}
                         >
                           {isPiutang
                             ? 'Piutang'
-                            : isCicilan
-                              ? 'Cicilan'
-                              : isAppLoan
-                                ? 'Aplikasi'
-                                : 'Pribadi'}
+                            : isCreditCard
+                              ? 'Kartu Kredit'
+                              : isCicilan
+                                ? 'Cicilan'
+                                : isAppLoan
+                                  ? 'Aplikasi'
+                                  : 'Pribadi'}
                         </span>
                         <h3 className="text-sm sm:text-[15px] font-semibold text-[#F5F5F7] truncate">
                           {item.name}

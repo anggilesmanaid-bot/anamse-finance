@@ -7,9 +7,9 @@ import {
   IOS27Check,
   IOS27Landmark,
 } from '../ui/IOS27Icon';
-import { useFinance } from '../../context/FinanceContext';
+import { AUTO_CREDIT_CARD_ACCOUNT_ID, useFinance } from '../../context/FinanceContext';
 import { formatCurrency, formatDateID, todayISO } from '../../lib/format';
-import { parseAccountTypeFromNote } from '../../data/bankAccountTypes';
+import { isCreditCardAccount, parseAccountTypeFromNote } from '../../data/bankAccountTypes';
 import { FIELD_LIMITS, type AddTransactionMode, type CurrencyCode, type FinanceAccount } from '../../types/finance';
 import { CategoryIcon } from '../ui/CategoryIcon';
 import { CurrencyInput } from '../ui/CurrencyInput';
@@ -108,6 +108,9 @@ export function AddTransactionModal() {
     [categories, txType]
   );
 
+  const selectedCat =
+    filteredCats.find((c) => c.name === categoryName)?.name || filteredCats[0]?.name || '';
+
   const liquidAccounts = useMemo(
     () => accounts.filter((a) => a.kind === 'rekening' || a.kind === 'tabungan'),
     [accounts]
@@ -123,20 +126,38 @@ export function AddTransactionModal() {
     return nonCash.length > 0 ? nonCash : liquidAccounts;
   }, [liquidAccounts]);
 
-  const txSourceAccounts = useMemo(
+  const regularSourceAccounts = useMemo(
     () => accounts.filter((a) => a.kind === 'rekening' || isCashAccount(a)),
     [accounts]
   );
 
-  const selectedCat =
-    filteredCats.find((c) => c.name === categoryName)?.name ||
-    filteredCats[0]?.name ||
-    (txType === 'pemasukan' ? 'Pemasukan' : 'Lainnya');
-  const selectedAccObj =
-    txSourceAccounts.find((a) => a.id === selectedAccountId) ||
-    txSourceAccounts[0] ||
-    null;
-  const selectedAccLabel = selectedAccObj ? getAccountTypeLabel(selectedAccObj) : '';
+  const creditCardAccounts = useMemo(
+    () => accounts.filter((a) => isCreditCardAccount(a)),
+    [accounts]
+  );
+
+  const isAutoCreditCardSelected =
+    txType === 'pengeluaran' &&
+    (selectedAccountId === AUTO_CREDIT_CARD_ACCOUNT_ID ||
+      (regularSourceAccounts.length === 0 && creditCardAccounts.length === 0));
+
+  const selectedAccObj = isAutoCreditCardSelected
+    ? null
+    : creditCardAccounts.find((a) => a.id === selectedAccountId) ||
+      regularSourceAccounts.find((a) => a.id === selectedAccountId) ||
+      regularSourceAccounts[0] ||
+      (txType === 'pengeluaran' ? creditCardAccounts[0] : null) ||
+      null;
+
+  const isSelectedCreditCard =
+    isAutoCreditCardSelected || Boolean(selectedAccObj && isCreditCardAccount(selectedAccObj));
+  const isCreditCardExpense = txType === 'pengeluaran' && isSelectedCreditCard;
+
+  const selectedAccLabel = isAutoCreditCardSelected
+    ? 'Kartu Kredit'
+    : selectedAccObj
+      ? getAccountTypeLabel(selectedAccObj)
+      : '';
   const selectedMember = members[0]?.name || profile.displayName;
 
   const selectedBank =
@@ -180,8 +201,12 @@ export function AddTransactionModal() {
     try {
       const cleanTitle = title.trim();
       const cleanNote = note.trim();
-      const matchedAcc = updateBalance && selectedAccObj ? selectedAccObj : undefined;
+      const shouldUpdateAccount = isCreditCardExpense ? true : updateBalance;
+      const matchedAcc = shouldUpdateAccount && selectedAccObj ? selectedAccObj : undefined;
       const accountLabel = selectedAccLabel.slice(0, FIELD_LIMITS.accountName);
+      const targetId = isAutoCreditCardSelected
+        ? AUTO_CREDIT_CARD_ACCOUNT_ID
+        : selectedAccObj?.id;
 
       const ok = await saveTransaction(
         {
@@ -195,17 +220,21 @@ export function AddTransactionModal() {
           note: cleanNote,
         },
         undefined,
-        updateBalance,
-        selectedAccObj?.id
+        shouldUpdateAccount,
+        targetId
       );
 
       if (ok) {
-        const nextBalance = matchedAcc
-          ? Math.max(
-              0,
-              matchedAcc.balance + (txType === 'pemasukan' ? numAmount : -numAmount)
-            )
-          : undefined;
+        const nextBalance = isCreditCardExpense
+          ? (matchedAcc?.balance ?? 0) + numAmount
+          : matchedAcc
+            ? isSelectedCreditCard
+              ? Math.max(0, matchedAcc.balance - numAmount)
+              : Math.max(
+                  0,
+                  matchedAcc.balance + (txType === 'pemasukan' ? numAmount : -numAmount)
+                )
+            : undefined;
         setAmount('');
         setTitle('');
         setNote('');
@@ -220,7 +249,13 @@ export function AddTransactionModal() {
           accountName: accountLabel || undefined,
           dateISO: date,
           note: cleanNote || undefined,
-          updatedAccountLabel: matchedAcc ? `Saldo ${accountLabel}` : undefined,
+          updatedAccountLabel: isCreditCardExpense
+            ? `Total Utang ${accountLabel}`
+            : matchedAcc
+              ? isSelectedCreditCard
+                ? `Sisa Tagihan ${accountLabel}`
+                : `Saldo ${accountLabel}`
+              : undefined,
           updatedAccountBalance: nextBalance,
         });
       }
@@ -328,6 +363,9 @@ export function AddTransactionModal() {
             onClick={() => {
               setMode('pemasukan');
               setCategoryName('');
+              if (selectedAccountId === AUTO_CREDIT_CARD_ACCOUNT_ID) {
+                setSelectedAccountId('');
+              }
             }}
             className={`flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs sm:text-sm font-medium transition-colors cursor-pointer ${
               mode === 'pemasukan'
@@ -649,23 +687,68 @@ export function AddTransactionModal() {
 
             <div>
               <label htmlFor="tx-acc" className="block text-xs font-medium text-[#A1A1A6] mb-1.5">
-                Jenis Rekening
+                Jenis Rekening / Kartu Kredit
               </label>
               <select
                 id="tx-acc"
-                value={selectedAccObj?.id || ''}
+                value={
+                  isAutoCreditCardSelected
+                    ? AUTO_CREDIT_CARD_ACCOUNT_ID
+                    : selectedAccObj?.id || ''
+                }
                 onChange={(e) => setSelectedAccountId(e.target.value)}
                 className="apple-input w-full rounded-xl px-3.5 py-2.5 text-sm"
               >
-                {txSourceAccounts.length === 0 && (
-                  <option value="">Tidak ada jenis rekening tersedia</option>
+                {regularSourceAccounts.length === 0 &&
+                  creditCardAccounts.length === 0 &&
+                  txType !== 'pengeluaran' && (
+                    <option value="">Tidak ada jenis rekening tersedia</option>
+                  )}
+
+                {regularSourceAccounts.length > 0 && (
+                  <optgroup label="Rekening & Tunai" className="bg-[#1C1C1E]">
+                    {regularSourceAccounts.map((a) => (
+                      <option key={a.id} value={a.id} className="bg-[#1C1C1E]">
+                        {getAccountTypeLabel(a)}
+                      </option>
+                    ))}
+                  </optgroup>
                 )}
-                {txSourceAccounts.map((a) => (
-                  <option key={a.id} value={a.id} className="bg-[#1C1C1E]">
-                    {getAccountTypeLabel(a)}
-                  </option>
-                ))}
+
+                {(txType === 'pengeluaran' || creditCardAccounts.length > 0) && (
+                  <optgroup
+                    label={
+                      txType === 'pengeluaran'
+                        ? 'Kartu Kredit (Otomatis jadi Utang)'
+                        : 'Kartu Kredit (Kurangi Tagihan)'
+                    }
+                    className="bg-[#1C1C1E]"
+                  >
+                    {creditCardAccounts.map((a) => {
+                      const baseLabel = getAccountTypeLabel(a);
+                      const ccLabel = /kartu kredit|credit card/i.test(baseLabel)
+                        ? baseLabel
+                        : `Kartu Kredit · ${baseLabel}`;
+                      return (
+                        <option key={a.id} value={a.id} className="bg-[#1C1C1E]">
+                          {ccLabel}
+                        </option>
+                      );
+                    })}
+                    {txType === 'pengeluaran' && creditCardAccounts.length === 0 && (
+                      <option value={AUTO_CREDIT_CARD_ACCOUNT_ID} className="bg-[#1C1C1E]">
+                        Kartu Kredit (Otomatis jadi Utang)
+                      </option>
+                    )}
+                  </optgroup>
+                )}
               </select>
+
+              {isCreditCardExpense && (
+                <p className="mt-1.5 text-[11px] font-medium text-[#FF9F0A] leading-snug">
+                  Pengeluaran melalui Kartu Kredit otomatis tercatat sebagai Utang.
+                </p>
+              )}
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -699,29 +782,49 @@ export function AddTransactionModal() {
               </div>
             </div>
 
-            {/* Toggle auto update account balance */}
-            {Boolean(selectedAccObj) && (
-              <button
-                type="button"
-                onClick={() => setUpdateBalance((v) => !v)}
-                className="w-full flex items-center justify-between gap-3 pt-2 border-t border-white/[0.08] text-left cursor-pointer"
-              >
-                <div>
-                  <p className="text-xs sm:text-sm font-medium text-[#F5F5F7]">
-                    Sesuaikan saldo rekening otomatis
-                  </p>
-                  <p className="text-[11px] text-[#8E8E93] mt-0.5">
-                    Saldo {selectedAccLabel} akan langsung berubah saat disimpan.
-                  </p>
+            {/* Toggle auto update account balance / auto record credit card debt */}
+            {(Boolean(selectedAccObj) || isAutoCreditCardSelected) && (
+              isCreditCardExpense ? (
+                <div className="w-full flex items-center justify-between gap-3 pt-2 border-t border-white/[0.08] text-left">
+                  <div>
+                    <p className="text-xs sm:text-sm font-medium text-[#F5F5F7]">
+                      Otomatis menjadi utang
+                    </p>
+                    <p className="text-[11px] text-[#8E8E93] mt-0.5">
+                      Tagihan utang {selectedAccLabel} bertambah otomatis saat disimpan.
+                    </p>
+                  </div>
+                  <span className="px-2.5 py-1 rounded-lg bg-[#FF453A]/15 text-[#FF453A] text-[11px] font-semibold shrink-0">
+                    Utang Aktif
+                  </span>
                 </div>
-                <span
-                  className={`w-11 h-6 rounded-full p-0.5 transition-colors shrink-0 flex items-center ${
-                    updateBalance ? 'accent-bg justify-end' : 'bg-[#3A3A3C] justify-start'
-                  }`}
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setUpdateBalance((v) => !v)}
+                  className="w-full flex items-center justify-between gap-3 pt-2 border-t border-white/[0.08] text-left cursor-pointer"
                 >
-                  <span className="w-5 h-5 rounded-full bg-white shadow" />
-                </span>
-              </button>
+                  <div>
+                    <p className="text-xs sm:text-sm font-medium text-[#F5F5F7]">
+                      {isSelectedCreditCard
+                        ? 'Kurangi tagihan kartu kredit otomatis'
+                        : 'Sesuaikan saldo rekening otomatis'}
+                    </p>
+                    <p className="text-[11px] text-[#8E8E93] mt-0.5">
+                      {isSelectedCreditCard
+                        ? `Tagihan utang ${selectedAccLabel} berkurang saat disimpan.`
+                        : `Saldo ${selectedAccLabel} akan langsung berubah saat disimpan.`}
+                    </p>
+                  </div>
+                  <span
+                    className={`w-11 h-6 rounded-full p-0.5 transition-colors shrink-0 flex items-center ${
+                      updateBalance ? 'accent-bg justify-end' : 'bg-[#3A3A3C] justify-start'
+                    }`}
+                  >
+                    <span className="w-5 h-5 rounded-full bg-white shadow" />
+                  </span>
+                </button>
+              )
             )}
 
             <button

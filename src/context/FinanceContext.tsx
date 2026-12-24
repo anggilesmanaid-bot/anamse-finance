@@ -28,6 +28,7 @@ import {
   shiftMonthISO,
   todayISO,
 } from '../lib/format';
+import { isCreditCardAccount } from '../data/bankAccountTypes';
 import {
   DATE_REGEX,
   FIELD_LIMITS,
@@ -41,6 +42,7 @@ import {
   type CategoryItem,
   type CurrencyCode,
   type DebtInstallmentAction,
+  type DebtInstallmentEntry,
   type DebtItem,
   type DebtKind,
   type FeedbackItem,
@@ -60,6 +62,8 @@ import {
   type TransactionType,
   type UserProfile,
 } from '../types/finance';
+
+export const AUTO_CREDIT_CARD_ACCOUNT_ID = '__credit_card_auto__';
 
 export interface ToastMessage {
   id: number;
@@ -1591,13 +1595,121 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
         note: payload.note.trim().slice(0, FIELD_LIMITS.note),
       };
       const id = existingId || sanitizeIdSegment('tx');
+      const isAutoCreditCardRequest =
+        !existingId &&
+        clean.type === 'pengeluaran' &&
+        targetAccountId === AUTO_CREDIT_CARD_ACCOUNT_ID;
+
       const matchedAccount =
-        !existingId && updateAccountBalance
-          ? (targetAccountId
-              ? accounts.find((a) => a.id === targetAccountId && a.kind !== 'kewajiban')
-              : undefined) ||
-            accounts.find((a) => a.name === clean.accountName && a.kind !== 'kewajiban')
+        !existingId && (updateAccountBalance || isAutoCreditCardRequest)
+          ? isAutoCreditCardRequest
+            ? accounts.find(
+                (a) => isCreditCardAccount(a) && /kartu kredit/i.test(a.name)
+              )
+            : (targetAccountId
+                ? accounts.find(
+                    (a) =>
+                      a.id === targetAccountId &&
+                      (a.kind !== 'kewajiban' || isCreditCardAccount(a))
+                  )
+                : undefined) ||
+              accounts.find(
+                (a) =>
+                  a.name === clean.accountName &&
+                  (a.kind !== 'kewajiban' || isCreditCardAccount(a))
+              )
           : undefined;
+
+      const matchedIsCreditCard = Boolean(matchedAccount && isCreditCardAccount(matchedAccount));
+      const willAutoCreateCreditCard = isAutoCreditCardRequest && !matchedAccount;
+
+      let creditCardPatch:
+        | {
+            balance: number;
+            principalAmount?: number;
+            paidAmount?: number;
+            debtKind: 'utang';
+            installmentHistory: DebtInstallmentEntry[];
+          }
+        | undefined;
+
+      if (matchedAccount && matchedIsCreditCard) {
+        const prevRemaining = Math.max(0, Number(matchedAccount.balance) || 0);
+        const prevPaid = Math.max(0, Number(matchedAccount.paidAmount) || 0);
+        const prevPrincipal =
+          typeof matchedAccount.principalAmount === 'number' &&
+          Number.isFinite(matchedAccount.principalAmount)
+            ? Math.max(0, matchedAccount.principalAmount)
+            : prevRemaining + prevPaid;
+
+        if (clean.type === 'pengeluaran') {
+          const nextBalance = prevRemaining + clean.amount;
+          const nextPrincipal = prevPrincipal + clean.amount;
+          const entry: DebtInstallmentEntry = {
+            id: sanitizeIdSegment('cicil'),
+            action: 'tambah',
+            amount: clean.amount,
+            date: clean.date,
+            note: (clean.title || 'Transaksi Kartu Kredit').slice(0, FIELD_LIMITS.note),
+            balanceAfter: nextBalance,
+          };
+          creditCardPatch = {
+            balance: nextBalance,
+            principalAmount: nextPrincipal,
+            debtKind: 'utang',
+            installmentHistory: [entry, ...(matchedAccount.installmentHistory || [])].slice(0, 30),
+          };
+        } else {
+          const nextBalance = Math.max(0, prevRemaining - clean.amount);
+          const nextPaid = prevPaid + Math.min(prevRemaining, clean.amount);
+          const entry: DebtInstallmentEntry = {
+            id: sanitizeIdSegment('cicil'),
+            action: 'bayar',
+            amount: clean.amount,
+            date: clean.date,
+            note: (clean.title || 'Pembayaran / Refund Kartu Kredit').slice(0, FIELD_LIMITS.note),
+            balanceAfter: nextBalance,
+          };
+          creditCardPatch = {
+            balance: nextBalance,
+            paidAmount: nextPaid,
+            debtKind: 'utang',
+            installmentHistory: [entry, ...(matchedAccount.installmentHistory || [])].slice(0, 30),
+          };
+        }
+      }
+
+      const newCreditCardId = sanitizeIdSegment('acc');
+      const newCreditCardPayload: Omit<FinanceAccount, 'id' | 'ownerId'> | undefined =
+        willAutoCreateCreditCard
+          ? {
+              kind: 'kewajiban',
+              name: 'Kartu Kredit',
+              institution: 'Kartu Kredit',
+              accountNumber: '',
+              balance: clean.amount,
+              note: 'Jenis Rekening: Kartu Kredit',
+              color: '#FF3B30',
+              debtKind: 'utang',
+              principalAmount: clean.amount,
+              paidAmount: 0,
+              installmentHistory: [
+                {
+                  id: sanitizeIdSegment('cicil'),
+                  action: 'tambah',
+                  amount: clean.amount,
+                  date: clean.date,
+                  note: (clean.title || 'Transaksi Kartu Kredit').slice(0, FIELD_LIMITS.note),
+                  balanceAfter: clean.amount,
+                },
+              ],
+            }
+          : undefined;
+
+      const isCreditCardExpenseSuccess =
+        !existingId &&
+        clean.type === 'pengeluaran' &&
+        (matchedIsCreditCard || willAutoCreateCreditCard);
 
       if (!uid) {
         setTransactions((prev) => {
@@ -1606,7 +1718,18 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
             : [{ id, ownerId: 'guest', ...clean }, ...prev];
           return next.sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
         });
-        if (matchedAccount) {
+        if (matchedAccount && creditCardPatch) {
+          setAccounts((prev) =>
+            prev.map((a) =>
+              a.id === matchedAccount.id ? { ...a, ...creditCardPatch } : a
+            )
+          );
+        } else if (newCreditCardPayload) {
+          setAccounts((prev) => [
+            ...prev,
+            { id: newCreditCardId, ownerId: 'guest', ...newCreditCardPayload },
+          ]);
+        } else if (matchedAccount) {
           const nextBalance = Math.max(
             0,
             matchedAccount.balance + (clean.type === 'pemasukan' ? clean.amount : -clean.amount)
@@ -1615,7 +1738,14 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
             prev.map((a) => (a.id === matchedAccount.id ? { ...a, balance: nextBalance } : a))
           );
         }
-        showToast(existingId ? 'Transaksi diperbarui' : 'Transaksi dicatat', 'success');
+        showToast(
+          existingId
+            ? 'Transaksi diperbarui'
+            : isCreditCardExpenseSuccess
+              ? 'Transaksi Kartu Kredit dicatat & otomatis menjadi utang'
+              : 'Transaksi dicatat',
+          'success'
+        );
         return true;
       }
 
@@ -1631,7 +1761,19 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),
           });
-          if (matchedAccount) {
+          if (matchedAccount && creditCardPatch) {
+            batch.update(doc(db, `users/${uid}/accounts/${matchedAccount.id}`), {
+              ...creditCardPatch,
+              updatedAt: serverTimestamp(),
+            });
+          } else if (newCreditCardPayload) {
+            batch.set(doc(db, `users/${uid}/accounts/${newCreditCardId}`), {
+              ownerId: uid,
+              ...newCreditCardPayload,
+              createdAt: serverTimestamp(),
+              updatedAt: serverTimestamp(),
+            });
+          } else if (matchedAccount) {
             const nextBalance = Math.max(
               0,
               matchedAccount.balance + (clean.type === 'pemasukan' ? clean.amount : -clean.amount)
@@ -1643,7 +1785,14 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
           }
           await batch.commit();
         }
-        showToast(existingId ? 'Transaksi diperbarui' : 'Transaksi dicatat', 'success');
+        showToast(
+          existingId
+            ? 'Transaksi diperbarui'
+            : isCreditCardExpenseSuccess
+              ? 'Transaksi Kartu Kredit dicatat & otomatis menjadi utang'
+              : 'Transaksi dicatat',
+          'success'
+        );
         return true;
       } catch (err) {
         handleFirestoreError(err, existingId ? OperationType.UPDATE : OperationType.CREATE, path);

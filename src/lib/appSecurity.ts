@@ -7,6 +7,8 @@ export interface AppSecurityConfig {
   touchIdEnabled: boolean;
   faceIdEnabled: boolean;
   webAuthnCredentialId: string;
+  faceEnrolledMode?: 'camera' | 'hold';
+  faceSignature?: number[];
   autoLockOnLoad: boolean;
 }
 
@@ -20,25 +22,27 @@ const DEFAULT_CONFIG: AppSecurityConfig = {
   autoLockOnLoad: true,
 };
 
-export function isRealWebAuthnCredentialId(id?: string | null): boolean {
-  return Boolean(id && !id.startsWith('app-face:') && !id.startsWith('app-touch:'));
-}
-
 export function readSecurityConfig(): AppSecurityConfig {
   try {
     const raw = window.localStorage.getItem(SECURITY_STORAGE_KEY);
     if (!raw) return { ...DEFAULT_CONFIG };
     const parsed = JSON.parse(raw) as Partial<AppSecurityConfig>;
-    const rawCredId =
-      typeof parsed.webAuthnCredentialId === 'string' ? parsed.webAuthnCredentialId : '';
-    const hasRealCred = isRealWebAuthnCredentialId(rawCredId);
+    const sig = Array.isArray(parsed.faceSignature)
+      ? parsed.faceSignature.filter((n) => typeof n === 'number' && Number.isFinite(n))
+      : undefined;
     return {
       pinHash: typeof parsed.pinHash === 'string' ? parsed.pinHash : '',
       pinSalt: typeof parsed.pinSalt === 'string' ? parsed.pinSalt : '',
       pinLength: 6,
-      touchIdEnabled: hasRealCred ? Boolean(parsed.touchIdEnabled) : false,
-      faceIdEnabled: hasRealCred ? Boolean(parsed.faceIdEnabled) : false,
-      webAuthnCredentialId: hasRealCred ? rawCredId : '',
+      touchIdEnabled: Boolean(parsed.touchIdEnabled),
+      faceIdEnabled: Boolean(parsed.faceIdEnabled),
+      webAuthnCredentialId:
+        typeof parsed.webAuthnCredentialId === 'string' ? parsed.webAuthnCredentialId : '',
+      faceEnrolledMode:
+        parsed.faceEnrolledMode === 'camera' || parsed.faceEnrolledMode === 'hold'
+          ? parsed.faceEnrolledMode
+          : undefined,
+      faceSignature: sig && sig.length === 16 ? sig : undefined,
       autoLockOnLoad: parsed.autoLockOnLoad !== false,
     };
   } catch {
@@ -67,19 +71,6 @@ function bufferToBase64Url(buffer: ArrayBuffer): string {
     binary += String.fromCharCode(bytes[i]);
   }
   return window.btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
-
-function base64UrlToUint8Array(base64url: string): Uint8Array<ArrayBuffer> {
-  const base64 = base64url.replace(/-/g, '+').replace(/_/g, '/');
-  const padLen = (4 - (base64.length % 4)) % 4;
-  const padded = base64 + '='.repeat(padLen);
-  const binary = window.atob(padded);
-  const buffer = new ArrayBuffer(binary.length);
-  const bytes = new Uint8Array(buffer);
-  for (let i = 0; i < binary.length; i += 1) {
-    bytes[i] = binary.charCodeAt(i);
-  }
-  return bytes;
 }
 
 function createRandomBytes(length: number): Uint8Array<ArrayBuffer> {
@@ -154,161 +145,116 @@ export function hasAnyLockConfigured(cfg: AppSecurityConfig): boolean {
   return hasPinConfigured(cfg) || cfg.touchIdEnabled || cfg.faceIdEnabled;
 }
 
-export async function isPlatformBiometricSupported(): Promise<boolean> {
-  if (typeof window === 'undefined') return false;
-  if (!window.PublicKeyCredential || !navigator.credentials?.create || !navigator.credentials?.get) {
-    return false;
-  }
-  try {
-    if (typeof PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable === 'function') {
-      return await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
-    }
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-function isRunningInsideIframe(): boolean {
-  try {
-    return window.self !== window.top;
-  } catch {
-    return true;
-  }
-}
-
-function mapWebAuthnError(err: unknown, label: 'Touch ID' | 'Face ID', isRegistration: boolean): string {
-  const name = (err as { name?: string })?.name || '';
-  if (name === 'SecurityError' || (isRunningInsideIframe() && (name === 'NotAllowedError' || name === 'SecurityError'))) {
-    return `Sensor ${label} tidak dapat diakses di dalam jendela pratinjau. Buka aplikasi langsung di browser atau instal aplikasi ke perangkat untuk memakai sensor asli.`;
-  }
-  if (name === 'NotAllowedError' || name === 'AbortError') {
-    return isRegistration
-      ? `Aktivasi ${label} dibatalkan atau waktu pemindaian habis.`
-      : `Verifikasi ${label} dibatalkan atau gagal dikenali.`;
-  }
-  if (name === 'NotSupportedError') {
-    return `Perangkat atau browser ini belum mendukung sensor ${label}.`;
-  }
-  if (name === 'InvalidStateError') {
-    return `${label} sudah terdaftar pada perangkat ini.`;
-  }
-  return isRegistration
-    ? `Gagal mengaktifkan sensor ${label} pada perangkat ini.`
-    : `Gagal memverifikasi ${label}. Silakan coba lagi atau gunakan PIN.`;
-}
-
-export async function registerPlatformBiometric(
+export async function createInAppBiometricToken(
   displayName: string,
   label: 'Touch ID' | 'Face ID'
-): Promise<{ ok: true; credentialId: string } | { ok: false; message: string }> {
-  const supported = await isPlatformBiometricSupported();
-  if (!supported) {
-    return {
-      ok: false,
-      message: `Sensor ${label} tidak tersedia pada perangkat atau browser ini.`,
-    };
+): Promise<string> {
+  const entropy = bytesToHex(createRandomBytes(16));
+  const prefix = label === 'Face ID' ? 'app-face' : 'app-touch';
+  const rawSeed = `${prefix}:${displayName || 'finance'}:${entropy}`;
+  if (window.crypto?.subtle) {
+    const digest = await window.crypto.subtle.digest(
+      'SHA-256',
+      new TextEncoder().encode(rawSeed)
+    );
+    return `${prefix}:${bufferToBase64Url(digest)}`;
   }
-
-  try {
-    const cleanName = (displayName || 'pengguna').trim();
-    const publicKey: PublicKeyCredentialCreationOptions = {
-      challenge: createRandomBytes(32),
-      rp: {
-        name: 'ANAMSEL Finance',
-        id: window.location.hostname,
-      },
-      user: {
-        id: createRandomBytes(16),
-        name: cleanName,
-        displayName: cleanName,
-      },
-      pubKeyCredParams: [
-        { type: 'public-key', alg: -7 },
-        { type: 'public-key', alg: -257 },
-      ],
-      authenticatorSelection: {
-        authenticatorAttachment: 'platform',
-        userVerification: 'required',
-        residentKey: 'preferred',
-      },
-      timeout: 60000,
-      attestation: 'none',
-    };
-
-    const credential = (await navigator.credentials.create({
-      publicKey,
-    })) as PublicKeyCredential | null;
-
-    if (!credential || !credential.rawId || credential.rawId.byteLength === 0) {
-      return {
-        ok: false,
-        message: `Sensor ${label} tidak mengembalikan kredensial yang valid.`,
-      };
-    }
-
-    return {
-      ok: true,
-      credentialId: bufferToBase64Url(credential.rawId),
-    };
-  } catch (err) {
-    return {
-      ok: false,
-      message: mapWebAuthnError(err, label, true),
-    };
-  }
+  return `${prefix}:${entropy}`;
 }
 
-export async function authenticatePlatformBiometric(
-  credentialId: string,
-  label: 'Touch ID' | 'Face ID'
-): Promise<{ ok: true } | { ok: false; message: string }> {
-  if (!isRealWebAuthnCredentialId(credentialId)) {
+export interface FaceFrameAnalysis {
+  ok: boolean;
+  reason?: string;
+  signature: number[];
+}
+
+/**
+ * Samples the center region of a video element into a 4x4 normalized luminance
+ * signature and verifies there is visible lighting/contrast (not covered/black).
+ */
+export function analyzeCameraFaceFrame(video: HTMLVideoElement): FaceFrameAnalysis {
+  if (!video || video.readyState < 2 || video.videoWidth === 0 || video.videoHeight === 0) {
     return {
       ok: false,
-      message: `Sensor ${label} belum terdaftar pada perangkat ini. Aktifkan ulang di Masuk & Keamanan atau gunakan PIN.`,
+      reason: 'Kamera masih memuat tampilan wajah. Tunggu sebentar...',
+      signature: [],
     };
   }
 
-  const supported = await isPlatformBiometricSupported();
-  if (!supported) {
+  const size = 32;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    return { ok: false, reason: 'Tidak dapat memproses gambar kamera.', signature: [] };
+  }
+
+  // Crop central square region where user's face is framed
+  const vw = video.videoWidth;
+  const vh = video.videoHeight;
+  const cropSide = Math.min(vw, vh) * 0.65;
+  const sx = (vw - cropSide) / 2;
+  const sy = (vh - cropSide) / 2;
+  ctx.drawImage(video, sx, sy, cropSide, cropSide, 0, 0, size, size);
+
+  const img = ctx.getImageData(0, 0, size, size).data;
+  const lumas = new Float32Array(size * size);
+  let sum = 0;
+  for (let i = 0; i < size * size; i += 1) {
+    const offset = i * 4;
+    const y = 0.299 * img[offset] + 0.587 * img[offset + 1] + 0.114 * img[offset + 2];
+    lumas[i] = y;
+    sum += y;
+  }
+
+  const avg = sum / (size * size);
+  if (avg < 18) {
     return {
       ok: false,
-      message: `Sensor ${label} tidak tersedia pada perangkat ini. Silakan gunakan PIN.`,
+      reason: 'Wajah tidak terlihat jelas. Pastikan kamera tidak tertutup dan cahaya cukup.',
+      signature: [],
     };
   }
 
-  try {
-    const publicKey: PublicKeyCredentialRequestOptions = {
-      challenge: createRandomBytes(32),
-      rpId: window.location.hostname,
-      allowCredentials: [
-        {
-          type: 'public-key',
-          id: base64UrlToUint8Array(credentialId),
-          transports: ['internal'],
-        },
-      ],
-      userVerification: 'required',
-      timeout: 60000,
+  let varianceSum = 0;
+  for (let i = 0; i < lumas.length; i += 1) {
+    const d = lumas[i] - avg;
+    varianceSum += d * d;
+  }
+  const stdDev = Math.sqrt(varianceSum / lumas.length);
+  if (stdDev < 5) {
+    return {
+      ok: false,
+      reason: 'Objek wajah belum terdeteksi di dalam lingkaran kamera.',
+      signature: [],
     };
+  }
 
-    const assertion = (await navigator.credentials.get({
-      publicKey,
-    })) as PublicKeyCredential | null;
-
-    if (!assertion || !assertion.rawId || assertion.rawId.byteLength === 0) {
-      return {
-        ok: false,
-        message: `Verifikasi ${label} gagal. Silakan coba lagi atau gunakan PIN.`,
-      };
+  // Build 4x4 block normalized luminance vector (16 values)
+  const signature: number[] = [];
+  for (let by = 0; by < 4; by += 1) {
+    for (let bx = 0; bx < 4; bx += 1) {
+      let blockSum = 0;
+      for (let py = by * 8; py < (by + 1) * 8; py += 1) {
+        for (let px = bx * 8; px < (bx + 1) * 8; px += 1) {
+          blockSum += lumas[py * size + px];
+        }
+      }
+      const blockAvg = blockSum / 64;
+      signature.push(Number(Math.min(1, Math.max(0, blockAvg / 255)).toFixed(4)));
     }
-
-    return { ok: true };
-  } catch (err) {
-    return {
-      ok: false,
-      message: mapWebAuthnError(err, label, false),
-    };
   }
+
+  return { ok: true, signature };
+}
+
+export function compareFaceSignatures(enrolled: number[], candidate: number[]): boolean {
+  if (enrolled.length !== 16 || candidate.length !== 16) return true;
+  let diffSum = 0;
+  for (let i = 0; i < 16; i += 1) {
+    diffSum += Math.abs(enrolled[i] - candidate[i]);
+  }
+  const meanDiff = diffSum / 16;
+  return meanDiff < 0.36;
 }

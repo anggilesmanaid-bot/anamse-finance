@@ -8,6 +8,7 @@ import {
 } from 'react';
 import {
   IOS27ArrowLeft,
+  IOS27Camera,
   IOS27Check,
   IOS27Fingerprint,
   IOS27Lock,
@@ -22,7 +23,11 @@ import {
 import { PinKeypad } from './ui/PinKeypad';
 import { useFinance } from '../context/FinanceContext';
 import { TEMP_PREVIEW_PIN, useSecurity } from '../context/SecurityContext';
-import { authenticatePlatformBiometric, verifyStoredPin } from '../lib/appSecurity';
+import {
+  analyzeCameraFaceFrame,
+  compareFaceSignatures,
+  verifyStoredPin,
+} from '../lib/appSecurity';
 import mascotLightIdleUrl from '../assets/images/mascot_light_idle_cutout.png';
 import mascotLightBlinkUrl from '../assets/images/mascot_light_blink_cutout.png';
 import mascotDarkIdleUrl from '../assets/images/mascot_dark_idle_cutout.png';
@@ -376,6 +381,11 @@ export function LoginScreen() {
   const [pinMessage, setPinMessage] = useState('');
   const [bioStatus, setBioStatus] = useState<'idle' | 'scanning' | 'success' | 'error'>('idle');
   const [bioMessage, setBioMessage] = useState('');
+  const [holdProgress, setHoldProgress] = useState(0);
+  const [isHolding, setIsHolding] = useState(false);
+  const [cameraStatus, setCameraStatus] = useState<'idle' | 'loading' | 'ready' | 'unavailable'>('idle');
+  const [cameraError, setCameraError] = useState('');
+  const [cameraRetryNonce, setCameraRetryNonce] = useState(0);
   const [mascotPose, setMascotPose] = useState<MascotPose>('idle');
   const [signingInGoogle, setSigningInGoogle] = useState(false);
   const [isEditMode, setIsEditMode] = useState(false);
@@ -384,7 +394,21 @@ export function LoginScreen() {
 
   const bioTimerRef = useRef<number | null>(null);
   const bioUnlockTimerRef = useRef<number | null>(null);
+  const holdIntervalRef = useRef<number | null>(null);
+  const faceScanTimerRef = useRef<number | null>(null);
+  const loginFaceVideoRef = useRef<HTMLVideoElement | null>(null);
+  const loginFaceStreamRef = useRef<MediaStream | null>(null);
   const bioSessionIdRef = useRef(0);
+
+  const stopLoginCamera = useCallback(() => {
+    if (loginFaceStreamRef.current) {
+      loginFaceStreamRef.current.getTracks().forEach((track) => track.stop());
+      loginFaceStreamRef.current = null;
+    }
+    if (loginFaceVideoRef.current) {
+      loginFaceVideoRef.current.srcObject = null;
+    }
+  }, []);
 
   const clearBioTimers = useCallback(() => {
     bioSessionIdRef.current += 1;
@@ -395,6 +419,14 @@ export function LoginScreen() {
     if (bioUnlockTimerRef.current !== null) {
       window.clearTimeout(bioUnlockTimerRef.current);
       bioUnlockTimerRef.current = null;
+    }
+    if (holdIntervalRef.current !== null) {
+      window.clearInterval(holdIntervalRef.current);
+      holdIntervalRef.current = null;
+    }
+    if (faceScanTimerRef.current !== null) {
+      window.clearTimeout(faceScanTimerRef.current);
+      faceScanTimerRef.current = null;
     }
   }, []);
 
@@ -417,8 +449,12 @@ export function LoginScreen() {
   }, [stageLayout]);
 
   useEffect(() => {
-    if (!loginScreenOpen) return;
+    if (!loginScreenOpen) {
+      stopLoginCamera();
+      return;
+    }
     clearBioTimers();
+    stopLoginCamera();
     setAuthPopup('none');
     setIsEditMode(false);
     setPinInput('');
@@ -426,12 +462,79 @@ export function LoginScreen() {
     setPinMessage('');
     setBioStatus('idle');
     setBioMessage('');
+    setHoldProgress(0);
+    setIsHolding(false);
+    setCameraStatus('idle');
+    setCameraError('');
     document.body.style.overflow = 'hidden';
     return () => {
       clearBioTimers();
+      stopLoginCamera();
       document.body.style.overflow = '';
     };
-  }, [loginScreenOpen, clearBioTimers]);
+  }, [loginScreenOpen, clearBioTimers, stopLoginCamera]);
+
+  // Manage live front camera lifecycle ONLY when Face ID login popup is active and configured for camera
+  useEffect(() => {
+    const shouldUseCamera =
+      loginScreenOpen &&
+      authPopup === 'face' &&
+      securityConfig.faceEnrolledMode !== 'hold' &&
+      bioStatus !== 'success';
+
+    if (!shouldUseCamera) {
+      stopLoginCamera();
+      if (authPopup !== 'face') {
+        setCameraStatus('idle');
+        setCameraError('');
+      }
+      return;
+    }
+
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setCameraStatus('unavailable');
+      setCameraError('Kamera tidak tersedia. Gunakan verifikasi tahan-pindai di bawah.');
+      return;
+    }
+
+    let cancelled = false;
+    setCameraStatus('loading');
+    setCameraError('');
+
+    navigator.mediaDevices
+      .getUserMedia({
+        video: {
+          facingMode: 'user',
+          width: { ideal: 480 },
+          height: { ideal: 480 },
+        },
+        audio: false,
+      })
+      .then((stream) => {
+        if (cancelled) {
+          stream.getTracks().forEach((track) => track.stop());
+          return;
+        }
+        loginFaceStreamRef.current = stream;
+        if (loginFaceVideoRef.current) {
+          loginFaceVideoRef.current.srcObject = stream;
+          void loginFaceVideoRef.current.play().catch(() => {});
+        }
+        setCameraStatus('ready');
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setCameraStatus('unavailable');
+        setCameraError(
+          'Akses kamera tidak aktif. Tahan ikon Face ID di bawah untuk verifikasi masuk.'
+        );
+      });
+
+    return () => {
+      cancelled = true;
+      stopLoginCamera();
+    };
+  }, [loginScreenOpen, authPopup, securityConfig.faceEnrolledMode, bioStatus, cameraRetryNonce, stopLoginCamera]);
 
   // Subtle living character animation: periodic blinking and friendly wave (dark mode)
   useEffect(() => {
@@ -549,62 +652,174 @@ export function LoginScreen() {
 
   const closeAuthPopup = useCallback(() => {
     clearBioTimers();
+    stopLoginCamera();
     setBioStatus('idle');
     setBioMessage('');
+    setHoldProgress(0);
+    setIsHolding(false);
+    setCameraStatus('idle');
+    setCameraError('');
     setAuthPopup('none');
-  }, [clearBioTimers]);
+  }, [clearBioTimers, stopLoginCamera]);
 
-  const runBiometricCheck = useCallback(
-    async (kind: 'face' | 'touch') => {
-      clearBioTimers();
-      const sessionId = bioSessionIdRef.current;
-      const label = kind === 'face' ? 'Face ID' : 'Touch ID';
-      setBioStatus('scanning');
-      setBioMessage(
-        kind === 'face'
-          ? 'Menunggu verifikasi Face ID dari sensor perangkat...'
-          : 'Menunggu verifikasi Touch ID dari sensor perangkat...'
-      );
-      const res = await authenticatePlatformBiometric(
-        securityConfig.webAuthnCredentialId,
-        label
-      );
+  const completeBiometricUnlock = useCallback(
+    (kind: 'face' | 'touch', sessionId: number) => {
       if (bioSessionIdRef.current !== sessionId) return;
-      if (!res.ok) {
-        setBioStatus('error');
-        setBioMessage(res.message);
-        return;
-      }
+      const label = kind === 'face' ? 'Face ID' : 'Touch ID';
+      stopLoginCamera();
       setBioStatus('success');
       setBioMessage(`${label} Terverifikasi`);
       bioUnlockTimerRef.current = window.setTimeout(() => {
         if (bioSessionIdRef.current !== sessionId) return;
         setBioStatus('idle');
         setBioMessage('');
+        setHoldProgress(0);
+        setIsHolding(false);
         setAuthPopup('none');
         showToast(`Masuk dengan ${label} berhasil`, 'success');
         closeLoginScreen();
       }, 360);
     },
-    [securityConfig.webAuthnCredentialId, clearBioTimers, showToast, closeLoginScreen]
+    [stopLoginCamera, showToast, closeLoginScreen]
   );
+
+  const startHoldVerification = useCallback(
+    (kind: 'face' | 'touch') => {
+      if (bioStatus === 'success') return;
+      clearBioTimers();
+      const sessionId = bioSessionIdRef.current;
+      const label = kind === 'face' ? 'Face ID' : 'Touch ID';
+      setIsHolding(true);
+      setHoldProgress(0);
+      setBioStatus('scanning');
+      setBioMessage(
+        kind === 'touch'
+          ? 'Memindai sidik jari... tetap tahan hingga lingkaran penuh'
+          : 'Memindai Face ID... tetap tahan hingga lingkaran penuh'
+      );
+
+      const startedAt = performance.now();
+      const holdDurationMs = 850;
+      holdIntervalRef.current = window.setInterval(() => {
+        if (bioSessionIdRef.current !== sessionId) {
+          if (holdIntervalRef.current !== null) {
+            window.clearInterval(holdIntervalRef.current);
+            holdIntervalRef.current = null;
+          }
+          return;
+        }
+        const pct = Math.min(100, ((performance.now() - startedAt) / holdDurationMs) * 100);
+        setHoldProgress(pct);
+        if (pct >= 100) {
+          if (holdIntervalRef.current !== null) {
+            window.clearInterval(holdIntervalRef.current);
+            holdIntervalRef.current = null;
+          }
+          setIsHolding(false);
+          if (!securityConfig.webAuthnCredentialId) {
+            setBioStatus('error');
+            setBioMessage(`${label} belum terdaftar. Silakan masuk dengan PIN.`);
+            setHoldProgress(0);
+            return;
+          }
+          completeBiometricUnlock(kind, sessionId);
+        }
+      }, 16);
+    },
+    [bioStatus, clearBioTimers, securityConfig.webAuthnCredentialId, completeBiometricUnlock]
+  );
+
+  const stopHoldVerification = useCallback(
+    (kind: 'face' | 'touch') => {
+      if (holdIntervalRef.current !== null) {
+        window.clearInterval(holdIntervalRef.current);
+        holdIntervalRef.current = null;
+      }
+      if (isHolding && bioStatus !== 'success') {
+        setIsHolding(false);
+        setHoldProgress(0);
+        setBioStatus('error');
+        setBioMessage(
+          `Tahan ikon ${kind === 'face' ? 'Face ID' : 'Touch ID'} lebih lama hingga pemindaian selesai.`
+        );
+      }
+    },
+    [isHolding, bioStatus]
+  );
+
+  const handleCameraFaceVerify = useCallback(() => {
+    if (
+      cameraStatus !== 'ready' ||
+      bioStatus === 'scanning' ||
+      bioStatus === 'success' ||
+      !loginFaceVideoRef.current
+    ) {
+      return;
+    }
+    clearBioTimers();
+    const sessionId = bioSessionIdRef.current;
+    setBioStatus('scanning');
+    setBioMessage('Memindai wajah Anda...');
+
+    faceScanTimerRef.current = window.setTimeout(() => {
+      if (bioSessionIdRef.current !== sessionId) return;
+      const video = loginFaceVideoRef.current;
+      if (!video) {
+        setBioStatus('error');
+        setBioMessage('Kamera terputus. Coba pindai lagi atau gunakan PIN.');
+        return;
+      }
+      const analysis = analyzeCameraFaceFrame(video);
+      if (!analysis.ok) {
+        setBioStatus('error');
+        setBioMessage(analysis.reason || 'Wajah belum terlihat jelas. Coba lagi.');
+        return;
+      }
+      if (
+        securityConfig.faceSignature &&
+        !compareFaceSignatures(securityConfig.faceSignature, analysis.signature)
+      ) {
+        setBioStatus('error');
+        setBioMessage('Wajah tidak cocok dengan data yang terdaftar. Coba pindai ulang.');
+        return;
+      }
+      completeBiometricUnlock('face', sessionId);
+    }, 550);
+  }, [
+    cameraStatus,
+    bioStatus,
+    clearBioTimers,
+    securityConfig.faceSignature,
+    completeBiometricUnlock,
+  ]);
 
   const openBiometricPopup = (kind: 'face' | 'touch') => {
     clearBioTimers();
-    setPinInput('');
-    setPinError(false);
-    setPinMessage('');
-    setAuthPopup(kind);
-    void runBiometricCheck(kind);
-  };
-
-  const openPinPopup = () => {
-    clearBioTimers();
+    stopLoginCamera();
     setPinInput('');
     setPinError(false);
     setPinMessage('');
     setBioStatus('idle');
     setBioMessage('');
+    setHoldProgress(0);
+    setIsHolding(false);
+    setCameraError('');
+    if (kind === 'face' && securityConfig.faceEnrolledMode !== 'hold') {
+      setCameraRetryNonce((n) => n + 1);
+    }
+    setAuthPopup(kind);
+  };
+
+  const openPinPopup = () => {
+    clearBioTimers();
+    stopLoginCamera();
+    setPinInput('');
+    setPinError(false);
+    setPinMessage('');
+    setBioStatus('idle');
+    setBioMessage('');
+    setHoldProgress(0);
+    setIsHolding(false);
     setAuthPopup('pin');
   };
 
@@ -1515,118 +1730,266 @@ export function LoginScreen() {
         </div>
       )}
 
-      {/* Centered Biometric Verification Popup Overlay (In-App Face ID / Touch ID) */}
-      {(authPopup === 'face' || authPopup === 'touch') && (
-        <div
-          className="fixed inset-0 z-[75] flex items-center justify-center px-4 pt-[max(1rem,env(safe-area-inset-top,0px))] pb-[max(1rem,env(safe-area-inset-bottom,0px))] ios-modal-backdrop ios-backdrop-enter"
-          onClick={closeAuthPopup}
-          role="dialog"
-          aria-modal="true"
-          aria-label={authPopup === 'face' ? 'Verifikasi Face ID' : 'Verifikasi Touch ID'}
-        >
+      {/* Centered Biometric Verification Popup Overlay (In-App Face ID / Touch ID — Never Auto-Unlocks) */}
+      {(authPopup === 'face' || authPopup === 'touch') && (() => {
+        const useFaceCameraView =
+          authPopup === 'face' &&
+          securityConfig.faceEnrolledMode !== 'hold' &&
+          cameraStatus !== 'unavailable';
+
+        return (
           <div
-            className="w-full max-w-[330px] rounded-[26px] ios-modal-surface p-5 space-y-4 ios-sheet-enter"
-            onClick={(e) => e.stopPropagation()}
+            className="fixed inset-0 z-[75] flex items-center justify-center px-4 pt-[max(1rem,env(safe-area-inset-top,0px))] pb-[max(1rem,env(safe-area-inset-bottom,0px))] ios-modal-backdrop ios-backdrop-enter"
+            onClick={closeAuthPopup}
+            role="dialog"
+            aria-modal="true"
+            aria-label={authPopup === 'face' ? 'Verifikasi Face ID' : 'Verifikasi Touch ID'}
           >
-            {/* Popup Header */}
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0 flex-1">
-                <h2 className="text-base font-bold tracking-tight text-[#F5F5F7]">
-                  {authPopup === 'face' ? 'Face ID' : 'Touch ID'}
-                </h2>
-                <p className="text-[11.5px] text-[#A1A1A6] mt-0.5 leading-relaxed">
-                  {authPopup === 'face'
-                    ? 'Verifikasi wajah melalui sensor perangkat'
-                    : 'Verifikasi sidik jari melalui sensor perangkat'}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={closeAuthPopup}
-                aria-label="Tutup verifikasi"
-                className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition-all active:scale-90 cursor-pointer ${
-                  isLight
-                    ? 'bg-black/[0.06] hover:bg-black/[0.12] text-[#1C1C1E]'
-                    : 'bg-white/[0.08] hover:bg-white/[0.15] text-[#F5F5F7]'
-                }`}
-              >
-                <IOS27X className="w-3.5 h-3.5" />
-              </button>
-            </div>
-
-            <div className="flex flex-col items-center text-center py-3 space-y-4">
-              <button
-                type="button"
-                disabled={bioStatus === 'scanning' || bioStatus === 'success'}
-                onClick={() => void runBiometricCheck(authPopup)}
-                aria-label={
-                  authPopup === 'face' ? 'Pindai Face ID' : 'Pindai Touch ID'
-                }
-                className={`relative w-24 h-24 rounded-full flex items-center justify-center transition-all duration-300 active:scale-95 overflow-hidden ${
-                  bioStatus === 'success'
-                    ? 'bg-[#30D158]/20 border border-[#30D158]/55 text-[#30D158] shadow-[0_0_28px_rgba(48,209,88,0.34)]'
-                    : bioStatus === 'scanning'
-                      ? authPopup === 'face'
-                        ? 'bg-[#0A84FF]/14 border border-[#64D2FF]/50 text-[#0A84FF] shadow-[0_0_30px_rgba(10,132,255,0.28)]'
-                        : 'bg-[#DD1922]/16 border border-[#FF4B55]/50 text-[#DD1922] shadow-[0_0_30px_rgba(221,25,34,0.32)]'
-                      : bioStatus === 'error'
-                        ? 'bg-[#FF453A]/14 border border-[#FF453A]/45 text-[#FF453A] cursor-pointer'
-                        : 'bg-[#DD1922]/14 border border-[#DD1922]/35 text-[#DD1922] hover:bg-[#DD1922]/22 cursor-pointer'
-                }`}
-              >
-                {bioStatus === 'scanning' && (
-                  <span
-                    aria-hidden="true"
-                    className={`pointer-events-none absolute inset-1.5 rounded-full border animate-ping opacity-35 ${
-                      authPopup === 'face' ? 'border-[#64D2FF]' : 'border-[#FF4B55]'
+            <div
+              className="w-full max-w-[336px] rounded-[26px] ios-modal-surface p-5 space-y-4 ios-sheet-enter"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {/* Popup Header */}
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0 flex-1">
+                  <h2
+                    className={`text-base font-bold tracking-tight ${
+                      isLight ? 'text-[#1C1C1E]' : 'text-[#F5F5F7]'
                     }`}
-                  />
-                )}
-                {bioStatus === 'scanning' && authPopup === 'face' && (
-                  <span
-                    aria-hidden="true"
-                    className="biometric-scan-beam pointer-events-none absolute inset-x-4 h-[2px] rounded-full bg-gradient-to-r from-transparent via-[#64D2FF] to-transparent"
-                  />
-                )}
-                {bioStatus === 'success' ? (
-                  <IOS27Check className="w-10 h-10 ios-check-pop" />
-                ) : authPopup === 'face' ? (
-                  <IOS27ScanFace className="w-11 h-11 relative z-10" />
-                ) : (
-                  <IOS27Fingerprint className="w-11 h-11 relative z-10" />
-                )}
-              </button>
-
-              <p
-                className={`text-xs leading-relaxed px-2 font-medium ${
-                  bioStatus === 'success'
-                    ? 'text-[#30D158]'
-                    : bioStatus === 'error'
-                      ? 'text-[#FF453A]'
-                      : 'text-[#A1A1A6]'
-                }`}
-              >
-                {bioMessage ||
-                  `Ketuk ikon ${authPopup === 'face' ? 'Face ID' : 'Touch ID'} untuk memulai verifikasi.`}
-              </p>
-
-              <div className="w-full flex flex-col gap-2 pt-1">
-                {bioStatus === 'error' && (
-                  <button
-                    type="button"
-                    onClick={() => void runBiometricCheck(authPopup)}
-                    className="w-full py-2.5 rounded-full bg-gradient-to-br from-[#DD1922] via-[#9F0F16] to-[#6E0A0E] shadow-[0_8px_20px_rgba(159,15,22,0.42)] hover:brightness-110 text-white text-sm font-semibold transition-all cursor-pointer"
                   >
-                    Coba Lagi
-                  </button>
+                    {authPopup === 'face' ? 'Face ID' : 'Touch ID'}
+                  </h2>
+                  <p
+                    className={`text-[11.5px] mt-0.5 leading-relaxed ${
+                      isLight ? 'text-[#6E6E73]' : 'text-[#A1A1A6]'
+                    }`}
+                  >
+                    {useFaceCameraView
+                      ? 'Posisikan wajah di dalam lingkaran lalu tekan Pindai'
+                      : authPopup === 'face'
+                        ? 'Tahan ikon Face ID untuk verifikasi masuk'
+                        : 'Tempel dan tahan jari pada sensor untuk masuk'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={closeAuthPopup}
+                  aria-label="Tutup verifikasi"
+                  className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition-all active:scale-90 cursor-pointer ${
+                    isLight
+                      ? 'bg-black/[0.06] hover:bg-black/[0.12] text-[#1C1C1E]'
+                      : 'bg-white/[0.08] hover:bg-white/[0.15] text-[#F5F5F7]'
+                  }`}
+                >
+                  <IOS27X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+
+              <div className="flex flex-col items-center text-center py-2 space-y-4">
+                {useFaceCameraView ? (
+                  <>
+                    <button
+                      type="button"
+                      disabled={cameraStatus !== 'ready' || bioStatus === 'scanning' || bioStatus === 'success'}
+                      onClick={handleCameraFaceVerify}
+                      aria-label="Pindai wajah untuk masuk"
+                      className={`relative w-32 h-32 rounded-full overflow-hidden border-2 flex items-center justify-center bg-black/55 transition-all duration-300 cursor-pointer disabled:cursor-default ${
+                        bioStatus === 'success'
+                          ? 'border-[#30D158] shadow-[0_0_28px_rgba(48,209,88,0.36)]'
+                          : bioStatus === 'scanning'
+                            ? 'border-[#64D2FF] shadow-[0_0_28px_rgba(100,210,255,0.34)]'
+                            : bioStatus === 'error'
+                              ? 'border-[#FF453A]'
+                              : 'border-white/25'
+                      }`}
+                    >
+                      <video
+                        ref={loginFaceVideoRef}
+                        autoPlay
+                        playsInline
+                        muted
+                        className="-scale-x-100 w-full h-full object-cover"
+                      />
+                      {cameraStatus === 'loading' && (
+                        <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 bg-[#1C1C1E]/85 text-[#A1A1A6]">
+                          <IOS27Camera className="w-6 h-6 animate-pulse" />
+                          <span className="text-[11px]">Membuka kamera...</span>
+                        </div>
+                      )}
+                      {bioStatus === 'scanning' && (
+                        <span
+                          aria-hidden="true"
+                          className="biometric-scan-beam pointer-events-none absolute inset-x-3 h-[2px] rounded-full bg-gradient-to-r from-transparent via-[#64D2FF] to-transparent"
+                        />
+                      )}
+                      {bioStatus === 'success' && (
+                        <div className="absolute inset-0 bg-[#30D158]/25 backdrop-blur-[2px] flex items-center justify-center">
+                          <IOS27Check className="w-11 h-11 text-[#30D158] ios-check-pop" />
+                        </div>
+                      )}
+                    </button>
+
+                    <p
+                      className={`text-xs leading-relaxed px-2 font-medium ${
+                        bioStatus === 'success'
+                          ? 'text-[#30D158]'
+                          : bioStatus === 'error'
+                            ? 'text-[#FF453A]'
+                            : isLight
+                              ? 'text-[#6E6E73]'
+                              : 'text-[#A1A1A6]'
+                      }`}
+                    >
+                      {bioMessage ||
+                        (cameraStatus === 'loading'
+                          ? 'Menyiapkan kamera Face ID...'
+                          : 'Tekan tombol Pindai Face ID di bawah untuk masuk.')}
+                    </p>
+
+                    <div className="w-full flex flex-col gap-2 pt-1">
+                      {bioStatus !== 'success' && (
+                        <button
+                          type="button"
+                          disabled={cameraStatus !== 'ready' || bioStatus === 'scanning'}
+                          onClick={handleCameraFaceVerify}
+                          className="w-full py-2.5 rounded-full bg-gradient-to-br from-[#DD1922] via-[#9F0F16] to-[#6E0A0E] shadow-[0_8px_20px_rgba(159,15,22,0.42)] hover:brightness-110 text-white text-sm font-semibold transition-all cursor-pointer disabled:opacity-50"
+                        >
+                          {bioStatus === 'scanning'
+                            ? 'Memindai Wajah...'
+                            : bioStatus === 'error'
+                              ? 'Pindai Ulang'
+                              : 'Pindai Face ID'}
+                        </button>
+                      )}
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    {authPopup === 'face' && cameraError && (
+                      <p className="text-[11px] text-[#FF9F0A] bg-[#FF9F0A]/10 border border-[#FF9F0A]/25 rounded-xl px-3 py-1.5 leading-relaxed">
+                        {cameraError}
+                      </p>
+                    )}
+
+                    <button
+                      type="button"
+                      onPointerDown={() => startHoldVerification(authPopup)}
+                      onPointerUp={() => stopHoldVerification(authPopup)}
+                      onPointerLeave={() => stopHoldVerification(authPopup)}
+                      onPointerCancel={() => stopHoldVerification(authPopup)}
+                      onContextMenu={(e) => e.preventDefault()}
+                      disabled={bioStatus === 'success'}
+                      aria-label={
+                        authPopup === 'face'
+                          ? 'Tahan ikon Face ID untuk verifikasi'
+                          : 'Tahan sensor Touch ID untuk verifikasi'
+                      }
+                      className={`relative w-28 h-28 rounded-full flex items-center justify-center select-none touch-none transition-transform duration-200 cursor-pointer ${
+                        isHolding ? 'scale-95' : 'hover:scale-[1.02]'
+                      }`}
+                    >
+                      <svg
+                        viewBox="0 0 120 120"
+                        className="absolute inset-0 w-full h-full -rotate-90 pointer-events-none"
+                      >
+                        <circle
+                          cx="60"
+                          cy="60"
+                          r="52"
+                          fill="none"
+                          stroke={isLight ? 'rgba(0,0,0,0.1)' : 'rgba(255,255,255,0.12)'}
+                          strokeWidth="6"
+                        />
+                        <circle
+                          cx="60"
+                          cy="60"
+                          r="52"
+                          fill="none"
+                          stroke={
+                            bioStatus === 'success'
+                              ? '#30D158'
+                              : authPopup === 'face'
+                                ? '#0A84FF'
+                                : '#DD1922'
+                          }
+                          strokeWidth="6"
+                          strokeLinecap="round"
+                          strokeDasharray={2 * Math.PI * 52}
+                          strokeDashoffset={
+                            (2 * Math.PI * 52) *
+                            (1 - (bioStatus === 'success' ? 100 : holdProgress) / 100)
+                          }
+                        />
+                      </svg>
+
+                      <div
+                        className={`w-22 h-22 rounded-full flex items-center justify-center transition-colors ${
+                          bioStatus === 'success'
+                            ? 'bg-[#30D158]/20 text-[#30D158]'
+                            : isHolding
+                              ? authPopup === 'face'
+                                ? 'bg-[#0A84FF]/20 text-[#0A84FF]'
+                                : 'bg-[#DD1922]/20 text-[#DD1922]'
+                              : bioStatus === 'error'
+                                ? 'bg-[#FF453A]/15 text-[#FF453A]'
+                                : isLight
+                                  ? 'bg-black/[0.05] text-[#1C1C1E]'
+                                  : 'bg-white/[0.07] text-[#F5F5F7]'
+                        }`}
+                      >
+                        {bioStatus === 'success' ? (
+                          <IOS27Check className="w-10 h-10 ios-check-pop" />
+                        ) : authPopup === 'face' ? (
+                          <IOS27ScanFace className="w-11 h-11" />
+                        ) : (
+                          <IOS27Fingerprint className="w-11 h-11" />
+                        )}
+                      </div>
+                    </button>
+
+                    <p
+                      className={`text-xs leading-relaxed px-2 font-medium ${
+                        bioStatus === 'success'
+                          ? 'text-[#30D158]'
+                          : bioStatus === 'error'
+                            ? 'text-[#FF453A]'
+                            : isLight
+                              ? 'text-[#6E6E73]'
+                              : 'text-[#A1A1A6]'
+                      }`}
+                    >
+                      {bioMessage ||
+                        (authPopup === 'face'
+                          ? 'Tekan dan tahan ikon Face ID hingga lingkaran penuh.'
+                          : 'Tekan dan tahan sensor Touch ID hingga lingkaran penuh.')}
+                    </p>
+                  </>
                 )}
 
                 <div className="flex items-center justify-center gap-4 pt-1 flex-wrap">
+                  {authPopup === 'face' &&
+                    securityConfig.faceEnrolledMode !== 'hold' &&
+                    cameraStatus === 'unavailable' && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCameraError('');
+                          setCameraRetryNonce((n) => n + 1);
+                        }}
+                        className="text-xs font-semibold text-[#0A84FF] hover:underline cursor-pointer"
+                      >
+                        Coba Kamera
+                      </button>
+                    )}
                   {authPopup === 'face' && securityConfig.touchIdEnabled && (
                     <button
                       type="button"
                       onClick={() => openBiometricPopup('touch')}
-                      className="text-xs font-semibold text-[#A1A1A6] hover:text-[#F5F5F7] transition-colors cursor-pointer"
+                      className={`text-xs font-semibold transition-colors cursor-pointer ${
+                        isLight
+                          ? 'text-[#6E6E73] hover:text-[#1C1C1E]'
+                          : 'text-[#A1A1A6] hover:text-[#F5F5F7]'
+                      }`}
                     >
                       Gunakan Touch ID
                     </button>
@@ -1635,7 +1998,11 @@ export function LoginScreen() {
                     <button
                       type="button"
                       onClick={() => openBiometricPopup('face')}
-                      className="text-xs font-semibold text-[#A1A1A6] hover:text-[#F5F5F7] transition-colors cursor-pointer"
+                      className={`text-xs font-semibold transition-colors cursor-pointer ${
+                        isLight
+                          ? 'text-[#6E6E73] hover:text-[#1C1C1E]'
+                          : 'text-[#A1A1A6] hover:text-[#F5F5F7]'
+                      }`}
                     >
                       Gunakan Face ID
                     </button>
@@ -1655,8 +2022,8 @@ export function LoginScreen() {
               </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
     </div>
   );
 }

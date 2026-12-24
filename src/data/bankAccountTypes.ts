@@ -249,10 +249,17 @@ export const CREDIT_CARD_TYPES = [
   'Kartu Kredit UnionPay',
 ];
 
-export function isCreditCardAccount(acc: { kind: string; note?: string }): boolean {
+export function isCreditCardAccount(acc: {
+  kind: string;
+  note?: string;
+  name?: string;
+  institution?: string;
+}): boolean {
   if (acc.kind !== 'kewajiban') return false;
   const { accountType } = parseAccountTypeFromNote(acc.note);
-  return /kartu kredit|credit card/i.test(accountType);
+  return /kartu kredit|credit card/i.test(
+    `${accountType} ${acc.name || ''} ${acc.institution || ''}`
+  );
 }
 
 const ACCOUNT_TYPE_CARD_GRADIENTS: Record<string, string> = {

@@ -138,9 +138,21 @@ export function FinanceView() {
 
   const accountTransactions = useMemo(() => {
     if (!selectedAccount) return [];
-    const targetName = selectedAccount.name.trim().toLowerCase();
-    return transactions.filter(
-      (t) => t.accountName.trim().toLowerCase() === targetName
+    const { accountType } = parseAccountTypeFromNote(selectedAccount.note);
+    const inst = (selectedAccount.institution || '').trim();
+    const candidates = new Set<string>(
+      [
+        selectedAccount.name,
+        inst,
+        accountType,
+        inst && accountType ? `${inst} · ${accountType}` : '',
+        inst && selectedAccount.name ? `${inst} · ${selectedAccount.name}` : '',
+      ]
+        .map((s) => s.trim().toLowerCase())
+        .filter(Boolean)
+    );
+    return transactions.filter((t) =>
+      candidates.has(t.accountName.trim().toLowerCase())
     );
   }, [selectedAccount, transactions]);
 
