@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Bell,
   Home,
@@ -11,6 +11,16 @@ import { useFinance } from '../context/FinanceContext';
 import type { MainTab } from '../types/finance';
 import { PWAInstallButton } from './ui/PWAInstallButton';
 import { NotificationsPage, useSmartNotifications } from './NotificationsModal';
+import { todayISO } from '../lib/format';
+import {
+  DEVICE_NOTIF_CHANGED_EVENT,
+  getDeviceNotificationPermission,
+  isSourceEnabledInDeviceNotifs,
+  readDeviceNotificationSettings,
+  readSentDeviceNotifMap,
+  showDeviceNotification,
+  writeSentDeviceNotifMap,
+} from '../lib/deviceNotifications';
 import avatarFallback from '../assets/images/avatar_user_minimal_1797947967183.jpg';
 
 function TransactionReceiptIcon({ className, strokeWidth = 2 }: { className?: string; strokeWidth?: number }) {
@@ -79,6 +89,43 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const photoSrc = profile.photoURL || user?.photoURL || AVATAR_FALLBACK;
   const { notifications, unreadCount, readIds, markRead, markAllRead } = useSmartNotifications();
+  const [deviceNotifSettings, setDeviceNotifSettings] = useState(() =>
+    readDeviceNotificationSettings()
+  );
+
+  useEffect(() => {
+    const sync = () => setDeviceNotifSettings(readDeviceNotificationSettings());
+    window.addEventListener(DEVICE_NOTIF_CHANGED_EVENT, sync);
+    return () => window.removeEventListener(DEVICE_NOTIF_CHANGED_EVENT, sync);
+  }, []);
+
+  useEffect(() => {
+    if (!deviceNotifSettings.enabled) return;
+    if (getDeviceNotificationPermission() !== 'granted') return;
+
+    const todayKey = todayISO();
+    const sentToday = readSentDeviceNotifMap(todayKey);
+    const pending = notifications.filter(
+      (n) =>
+        (n.severity === 'urgent' || n.severity === 'warning') &&
+        !readIds.has(n.id) &&
+        !sentToday.has(n.id) &&
+        isSourceEnabledInDeviceNotifs(n.source, deviceNotifSettings)
+    );
+
+    if (pending.length === 0) return;
+
+    const toSend = pending.slice(0, 3);
+    toSend.forEach((n) => {
+      sentToday.add(n.id);
+      void showDeviceNotification({
+        title: n.title,
+        body: `${n.badgeText} · ${n.subtitle}`,
+        tag: n.id,
+      });
+    });
+    writeSentDeviceNotifMap(todayKey, sentToday);
+  }, [notifications, readIds, deviceNotifSettings]);
 
   return (
     <>

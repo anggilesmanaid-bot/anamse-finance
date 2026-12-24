@@ -68,12 +68,10 @@ export function SplashScreen({ onFinish }: SplashScreenProps) {
                 <stop offset="100%" stopColor="rgba(255,255,255,0)" />
               </linearGradient>
 
-              {/* Soft feathered ribbon front so each fold unfolds organically like satin silk */}
-              <linearGradient id="splashFeatherMask" x1="0%" y1="0%" x2="100%" y2="0%">
-                <stop offset="0%" stopColor="#FFFFFF" stopOpacity="1" />
-                <stop offset="92.5%" stopColor="#FFFFFF" stopOpacity="1" />
-                <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
-              </linearGradient>
+              {/* Soft contour feathering so the moving ribbon tip stays smooth like silk */}
+              <filter id="splashTipSoft" x="-15%" y="-15%" width="130%" height="130%">
+                <feGaussianBlur stdDeviation="1.4" />
+              </filter>
 
               <clipPath id="splashFold1">
                 <polygon points={FOLD_1_POLY} />
@@ -91,20 +89,26 @@ export function SplashScreen({ onFinish }: SplashScreenProps) {
               <mask id="splashLtrMask" maskUnits="userSpaceOnUse" x="-40" y="-40" width="340" height="240">
                 <rect x="-40" y="-40" width="340" height="240" fill="#000" />
 
-                {/* Fold 1: Bottom-left leg gliding smoothly up-right to the left crest */}
+                {/* Fold 1: Starts from the real pointed bottom-left ribbon tip and glides smoothly up-right */}
                 <g clipPath="url(#splashFold1)">
                   <g transform="rotate(-66.5)">
-                    <g className="splash-fold-1">
-                      <rect x="-508" y="-260" width="360" height="560" fill="url(#splashFeatherMask)" />
+                    <g className="splash-fold-1" filter="url(#splashTipSoft)">
+                      <path
+                        d="M -460 -240 L -102 -240 L -102 60 C -104 78, -110 96, -120 115 L -120 280 L -460 280 Z"
+                        fill="#FFFFFF"
+                      />
                     </g>
                   </g>
                 </g>
 
-                {/* Fold 2: Left crest flowing seamlessly down-right into the bottom valley */}
+                {/* Fold 2: Left crest flowing seamlessly down-right with a tapered curved ribbon tip */}
                 <g clipPath="url(#splashFold2)">
                   <g transform="rotate(58.5)">
-                    <g className="splash-fold-2">
-                      <rect x="-290" y="-260" width="360" height="560" fill="url(#splashFeatherMask)" />
+                    <g className="splash-fold-2" filter="url(#splashTipSoft)">
+                      <path
+                        d="M -280 -240 L 72 -240 L 72 -66 C 68 -48, 60 -32, 52 -15 L 52 240 L -280 240 Z"
+                        fill="#FFFFFF"
+                      />
                     </g>
                   </g>
                 </g>
@@ -112,17 +116,23 @@ export function SplashScreen({ onFinish }: SplashScreenProps) {
                 {/* Fold 3: Inner dark arch rising smoothly behind Fold 2 to the tall crest */}
                 <g clipPath="url(#splashFold3)">
                   <g transform="rotate(-109.9)">
-                    <g className="splash-fold-3">
-                      <rect x="-548" y="-260" width="360" height="560" fill="url(#splashFeatherMask)" />
+                    <g className="splash-fold-3" filter="url(#splashTipSoft)">
+                      <path
+                        d="M -520 -240 L -182 -240 L -182 74 C -186 88, -192 102, -200 118 L -200 280 L -520 280 Z"
+                        fill="#FFFFFF"
+                      />
                     </g>
                   </g>
                 </g>
 
-                {/* Fold 4: Wide glossy front-right ribbon sweeping smoothly to the tail tip */}
+                {/* Fold 4: Wide glossy front-right ribbon sweeping smoothly to the final curved tail tip */}
                 <g clipPath="url(#splashFold4)">
                   <g transform="rotate(47)">
-                    <g className="splash-fold-4">
-                      <rect x="-286" y="-260" width="360" height="560" fill="url(#splashFeatherMask)" />
+                    <g className="splash-fold-4" filter="url(#splashTipSoft)">
+                      <path
+                        d="M -280 -240 L 76 -240 L 76 -112 C 72 -90, 64 -68, 56 -45 L 56 260 L -280 260 Z"
+                        fill="#FFFFFF"
+                      />
                     </g>
                   </g>
                 </g>

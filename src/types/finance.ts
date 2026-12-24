@@ -12,7 +12,12 @@ export type QuickMenuKey =
   | 'personalisasi'
   | 'feedback';
 
-export type ProfileSubView = 'aset_fisik' | 'kewajiban' | 'penyimpanan' | 'keamanan';
+export type ProfileSubView =
+  | 'aset_fisik'
+  | 'kewajiban'
+  | 'penyimpanan'
+  | 'keamanan'
+  | 'notifikasi';
 export type AddTransactionMode = 'pengeluaran' | 'pemasukan' | 'konversi';
 
 export type AccentColor = 'red' | 'blue' | 'emerald' | 'indigo' | 'amber' | 'rose';

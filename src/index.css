@@ -849,41 +849,41 @@ button,
 
 @keyframes splashFoldSweep1 {
   0% { transform: translateX(0px); }
-  100% { transform: translateX(160px); }
+  100% { transform: translateX(152px); }
 }
 
 @keyframes splashFoldSweep2 {
   0% { transform: translateX(0px); }
-  100% { transform: translateX(178px); }
+  100% { transform: translateX(190px); }
 }
 
 @keyframes splashFoldSweep3 {
   0% { transform: translateX(0px); }
-  100% { transform: translateX(174px); }
+  100% { transform: translateX(196px); }
 }
 
 @keyframes splashFoldSweep4 {
   0% { transform: translateX(0px); }
-  100% { transform: translateX(246px); }
+  100% { transform: translateX(260px); }
 }
 
 .splash-fold-1 {
-  animation: splashFoldSweep1 0.56s cubic-bezier(0.32, 0.0, 0.24, 1) 0.08s forwards;
+  animation: splashFoldSweep1 0.58s cubic-bezier(0.32, 0.0, 0.24, 1) 0s forwards;
   will-change: transform;
 }
 
 .splash-fold-2 {
-  animation: splashFoldSweep2 0.66s cubic-bezier(0.32, 0.0, 0.24, 1) 0.34s forwards;
+  animation: splashFoldSweep2 0.64s cubic-bezier(0.32, 0.0, 0.24, 1) 0.32s forwards;
   will-change: transform;
 }
 
 .splash-fold-3 {
-  animation: splashFoldSweep3 0.62s cubic-bezier(0.32, 0.0, 0.24, 1) 0.82s forwards;
+  animation: splashFoldSweep3 0.60s cubic-bezier(0.32, 0.0, 0.24, 1) 0.78s forwards;
   will-change: transform;
 }
 
 .splash-fold-4 {
-  animation: splashFoldSweep4 0.90s cubic-bezier(0.32, 0.0, 0.24, 1) 1.18s forwards;
+  animation: splashFoldSweep4 0.86s cubic-bezier(0.32, 0.0, 0.24, 1) 1.12s forwards;
   will-change: transform;
 }
 

@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Bell,
   BookOpen,
   HardDrive,
   MessageSquareHeart,
@@ -73,8 +74,16 @@ import {
 import { isCreditCardAccount } from '../../data/bankAccountTypes';
 import { CurrencyInput } from '../ui/CurrencyInput';
 import { Modal } from '../ui/Modal';
+import { NotificationsSettingsView } from './NotificationsSettingsView';
 import { SecurityView } from './SecurityView';
 import { useSecurity } from '../../context/SecurityContext';
+import {
+  DEVICE_NOTIF_CHANGED_EVENT,
+  getDeviceNotificationPermission,
+  readDeviceNotificationSettings,
+  type DeviceNotificationPermission,
+  type DeviceNotificationSettings,
+} from '../../lib/deviceNotifications';
 
 type LiabilityActionTab = 'bayar' | 'tambah' | 'sesuaikan' | null;
 
@@ -294,6 +303,12 @@ export function ProfileView() {
 
   const { anyLockEnabled, openLoginScreen } = useSecurity();
   const [infoOpen, setInfoOpen] = useState(false);
+  const [notifSettings, setNotifSettings] = useState<DeviceNotificationSettings>(() =>
+    readDeviceNotificationSettings()
+  );
+  const [notifPermission, setNotifPermission] = useState<DeviceNotificationPermission>(() =>
+    getDeviceNotificationPermission()
+  );
   const activeSubView = profileSubView;
 
   // Penyimpanan (Mutasi, Backup & Reset) state
@@ -378,6 +393,20 @@ export function ProfileView() {
     setImgFailed(false);
     setModalImgFailed(false);
   }, [profile.displayName, profile.monthlyTarget, profile.photoURL, profile.phoneNumber, profile.email, user]);
+
+  useEffect(() => {
+    const syncNotifState = () => {
+      setNotifSettings(readDeviceNotificationSettings());
+      setNotifPermission(getDeviceNotificationPermission());
+    };
+    syncNotifState();
+    window.addEventListener(DEVICE_NOTIF_CHANGED_EVENT, syncNotifState);
+    window.addEventListener('focus', syncNotifState);
+    return () => {
+      window.removeEventListener(DEVICE_NOTIF_CHANGED_EVENT, syncNotifState);
+      window.removeEventListener('focus', syncNotifState);
+    };
+  }, [activeSubView]);
 
   const physicalAssets = useMemo(
     () => accounts.filter((a) => a.kind === 'aset_fisik'),
@@ -1090,6 +1119,10 @@ export function ProfileView() {
 
   if (activeSubView === 'keamanan') {
     return <SecurityView onBack={closeProfileSubView} />;
+  }
+
+  if (activeSubView === 'notifikasi') {
+    return <NotificationsSettingsView onBack={closeProfileSubView} />;
   }
 
   if (activeSubView === 'penyimpanan') {
@@ -3457,6 +3490,22 @@ export function ProfileView() {
           label="Masuk & Keamanan"
           value={anyLockEnabled ? 'Aktif' : isGuestMode ? 'Lokal' : 'Google'}
           onClick={() => openProfileSubView('keamanan', 'profil')}
+        />
+        <SettingsRow
+          icon={
+            <IPhoneSettingsIcon bg="linear-gradient(180deg, #FF453A 0%, #E0241A 100%)">
+              <Bell className="w-[17px] h-[17px]" strokeWidth={2.2} />
+            </IPhoneSettingsIcon>
+          }
+          label="Notifikasi"
+          value={
+            notifPermission === 'denied'
+              ? 'Diblokir'
+              : notifSettings.enabled && notifPermission === 'granted'
+                ? 'Aktif'
+                : 'Nonaktif'
+          }
+          onClick={() => openProfileSubView('notifikasi', 'profil')}
         />
         <SettingsRow
           icon={

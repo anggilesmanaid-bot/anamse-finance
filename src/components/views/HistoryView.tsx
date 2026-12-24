@@ -8,10 +8,23 @@ import {
   formatDayNameID,
   formatMonthLong,
 } from '../../lib/format';
-import { FIELD_LIMITS, type TransactionItem, type TransactionType } from '../../types/finance';
+import {
+  FIELD_LIMITS,
+  type FinanceAccount,
+  type TransactionItem,
+  type TransactionType,
+} from '../../types/finance';
+import { isCreditCardAccount } from '../../data/bankAccountTypes';
 import { OneUICategoryBadge } from '../ui/CategoryIcon';
 import { CurrencyInput } from '../ui/CurrencyInput';
 import { Modal } from '../ui/Modal';
+
+function isCashAccount(acc: FinanceAccount): boolean {
+  return (
+    (acc.kind === 'rekening' || acc.kind === 'tabungan') &&
+    /(tunai|cash|dompet tunai|uang tunai)/i.test(`${acc.name} ${acc.institution || ''}`)
+  );
+}
 
 export function HistoryView() {
   const {
@@ -64,6 +77,22 @@ export function HistoryView() {
     const map = new Map<string, string>();
     accounts.forEach((a) => map.set(a.name, a.color));
     return map;
+  }, [accounts]);
+
+  const { cashAccounts, bankAccounts, creditCardAccounts, knownAccountValues } = useMemo(() => {
+    const cash = accounts.filter(isCashAccount);
+    const bank = accounts.filter((a) => a.kind === 'rekening' && !isCashAccount(a));
+    const credit = accounts.filter((a) => isCreditCardAccount(a));
+    const known = new Set<string>(['', 'Tunai', 'Rekening', 'Kartu Kredit']);
+    cash.forEach((a) => known.add(a.name));
+    bank.forEach((a) => known.add(a.name));
+    credit.forEach((a) => known.add(a.name));
+    return {
+      cashAccounts: cash,
+      bankAccounts: bank,
+      creditCardAccounts: credit,
+      knownAccountValues: known,
+    };
   }, [accounts]);
 
   const filtered = useMemo(() => {
@@ -387,7 +416,7 @@ export function HistoryView() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label htmlFor="edit-acc" className="block text-xs font-medium text-[#A1A1A6] mb-1.5">
-                Rekening
+                Tunai / Rekening / Kartu Kredit
               </label>
               <select
                 id="edit-acc"
@@ -398,11 +427,56 @@ export function HistoryView() {
                 <option value="" className="bg-[#1C1C1E]">
                   Tidak ditentukan
                 </option>
-                {accounts.map((a) => (
-                  <option key={a.id} value={a.name} className="bg-[#1C1C1E]">
-                    {a.name}
+                {editAccount && !knownAccountValues.has(editAccount) && (
+                  <option value={editAccount} className="bg-[#1C1C1E]">
+                    {editAccount}
                   </option>
-                ))}
+                )}
+
+                <optgroup label="Tunai" className="bg-[#1C1C1E]">
+                  {cashAccounts.map((a) => (
+                    <option key={a.id} value={a.name} className="bg-[#1C1C1E]">
+                      {a.name}
+                    </option>
+                  ))}
+                  {!cashAccounts.some((a) => a.name.trim().toLowerCase() === 'tunai') && (
+                    <option value="Tunai" className="bg-[#1C1C1E]">
+                      Tunai
+                    </option>
+                  )}
+                </optgroup>
+
+                <optgroup label="Rekening" className="bg-[#1C1C1E]">
+                  {bankAccounts.map((a) => (
+                    <option key={a.id} value={a.name} className="bg-[#1C1C1E]">
+                      {a.institution &&
+                      a.name.trim().toLowerCase() !== a.institution.trim().toLowerCase()
+                        ? `${a.name} · ${a.institution}`
+                        : a.name}
+                    </option>
+                  ))}
+                  {bankAccounts.length === 0 && (
+                    <option value="Rekening" className="bg-[#1C1C1E]">
+                      Rekening
+                    </option>
+                  )}
+                </optgroup>
+
+                <optgroup label="Kartu Kredit" className="bg-[#1C1C1E]">
+                  {creditCardAccounts.map((a) => (
+                    <option key={a.id} value={a.name} className="bg-[#1C1C1E]">
+                      {a.institution &&
+                      a.name.trim().toLowerCase() !== a.institution.trim().toLowerCase()
+                        ? `${a.name} · ${a.institution}`
+                        : a.name}
+                    </option>
+                  ))}
+                  {!creditCardAccounts.some((a) => a.name.trim().toLowerCase() === 'kartu kredit') && (
+                    <option value="Kartu Kredit" className="bg-[#1C1C1E]">
+                      Kartu Kredit
+                    </option>
+                  )}
+                </optgroup>
               </select>
             </div>
             <div>
