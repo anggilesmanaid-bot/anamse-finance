@@ -100,9 +100,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <img
               src="/assets/aistudio/Salinan_dari_COMING_2_829f2b0c.PNG"
               alt="ANAMSEL"
-              className="h-[17px] w-auto object-contain object-left select-none pointer-events-none"
+              className="h-[17px] w-auto object-contain object-left invert dark:invert-0 select-none pointer-events-none"
             />
-            <span className="font-samsung-sharp text-[8px] font-semibold tracking-[0.34em] uppercase text-white/80 leading-none whitespace-nowrap pl-[2px]">
+            <span className="font-samsung-sharp text-[8px] font-semibold tracking-[0.34em] uppercase text-[#1C1C1E]/80 dark:text-white/80 leading-none whitespace-nowrap pl-[2px]">
               FINANCE
             </span>
           </span>
@@ -262,7 +262,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </header>
 
         {/* Scrollable Content Viewport */}
-        <main className="flex-1 w-full max-w-[1080px] mx-auto px-4 sm:px-6 lg:px-8 pt-4 lg:pt-6 pb-[calc(6rem+env(safe-area-inset-bottom,0px))] lg:pb-10">
+        <main className="flex-1 w-full max-w-[1080px] mx-auto px-4 sm:px-6 lg:px-8 pt-4 lg:pt-6 pb-[calc(6.75rem+env(safe-area-inset-bottom,0px))] lg:pb-10">
           {notificationsOpen ? (
             <NotificationsPage
               onBack={closeNotifications}
@@ -283,7 +283,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         aria-label="Navigasi bawah"
         className="lg:hidden fixed bottom-safe-float left-4 right-4 max-w-[344px] mx-auto z-40 rounded-full liquid-glass-nav overflow-hidden"
       >
-        <div className="relative grid grid-cols-5 items-center h-[54px] p-[5px]">
+        <div className="relative grid grid-cols-5 items-center h-[62px] p-[5px]">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = !notificationsOpen && (activeTab === item.key || (item.key === 'tambah' && addTxModalOpen));
@@ -354,7 +354,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 aria-label={item.label}
                 aria-current={active ? 'page' : undefined}
                 title={item.label}
-                className={`relative z-10 flex items-center justify-center h-[44px] min-w-[40px] rounded-full cursor-pointer transition-all duration-200 active:scale-[0.92] ${
+                className={`relative z-10 flex items-center justify-center h-[52px] min-w-[40px] rounded-full cursor-pointer transition-all duration-200 active:scale-[0.92] ${
                   isAdd
                     ? `bg-gradient-to-br from-[#DD1922] via-[#9F0F16] to-[#6E0A0E] text-white shadow-[0_4px_16px_rgba(159,15,22,0.48),inset_0_1px_0.5px_rgba(255,255,255,0.3)] hover:brightness-110 ${
                         active ? 'ring-2 ring-white/65' : ''

@@ -105,7 +105,7 @@ export function PersonalisasiPanel() {
         >
           <div>
             <p className="text-sm font-medium text-[#F5F5F7]">Format Angka Ringkas</p>
-            <p className="text-xs text-[#8E8E93]">Tampilkan seperti Rp 12,5 jt atau Rp 1,2 M</p>
+            <p className="text-xs text-[#8E8E93]">Tampilkan seperti Rp. 12,5 jt atau Rp. 1,2 M</p>
           </div>
           <span
             className={`w-11 h-6 rounded-full p-0.5 flex items-center transition-colors shrink-0 ${

@@ -45,7 +45,7 @@ export function FeedbackPanel() {
               >
                 <IOS27Star
                   className={`w-5 h-5 ${
-                    star <= rating ? 'text-[#FFCC00]' : 'text-[#48484A]'
+                    star <= rating ? 'text-[#FFCC00]' : 'text-[#8E8E93]'
                   }`}
                 />
               </button>

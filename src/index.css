@@ -11,13 +11,13 @@
     --accent-text: #FF4750;
     --accent-gradient: linear-gradient(135deg, #DD1922 0%, #9F0F16 58%, #6E0A0E 100%);
     --accent-gradient-hover: linear-gradient(135deg, #EC222B 0%, #B4121A 54%, #820B10 100%);
-    --surface-canvas: #090B10;
-    --surface-sidebar: rgba(22, 25, 34, 0.62);
-    --surface-card: rgba(30, 34, 46, 0.58);
-    --surface-elevated: rgba(42, 48, 64, 0.65);
-    --surface-inset: #131722;
-    --hairline: rgba(255, 255, 255, 0.12);
-    --hairline-strong: rgba(255, 255, 255, 0.2);
+    --surface-canvas: #000000;
+    --surface-sidebar: rgba(14, 14, 14, 0.54);
+    --surface-card: rgba(255, 255, 255, 0.055);
+    --surface-elevated: rgba(255, 255, 255, 0.09);
+    --surface-inset: #0B0B0B;
+    --hairline: rgba(255, 255, 255, 0.14);
+    --hairline-strong: rgba(255, 255, 255, 0.24);
     --text-primary: #F5F5F7;
     --text-secondary: #9BA1B0;
     --text-tertiary: #717786;
@@ -106,27 +106,27 @@
   }
 }
 
-/* GlassKit Reference Ambient Background Gradient matching user's reference image */
+/* Smooth Monochrome Gradient Background so borderless frosted glass cards float with clear blur refraction */
 .app-ambient-bg {
   position: fixed;
   inset: 0;
   pointer-events: none;
   z-index: 0;
-  background-color: #06080F;
+  background-color: #050506;
   background-image:
-    radial-gradient(70% 50% at 15% 10%, rgba(50, 173, 230, 0.22) 0%, rgba(30, 110, 180, 0.06) 45%, transparent 75%),
-    radial-gradient(65% 48% at 88% 20%, rgba(120, 80, 220, 0.24) 0%, rgba(80, 40, 160, 0.05) 50%, transparent 78%),
-    radial-gradient(80% 65% at 50% 92%, rgba(20, 40, 90, 0.35) 0%, rgba(10, 20, 50, 0.1) 50%, transparent 80%),
-    linear-gradient(160deg, #090B12 0%, #101422 45%, #06080E 100%);
+    radial-gradient(75% 58% at 12% 6%, rgba(255, 255, 255, 0.2) 0%, rgba(160, 160, 166, 0.08) 42%, transparent 74%),
+    radial-gradient(68% 54% at 92% 28%, rgba(210, 210, 216, 0.14) 0%, rgba(100, 100, 106, 0.05) 48%, transparent 78%),
+    radial-gradient(85% 65% at 48% 96%, rgba(135, 135, 142, 0.18) 0%, rgba(45, 45, 50, 0.06) 52%, transparent 82%),
+    linear-gradient(155deg, #27272B 0%, #141417 38%, #070709 72%, #000000 100%);
 }
 
 html.light .app-ambient-bg {
-  background-color: #F6F7FB;
+  background-color: #EAEAEF;
   background-image:
-    radial-gradient(65% 48% at 12% 8%, rgba(204, 224, 255, 0.52) 0%, rgba(220, 234, 255, 0.14) 48%, transparent 74%),
-    radial-gradient(60% 44% at 88% 18%, rgba(255, 214, 220, 0.48) 0%, rgba(255, 232, 236, 0.14) 48%, transparent 74%),
-    radial-gradient(72% 58% at 50% 92%, rgba(226, 220, 250, 0.44) 0%, transparent 76%),
-    linear-gradient(160deg, #FFFFFF 0%, #F4F5FA 52%, #F8F6FA 100%);
+    radial-gradient(72% 54% at 10% 6%, rgba(255, 255, 255, 0.95) 0%, rgba(255, 255, 255, 0.35) 48%, transparent 76%),
+    radial-gradient(66% 50% at 90% 24%, rgba(110, 110, 118, 0.2) 0%, rgba(110, 110, 118, 0.05) 50%, transparent 76%),
+    radial-gradient(80% 62% at 50% 96%, rgba(75, 75, 82, 0.16) 0%, transparent 78%),
+    linear-gradient(155deg, #FFFFFF 0%, #ECECF0 46%, #D7D7DE 100%);
 }
 
 .tabular-nums {
@@ -143,109 +143,136 @@ html.light .app-ambient-bg {
 }
 
 .apple-card {
-  background-color: rgba(255, 255, 255, 0.06);
-  backdrop-filter: blur(28px) saturate(210%);
-  -webkit-backdrop-filter: blur(28px) saturate(210%);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  box-shadow:
-    0 16px 40px rgba(0, 0, 0, 0.42),
-    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  background-color: rgba(255, 255, 255, 0.065);
+  background-image: linear-gradient(
+    155deg,
+    rgba(255, 255, 255, 0.12) 0%,
+    rgba(255, 255, 255, 0.045) 45%,
+    rgba(255, 255, 255, 0.02) 100%
+  );
+  backdrop-filter: blur(32px) saturate(165%);
+  -webkit-backdrop-filter: blur(32px) saturate(165%);
+  border: none;
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.45);
 }
 
 html.light .apple-card {
   background-color: rgba(255, 255, 255, 0.42);
-  backdrop-filter: blur(28px) saturate(200%);
-  -webkit-backdrop-filter: blur(28px) saturate(200%);
-  border: 1px solid rgba(255, 255, 255, 0.72);
-  box-shadow:
-    0 12px 32px rgba(15, 23, 42, 0.07),
-    inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  background-image: linear-gradient(
+    155deg,
+    rgba(255, 255, 255, 0.68) 0%,
+    rgba(255, 255, 255, 0.34) 55%,
+    rgba(244, 244, 246, 0.24) 100%
+  );
+  backdrop-filter: blur(32px) saturate(185%);
+  -webkit-backdrop-filter: blur(32px) saturate(185%);
+  border: none;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.075);
 }
 
 .apple-glass {
-  background-color: rgba(18, 22, 34, 0.28);
-  backdrop-filter: blur(30px) saturate(210%);
-  -webkit-backdrop-filter: blur(30px) saturate(210%);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow:
-    0 10px 28px rgba(0, 0, 0, 0.26);
+  background-color: rgba(14, 14, 16, 0.36);
+  background-image: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.07) 0%,
+    rgba(255, 255, 255, 0.015) 100%
+  );
+  backdrop-filter: blur(32px) saturate(160%);
+  -webkit-backdrop-filter: blur(32px) saturate(160%);
+  border-bottom: none;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.34);
 }
 
 html.light .apple-glass {
   background-color: rgba(255, 255, 255, 0.44);
-  backdrop-filter: blur(30px) saturate(200%);
-  -webkit-backdrop-filter: blur(30px) saturate(200%);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.65);
-  box-shadow:
-    0 8px 24px rgba(15, 23, 42, 0.05);
+  backdrop-filter: blur(32px) saturate(185%);
+  -webkit-backdrop-filter: blur(32px) saturate(185%);
+  border-bottom: none;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.055);
 }
 
 .liquid-glass-nav {
-  background-color: rgba(255, 255, 255, 0.1);
-  backdrop-filter: blur(32px) saturate(215%);
-  -webkit-backdrop-filter: blur(32px) saturate(215%);
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  box-shadow:
-    0 16px 42px rgba(0, 0, 0, 0.48),
-    inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  background-color: rgba(24, 24, 26, 0.42);
+  background-image: linear-gradient(
+    155deg,
+    rgba(255, 255, 255, 0.14) 0%,
+    rgba(255, 255, 255, 0.05) 50%,
+    rgba(255, 255, 255, 0.02) 100%
+  );
+  backdrop-filter: blur(34px) saturate(170%);
+  -webkit-backdrop-filter: blur(34px) saturate(170%);
+  border: none;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.52);
 }
 
 html.light .liquid-glass-nav {
   background-color: rgba(255, 255, 255, 0.48);
-  backdrop-filter: blur(32px) saturate(210%);
-  -webkit-backdrop-filter: blur(32px) saturate(210%);
-  border: 1px solid rgba(255, 255, 255, 0.78);
-  box-shadow:
-    0 14px 36px rgba(15, 23, 42, 0.1),
-    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  background-image: linear-gradient(
+    155deg,
+    rgba(255, 255, 255, 0.72) 0%,
+    rgba(255, 255, 255, 0.38) 60%,
+    rgba(242, 242, 244, 0.28) 100%
+  );
+  backdrop-filter: blur(34px) saturate(190%);
+  -webkit-backdrop-filter: blur(34px) saturate(190%);
+  border: none;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.1);
 }
 
 .liquid-glass-active-pill {
-  background-color: rgba(255, 255, 255, 0.18);
-  backdrop-filter: blur(18px) saturate(180%);
-  -webkit-backdrop-filter: blur(18px) saturate(180%);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.22);
+  background-color: rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  border: none;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.24);
 }
 
 html.light .liquid-glass-active-pill {
-  background-color: rgba(255, 255, 255, 0.56);
-  backdrop-filter: blur(18px) saturate(180%);
-  -webkit-backdrop-filter: blur(18px) saturate(180%);
-  border: 1px solid rgba(255, 255, 255, 0.75);
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+  background-color: rgba(255, 255, 255, 0.62);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  border: none;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
 }
 
 .ios-modal-backdrop {
-  background-color: rgba(0, 0, 0, 0.36);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  background-color: rgba(0, 0, 0, 0.52);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
 }
 
 html.light .ios-modal-backdrop {
-  background-color: rgba(15, 23, 42, 0.18);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  background-color: rgba(0, 0, 0, 0.18);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
 }
 
 .ios-modal-surface {
-  background-color: rgba(24, 28, 42, 0.34);
-  backdrop-filter: blur(36px) saturate(215%);
-  -webkit-backdrop-filter: blur(36px) saturate(215%);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  box-shadow:
-    0 28px 64px rgba(0, 0, 0, 0.5),
-    inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  background-color: rgba(20, 20, 22, 0.48);
+  background-image: linear-gradient(
+    155deg,
+    rgba(255, 255, 255, 0.13) 0%,
+    rgba(255, 255, 255, 0.04) 48%,
+    rgba(255, 255, 255, 0.015) 100%
+  );
+  backdrop-filter: blur(36px) saturate(165%);
+  -webkit-backdrop-filter: blur(36px) saturate(165%);
+  border: none;
+  box-shadow: 0 28px 64px rgba(0, 0, 0, 0.58);
 }
 
 html.light .ios-modal-surface {
-  background-color: rgba(255, 255, 255, 0.46);
-  backdrop-filter: blur(36px) saturate(210%);
-  -webkit-backdrop-filter: blur(36px) saturate(210%);
-  border: 1px solid rgba(255, 255, 255, 0.8);
-  box-shadow:
-    0 24px 56px rgba(15, 23, 42, 0.14),
-    inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  background-color: rgba(255, 255, 255, 0.48);
+  background-image: linear-gradient(
+    155deg,
+    rgba(255, 255, 255, 0.74) 0%,
+    rgba(255, 255, 255, 0.38) 58%,
+    rgba(244, 244, 246, 0.28) 100%
+  );
+  backdrop-filter: blur(36px) saturate(190%);
+  -webkit-backdrop-filter: blur(36px) saturate(190%);
+  border: none;
+  box-shadow: 0 24px 56px rgba(0, 0, 0, 0.14);
 }
 
 .apple-input {
@@ -283,62 +310,71 @@ html.light .apple-input::placeholder {
 /* Unified flat transparent Liquid Glass theme across neutral cards/boxes (excludes colored inline-styled cards & accent buttons) */
 @layer utilities {
   .bg-\[\#0D0D0F\] {
-    background-color: rgba(16, 20, 32, 0.26);
-    backdrop-filter: blur(28px) saturate(205%);
-    -webkit-backdrop-filter: blur(28px) saturate(205%);
-    border-right: 1px solid rgba(255, 255, 255, 0.08);
+    background-color: rgba(14, 14, 16, 0.4);
+    background-image: linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.06) 0%,
+      rgba(255, 255, 255, 0.015) 100%
+    );
+    backdrop-filter: blur(32px) saturate(165%);
+    -webkit-backdrop-filter: blur(32px) saturate(165%);
+    border-right: none;
   }
 
   .bg-\[\#1C1C1E\]:not(option) {
-    background-color: rgba(255, 255, 255, 0.06);
-    backdrop-filter: blur(28px) saturate(205%);
-    -webkit-backdrop-filter: blur(28px) saturate(205%);
-    border-color: rgba(255, 255, 255, 0.11);
-    box-shadow:
-      0 12px 32px rgba(0, 0, 0, 0.36),
-      inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    background-color: rgba(255, 255, 255, 0.065);
+    background-image: linear-gradient(
+      155deg,
+      rgba(255, 255, 255, 0.11) 0%,
+      rgba(255, 255, 255, 0.04) 45%,
+      rgba(255, 255, 255, 0.015) 100%
+    );
+    backdrop-filter: blur(32px) saturate(165%);
+    -webkit-backdrop-filter: blur(32px) saturate(165%);
+    border-color: transparent;
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.42);
   }
 
   .bg-\[\#242426\] {
     background-color: rgba(255, 255, 255, 0.065);
-    backdrop-filter: blur(20px) saturate(190%);
-    -webkit-backdrop-filter: blur(20px) saturate(190%);
+    backdrop-filter: blur(22px) saturate(165%);
+    -webkit-backdrop-filter: blur(22px) saturate(165%);
   }
 
   .bg-\[\#242426\]:not(.accent-border):not(.border-white\/25) {
-    border-color: rgba(255, 255, 255, 0.09);
+    border-color: transparent;
   }
 
   .bg-\[\#242426\]\/80 {
     background-color: rgba(255, 255, 255, 0.055);
-    backdrop-filter: blur(18px) saturate(185%);
-    -webkit-backdrop-filter: blur(18px) saturate(185%);
-    border-color: rgba(255, 255, 255, 0.08);
+    backdrop-filter: blur(20px) saturate(160%);
+    -webkit-backdrop-filter: blur(20px) saturate(160%);
+    border-color: transparent;
   }
 
   .bg-\[\#2C2C2E\] {
-    background-color: rgba(255, 255, 255, 0.11);
-    backdrop-filter: blur(20px) saturate(190%);
-    -webkit-backdrop-filter: blur(20px) saturate(190%);
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    background-color: rgba(255, 255, 255, 0.12);
+    backdrop-filter: blur(22px) saturate(165%);
+    -webkit-backdrop-filter: blur(22px) saturate(165%);
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.24);
   }
 
   .bg-\[\#2C2C2E\]\/80 {
-    background-color: rgba(255, 255, 255, 0.08);
-    backdrop-filter: blur(18px) saturate(185%);
-    -webkit-backdrop-filter: blur(18px) saturate(185%);
+    background-color: rgba(255, 255, 255, 0.085);
+    backdrop-filter: blur(20px) saturate(160%);
+    -webkit-backdrop-filter: blur(20px) saturate(160%);
   }
 
   .bg-\[\#3A3A3C\] {
     background-color: rgba(255, 255, 255, 0.14);
-    backdrop-filter: blur(16px) saturate(180%);
-    -webkit-backdrop-filter: blur(16px) saturate(180%);
+    backdrop-filter: blur(18px) saturate(160%);
+    -webkit-backdrop-filter: blur(18px) saturate(160%);
   }
 
   .bg-black\/50 {
-    background-color: rgba(0, 0, 0, 0.22);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
+    background-color: rgba(0, 0, 0, 0.28);
+    backdrop-filter: blur(18px) saturate(150%);
+    -webkit-backdrop-filter: blur(18px) saturate(150%);
     border-color: transparent;
   }
 
@@ -367,7 +403,7 @@ html.light .apple-input::placeholder {
     -webkit-backdrop-filter: blur(16px) saturate(180%);
   }
   html.light .hover\:bg-\[\#3A3A3C\]:hover { background-color: rgba(255, 255, 255, 0.65); }
-  html.light .bg-black\/70 { background-color: rgba(15, 23, 42, 0.22); }
+  html.light .bg-black\/70 { background-color: rgba(0, 0, 0, 0.22); }
 
   html.light .hover\:bg-\[\#242426\]:hover { background-color: rgba(255, 255, 255, 0.62); }
   html.light .hover\:bg-\[\#2C2C2E\]:hover { background-color: rgba(255, 255, 255, 0.72); }
@@ -406,56 +442,65 @@ html.light .apple-input::placeholder {
   /* Keep neutral Light Mode containers transparent frosted glass blur */
   html.light .bg-\[\#0D0D0F\] {
     background-color: rgba(255, 255, 255, 0.4);
-    backdrop-filter: blur(28px) saturate(200%);
-    -webkit-backdrop-filter: blur(28px) saturate(200%);
-    border-right: 1px solid rgba(255, 255, 255, 0.65);
-    box-shadow: 4px 0 24px rgba(15, 23, 42, 0.045);
+    background-image: linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.65) 0%,
+      rgba(244, 244, 246, 0.3) 100%
+    );
+    backdrop-filter: blur(32px) saturate(185%);
+    -webkit-backdrop-filter: blur(32px) saturate(185%);
+    border-right: none;
+    box-shadow: 4px 0 24px rgba(0, 0, 0, 0.05);
   }
 
   html.light .bg-\[\#1C1C1E\]:not(option) {
     background-color: rgba(255, 255, 255, 0.4);
-    backdrop-filter: blur(28px) saturate(200%);
-    -webkit-backdrop-filter: blur(28px) saturate(200%);
-    border-color: rgba(255, 255, 255, 0.72);
-    box-shadow:
-      0 10px 28px rgba(15, 23, 42, 0.06),
-      inset 0 1px 0 rgba(255, 255, 255, 0.85);
+    background-image: linear-gradient(
+      155deg,
+      rgba(255, 255, 255, 0.68) 0%,
+      rgba(255, 255, 255, 0.34) 55%,
+      rgba(244, 244, 246, 0.24) 100%
+    );
+    backdrop-filter: blur(32px) saturate(185%);
+    -webkit-backdrop-filter: blur(32px) saturate(185%);
+    border-color: transparent;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.065);
   }
 
   html.light .bg-\[\#242426\] {
     background-color: rgba(255, 255, 255, 0.34);
-    backdrop-filter: blur(20px) saturate(190%);
-    -webkit-backdrop-filter: blur(20px) saturate(190%);
+    backdrop-filter: blur(22px) saturate(180%);
+    -webkit-backdrop-filter: blur(22px) saturate(180%);
   }
 
   html.light .bg-\[\#242426\]:not(.accent-border):not(.border-white\/25) {
-    border-color: rgba(255, 255, 255, 0.58);
+    border-color: transparent;
   }
 
   html.light .bg-\[\#242426\]\/80 {
     background-color: rgba(255, 255, 255, 0.28);
-    backdrop-filter: blur(18px) saturate(185%);
-    -webkit-backdrop-filter: blur(18px) saturate(185%);
-    border-color: rgba(255, 255, 255, 0.52);
+    backdrop-filter: blur(20px) saturate(175%);
+    -webkit-backdrop-filter: blur(20px) saturate(175%);
+    border-color: transparent;
   }
 
   html.light .bg-\[\#2C2C2E\] {
-    background-color: rgba(255, 255, 255, 0.52);
-    backdrop-filter: blur(20px) saturate(190%);
-    -webkit-backdrop-filter: blur(20px) saturate(190%);
-    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+    background-color: rgba(255, 255, 255, 0.54);
+    backdrop-filter: blur(22px) saturate(180%);
+    -webkit-backdrop-filter: blur(22px) saturate(180%);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
   }
 
   html.light .bg-\[\#2C2C2E\]\/80 {
     background-color: rgba(255, 255, 255, 0.36);
-    backdrop-filter: blur(18px) saturate(185%);
-    -webkit-backdrop-filter: blur(18px) saturate(185%);
+    backdrop-filter: blur(20px) saturate(175%);
+    -webkit-backdrop-filter: blur(20px) saturate(175%);
   }
 
   html.light .bg-black\/50 {
-    background-color: rgba(255, 255, 255, 0.26);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
+    background-color: rgba(255, 255, 255, 0.28);
+    backdrop-filter: blur(18px) saturate(170%);
+    -webkit-backdrop-filter: blur(18px) saturate(170%);
     border-color: transparent;
   }
 
@@ -465,10 +510,10 @@ html.light .apple-input::placeholder {
 
   html.light .ring-white { --tw-ring-color: #1C1C1E; }
   html.light .ring-offset-\[\#1C1C1E\] { --tw-ring-offset-color: #FFFFFF; }
-  html.light .shadow-black\/70 { --tw-shadow-color: rgba(15, 23, 42, 0.14); }
-  html.light .shadow-black\/60 { --tw-shadow-color: rgba(15, 23, 42, 0.12); }
-  html.light .shadow-black\/50 { --tw-shadow-color: rgba(15, 23, 42, 0.1); }
-  html.light .shadow-black\/40 { --tw-shadow-color: rgba(15, 23, 42, 0.1); }
+  html.light .shadow-black\/70 { --tw-shadow-color: rgba(0, 0, 0, 0.14); }
+  html.light .shadow-black\/60 { --tw-shadow-color: rgba(0, 0, 0, 0.12); }
+  html.light .shadow-black\/50 { --tw-shadow-color: rgba(0, 0, 0, 0.1); }
+  html.light .shadow-black\/40 { --tw-shadow-color: rgba(0, 0, 0, 0.1); }
 }
 
 .accent-bg {

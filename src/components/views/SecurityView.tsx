@@ -390,7 +390,7 @@ export function SecurityView({ onBack }: { onBack: () => void }) {
             >
               {pinEnabled ? 'Aktif' : 'Atur'}
             </span>
-            <IOS27ChevronRight className="w-4 h-4 text-[#636366] shrink-0" />
+            <IOS27ChevronRight className="w-4 h-4 text-[#8E8E93] shrink-0" />
           </button>
 
           {pinEnabled && (
@@ -489,7 +489,7 @@ export function SecurityView({ onBack }: { onBack: () => void }) {
                     : 'Dikelola melalui keamanan akun Google Anda'}
               </p>
             </div>
-            <IOS27ChevronRight className="w-4 h-4 text-[#636366] shrink-0" />
+            <IOS27ChevronRight className="w-4 h-4 text-[#8E8E93] shrink-0" />
           </button>
         </div>
       </section>
@@ -553,7 +553,7 @@ export function SecurityView({ onBack }: { onBack: () => void }) {
                 Masuk kembali dengan PIN, Touch ID, atau Face ID
               </p>
             </div>
-            <IOS27ChevronRight className="w-4 h-4 text-[#636366] shrink-0" />
+            <IOS27ChevronRight className="w-4 h-4 text-[#8E8E93] shrink-0" />
           </button>
         </div>
       </section>

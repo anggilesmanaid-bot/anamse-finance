@@ -11,6 +11,7 @@ import { useFinance } from '../../context/FinanceContext';
 import { formatCurrency, formatDateID, todayISO } from '../../lib/format';
 import { FIELD_LIMITS, type AddTransactionMode, type FinanceAccount } from '../../types/finance';
 import { CategoryIcon } from '../ui/CategoryIcon';
+import { CurrencyInput } from '../ui/CurrencyInput';
 import { Modal } from '../ui/Modal';
 import {
   TransactionReceiptModal,
@@ -311,11 +312,11 @@ export function AddTransactionModal() {
         {mode === 'konversi' ? (
           <form key="form-konversi" onSubmit={(e) => void handleSubmitConvert(e)} className="space-y-4 ios-animate-in">
             {/* Direction Toggle */}
-            <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 rounded-2xl bg-[#242426] p-2 border border-white/[0.06]">
+            <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-1.5 sm:gap-2 rounded-2xl bg-[#242426] p-1.5 sm:p-2 border border-white/[0.06]">
               <button
                 type="button"
                 onClick={() => setConvertDirection('to_cash')}
-                className={`flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
+                className={`flex items-center justify-center gap-1 sm:gap-1.5 py-2 px-1.5 sm:px-2.5 rounded-xl text-[11px] sm:text-xs font-semibold transition-colors cursor-pointer min-w-0 ${
                   convertDirection === 'to_cash'
                     ? 'bg-[#0088FF] text-white'
                     : 'text-[#8E8E93] hover:text-[#F5F5F7]'
@@ -340,9 +341,9 @@ export function AddTransactionModal() {
               <button
                 type="button"
                 onClick={() => setConvertDirection('to_bank')}
-                className={`flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
+                className={`flex items-center justify-center gap-1 sm:gap-1.5 py-2 px-1.5 sm:px-2.5 rounded-xl text-[11px] sm:text-xs font-semibold transition-colors cursor-pointer min-w-0 ${
                   convertDirection === 'to_bank'
-                    ? 'bg-[#34C759] text-black'
+                    ? 'bg-[#248A3D] text-white'
                     : 'text-[#8E8E93] hover:text-[#F5F5F7]'
                 }`}
               >
@@ -357,18 +358,14 @@ export function AddTransactionModal() {
                 Nominal Konversi (IDR)
               </label>
               <div className="flex items-baseline gap-2 border-b border-white/[0.08] pb-2.5">
-                <span className="text-lg font-medium text-[#8E8E93]">Rp</span>
-                <input
+                <CurrencyInput
                   id="conv-amount"
-                  type="number"
-                  inputMode="decimal"
-                  min="1"
-                  step="any"
+                  min={1}
                   required
                   value={convertAmount}
-                  onChange={(e) => setConvertAmount(e.target.value)}
-                  placeholder="0"
-                  className="w-full bg-transparent text-2xl sm:text-3xl font-semibold tracking-tight text-[#F5F5F7] placeholder:text-[#48484A] tabular-nums focus:outline-none"
+                  onValueChange={setConvertAmount}
+                  placeholder="Rp. 0,00"
+                  className="w-full bg-transparent text-2xl sm:text-3xl font-semibold tracking-tight text-[#F5F5F7] placeholder:text-[#8E8E93] tabular-nums focus:outline-none"
                 />
               </div>
               <div className="flex items-center gap-1.5 flex-wrap">
@@ -526,18 +523,14 @@ export function AddTransactionModal() {
                 Nominal (IDR)
               </label>
               <div className="flex items-baseline gap-2 border-b border-white/[0.08] pb-2.5">
-                <span className="text-lg font-medium text-[#8E8E93]">Rp</span>
-                <input
+                <CurrencyInput
                   id="tx-amount"
-                  type="number"
-                  inputMode="decimal"
-                  min="1"
-                  step="any"
+                  min={1}
                   required
                   value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
-                  placeholder="0"
-                  className="w-full bg-transparent text-2xl sm:text-3xl font-semibold tracking-tight text-[#F5F5F7] placeholder:text-[#48484A] tabular-nums focus:outline-none"
+                  onValueChange={setAmount}
+                  placeholder="Rp. 0,00"
+                  className="w-full bg-transparent text-2xl sm:text-3xl font-semibold tracking-tight text-[#F5F5F7] placeholder:text-[#8E8E93] tabular-nums focus:outline-none"
                 />
               </div>
               <div className="flex items-center gap-1.5 flex-wrap">

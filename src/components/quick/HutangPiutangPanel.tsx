@@ -3,6 +3,7 @@ import { IOS27CheckCheck, IOS27Plus, IOS27Trash } from '../ui/IOS27Icon';
 import { useFinance } from '../../context/FinanceContext';
 import { formatCurrency, formatDateID, todayISO } from '../../lib/format';
 import { FIELD_LIMITS, type DebtItem, type DebtKind } from '../../types/finance';
+import { CurrencyInput } from '../ui/CurrencyInput';
 
 export function HutangPiutangPanel() {
   const { debts, profile, saveDebt, recordDebtPayment, deleteDebt } = useFinance();
@@ -99,14 +100,12 @@ export function HutangPiutangPanel() {
             placeholder="Nama pihak / orang"
             className="apple-input w-full rounded-xl px-3.5 py-2 text-sm"
           />
-          <input
-            type="number"
-            min="1"
-            step="any"
+          <CurrencyInput
+            min={1}
             required
             value={amount}
-            onChange={(e) => setAmount(e.target.value)}
-            placeholder="Jumlah total (IDR)"
+            onValueChange={setAmount}
+            placeholder="Jumlah total (Rp. 0,00)"
             className="apple-input w-full rounded-xl px-3.5 py-2 text-sm tabular-nums"
           />
         </div>
@@ -181,7 +180,7 @@ export function HutangPiutangPanel() {
                     </button>
                   </div>
                 </div>
-                <div className="h-1.5 rounded-full bg-white/[0.08] overflow-hidden">
+                <div className="h-1.5 rounded-full bg-black/[0.08] dark:bg-white/[0.08] overflow-hidden">
                   <div
                     className="h-full transition-all duration-300"
                     style={{

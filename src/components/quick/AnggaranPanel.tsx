@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { IOS27Plus, IOS27Trash } from '../ui/IOS27Icon';
 import { useFinance } from '../../context/FinanceContext';
 import { currentMonthISO, formatCurrency, formatMonthLong } from '../../lib/format';
+import { CurrencyInput } from '../ui/CurrencyInput';
 import { TargetTabunganPanel } from './TargetTabunganPanel';
 
 export function AnggaranPanel({ initialTab = 'anggaran' }: { initialTab?: 'anggaran' | 'target' }) {
@@ -113,14 +114,12 @@ export function AnggaranPanel({ initialTab = 'anggaran' }: { initialTab?: 'angga
                   </option>
                 ))}
               </select>
-              <input
-                type="number"
-                min="1"
-                step="any"
+              <CurrencyInput
+                min={1}
                 required
                 value={limitAmount}
-                onChange={(e) => setLimitAmount(e.target.value)}
-                placeholder="Batas bulanan (IDR)"
+                onValueChange={setLimitAmount}
+                placeholder="Batas bulanan (Rp. 0,00)"
                 className="apple-input w-full rounded-xl px-3.5 py-2.5 text-sm tabular-nums"
               />
             </div>
@@ -169,7 +168,7 @@ export function AnggaranPanel({ initialTab = 'anggaran' }: { initialTab?: 'angga
                         <IOS27Trash className="w-3.5 h-3.5" />
                       </button>
                     </div>
-                    <div className="h-2 rounded-full bg-white/[0.08] overflow-hidden">
+                    <div className="h-2 rounded-full bg-black/[0.08] dark:bg-white/[0.08] overflow-hidden">
                       <div
                         className="h-full transition-all duration-300"
                         style={{ width: `${barPct}%`, backgroundColor: barColor }}

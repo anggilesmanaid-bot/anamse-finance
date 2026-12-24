@@ -4,6 +4,7 @@ import { IOS27Plus, IOS27Trash } from '../ui/IOS27Icon';
 import { useFinance } from '../../context/FinanceContext';
 import { formatCurrency, formatDateID, shiftMonthISO, currentMonthISO } from '../../lib/format';
 import { ACCOUNT_COLORS, FIELD_LIMITS, type SavingsGoal } from '../../types/finance';
+import { CurrencyInput } from '../ui/CurrencyInput';
 
 function calcMonthsRemaining(targetDate: string): number {
   const now = new Date();
@@ -133,7 +134,7 @@ export function TargetTabunganPanel() {
             {summary.pct}%
           </span>
         </div>
-        <div className="h-2 rounded-full bg-white/[0.08] overflow-hidden">
+        <div className="h-2 rounded-full bg-black/[0.08] dark:bg-white/[0.08] overflow-hidden">
           <div
             className="h-full rounded-full bg-gradient-to-r from-[#30D158] to-[#34D399] transition-all duration-300"
             style={{ width: `${summary.pct}%` }}
@@ -184,23 +185,19 @@ export function TargetTabunganPanel() {
           />
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <input
-              type="number"
-              min="1"
-              step="any"
+            <CurrencyInput
+              min={1}
               required
               value={targetAmount}
-              onChange={(e) => setTargetAmount(e.target.value)}
-              placeholder="Nominal target (IDR)"
+              onValueChange={setTargetAmount}
+              placeholder="Nominal target (Rp. 0,00)"
               className="apple-input w-full rounded-xl px-3.5 py-2.5 text-sm tabular-nums"
             />
-            <input
-              type="number"
-              min="0"
-              step="any"
+            <CurrencyInput
+              min={0}
               value={currentAmount}
-              onChange={(e) => setCurrentAmount(e.target.value)}
-              placeholder="Sudah terkumpul (IDR)"
+              onValueChange={setCurrentAmount}
+              placeholder="Sudah terkumpul (Rp. 0,00)"
               className="apple-input w-full rounded-xl px-3.5 py-2.5 text-sm tabular-nums"
             />
           </div>
@@ -339,7 +336,7 @@ export function TargetTabunganPanel() {
                       {pct}% · {fmt(g.targetAmount)}
                     </span>
                   </div>
-                  <div className="h-2 rounded-full bg-white/[0.08] overflow-hidden">
+                  <div className="h-2 rounded-full bg-black/[0.08] dark:bg-white/[0.08] overflow-hidden">
                     <div
                       className="h-full rounded-full transition-all duration-300"
                       style={{ width: `${pct}%`, backgroundColor: isDone ? '#30D158' : g.color }}
@@ -375,13 +372,11 @@ export function TargetTabunganPanel() {
 
                 {isDepositing && (
                   <div className="flex items-center gap-2 pt-1">
-                    <input
-                      type="number"
-                      min="1"
-                      step="any"
+                    <CurrencyInput
+                      min={1}
                       value={depositAmount}
-                      onChange={(e) => setDepositAmount(e.target.value)}
-                      placeholder="Nominal setoran (IDR)"
+                      onValueChange={setDepositAmount}
+                      placeholder="Nominal setoran (Rp. 0,00)"
                       className="apple-input flex-1 rounded-xl px-3 py-1.5 text-xs tabular-nums"
                     />
                     <button

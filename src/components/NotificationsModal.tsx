@@ -373,7 +373,7 @@ export function NotificationsPage({
               key={tab.key}
               type="button"
               onClick={() => setFilter(tab.key)}
-              className={`py-1.5 px-2 rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+              className={`py-1.5 px-1.5 sm:px-2 rounded-lg text-[11px] sm:text-xs font-medium transition-colors cursor-pointer whitespace-nowrap truncate min-w-0 ${
                 filter === tab.key
                   ? 'bg-white dark:bg-[#2C2C2E] text-[#1C1C1E] dark:text-[#F5F5F7] shadow-sm'
                   : 'text-[#8E8E93] hover:text-[#1C1C1E] dark:hover:text-[#F5F5F7]'

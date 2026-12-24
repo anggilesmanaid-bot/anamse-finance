@@ -8,6 +8,7 @@ import {
   type RecurringFrequency,
   type TransactionType,
 } from '../../types/finance';
+import { CurrencyInput } from '../ui/CurrencyInput';
 
 export function OtomatisPanel() {
   const {
@@ -95,14 +96,12 @@ export function OtomatisPanel() {
             placeholder="Contoh: Internet Fiber"
             className="apple-input w-full rounded-xl px-3.5 py-2 text-sm"
           />
-          <input
-            type="number"
-            min="1"
-            step="any"
+          <CurrencyInput
+            min={1}
             required
             value={amount}
-            onChange={(e) => setAmount(e.target.value)}
-            placeholder="Nominal (IDR)"
+            onValueChange={setAmount}
+            placeholder="Nominal (Rp. 0,00)"
             className="apple-input w-full rounded-xl px-3.5 py-2 text-sm tabular-nums"
           />
         </div>

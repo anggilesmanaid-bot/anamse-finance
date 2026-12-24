@@ -687,18 +687,18 @@ const BANK_CARD_GRADIENTS: Record<string, string> = {
   cimb: 'linear-gradient(135deg, #A6192E 0%, #6B0E1D 48%, #170B0E 100%)',
   bsi: 'linear-gradient(135deg, #009992 0%, #005E5A 48%, #0D1919 100%)',
   permata: 'linear-gradient(135deg, #0064FF 0%, #0043B3 48%, #091326 100%)',
-  jago: 'linear-gradient(135deg, #D98600 0%, #6D28D9 52%, #190E2B 100%)',
+  jago: 'linear-gradient(135deg, #6D28D9 0%, #4C1D95 56%, #1E0E3B 100%)',
   gopay: 'linear-gradient(135deg, #009EC4 0%, #006782 48%, #0B161C 100%)',
   dana: 'linear-gradient(135deg, #008CEB 0%, #085A9B 48%, #0B1522 100%)',
   ovo: 'linear-gradient(135deg, #5726D7 0%, #37188A 48%, #140E24 100%)',
   linkaja: 'linear-gradient(135deg, #E82529 0%, #8C1311 48%, #1A0B0B 100%)',
   shopeepay: 'linear-gradient(135deg, #E8451E 0%, #9E2C15 48%, #1C0E0B 100%)',
-  seabank: 'linear-gradient(135deg, #E84E1B 0%, #962E0D 48%, #1B0E0A 100%)',
-  blu: 'linear-gradient(135deg, #0098A0 0%, #005F66 48%, #0B1719 100%)',
-  jenius: 'linear-gradient(135deg, #009BD6 0%, #005E87 48%, #0B151E 100%)',
-  btn: 'linear-gradient(135deg, #0060AF 0%, #003D73 48%, #0C1320 100%)',
-  ocbc: 'linear-gradient(135deg, #D91B22 0%, #850E13 48%, #190B0C 100%)',
-  danamon: 'linear-gradient(135deg, #DF7216 0%, #8C4408 48%, #1A1109 100%)',
+  seabank: 'linear-gradient(135deg, #FF6422 0%, #E0430C 52%, #3A1205 100%)',
+  blu: 'linear-gradient(135deg, #00B4BE 0%, #008694 52%, #063038 100%)',
+  jenius: 'linear-gradient(135deg, #FF6A00 0%, #E04F00 52%, #4A1C00 100%)',
+  btn: 'linear-gradient(135deg, #0060AF 0%, #003A73 54%, #DC2626 100%)',
+  ocbc: 'linear-gradient(135deg, #ED1C24 0%, #9E0E14 54%, #1C0B0C 100%)',
+  danamon: 'linear-gradient(135deg, #B91C1C 0%, #7F1D1D 54%, #1C0D0D 100%)',
   bibit: 'linear-gradient(135deg, #009E62 0%, #00613B 48%, #0B1712 100%)',
   superbank: 'linear-gradient(135deg, #025C64 0%, #012A31 55%, #071316 100%)',
   allo: 'linear-gradient(135deg, #E83C8A 0%, #961B56 50%, #1C0B13 100%)',
@@ -844,6 +844,58 @@ function IOS27IconFrame({
   );
 }
 
+const MBANKING_APP_ICON_KEYS = new Set([
+  'aladin',
+  'allo',
+  'astrapay',
+  'bankraya',
+  'bca',
+  'bcasyariah',
+  'bibit',
+  'bjb',
+  'blu',
+  'bnc',
+  'bni',
+  'bri',
+  'bsi',
+  'btn',
+  'bukopin',
+  'cimb',
+  'danamon',
+  'dana',
+  'dbs',
+  'doku',
+  'flip',
+  'gopay',
+  'grabpay',
+  'hsbc',
+  'isaku',
+  'jago',
+  'jateng',
+  'jatim',
+  'jenius',
+  'krom',
+  'linebank',
+  'linkaja',
+  'mandiri',
+  'maybank',
+  'mega',
+  'muamalat',
+  'nobu',
+  'ocbc',
+  'ovo',
+  'panin',
+  'paypal',
+  'permata',
+  'saqu',
+  'seabank',
+  'shopeepay',
+  'sinarmas',
+  'superbank',
+  'uob',
+  'wise',
+]);
+
 export function BankLogo({
   institution,
   name,
@@ -883,6 +935,32 @@ export function BankLogo({
     );
   }
 
+  if (!isCard && preset && MBANKING_APP_ICON_KEYS.has(preset.key)) {
+    const appIconSrc = `/assets/mbanking/${preset.key}.png`;
+    return (
+      <span
+        className={`relative overflow-hidden inline-flex items-center justify-center shrink-0 bg-white ring-1 ring-black/[0.06] dark:ring-white/[0.12] ${
+          isMenu ? 'w-9 h-9' : 'w-11 h-11'
+        }`}
+        style={{
+          borderRadius: '22.5%',
+          boxShadow: isMenu
+            ? '0 1px 2px rgba(0, 0, 0, 0.16)'
+            : '0 2px 6px rgba(0, 0, 0, 0.2)',
+        }}
+        aria-label={preset.label}
+        title={preset.label}
+      >
+        <img
+          src={appIconSrc}
+          alt={preset.label}
+          className="w-full h-full object-cover select-none pointer-events-none"
+          loading="lazy"
+        />
+      </span>
+    );
+  }
+
   if (preset?.logoSrc) {
     const isMandiri = preset.key === 'mandiri';
     const [from, to] = ICON_FRAME_GRADIENTS[preset.key] || [preset.bg, preset.bg];
@@ -908,13 +986,13 @@ export function BankLogo({
       const useRawWhite = cardWhiteKeys.has(preset.key) && preset.whiteIconSrc;
       return (
         <span
-          className="inline-flex items-center justify-center shrink-0 h-9 max-w-[132px]"
+          className="inline-flex items-center justify-center shrink-0 h-9 max-w-[104px] sm:max-w-[132px]"
           title={preset.label}
         >
           <img
             src={useRawWhite ? preset.whiteIconSrc : preset.logoSrc}
             alt={preset.label}
-            className={`w-auto object-contain select-none pointer-events-none h-7 sm:h-8 max-w-[126px] ${
+            className={`w-auto object-contain select-none pointer-events-none h-6 sm:h-8 max-w-[96px] sm:max-w-[126px] drop-shadow-[0_1px_3px_rgba(0,0,0,0.42)] ${
               useRawWhite ? '' : 'brightness-0 invert'
             }`}
             loading="lazy"

@@ -28,8 +28,15 @@ import {
   type TransactionItem,
   type TransactionType,
 } from '../../types/finance';
-import { BANK_DROPDOWN_PRESETS, BankLogo, getBankCardBackground, matchBankPreset } from '../ui/BankLogo';
+import { BANK_DROPDOWN_PRESETS, BankLogo, matchBankPreset } from '../ui/BankLogo';
+import { BankCardArtwork, resolveBankCardDesign } from '../ui/BankCardArtwork';
 import { OneUICategoryBadge } from '../ui/CategoryIcon';
+import {
+  composeNoteWithAccountType,
+  getAccountTypesForBank,
+  parseAccountTypeFromNote,
+} from '../../data/bankAccountTypes';
+import { CurrencyInput } from '../ui/CurrencyInput';
 import { Modal } from '../ui/Modal';
 
 const KIND_TABS: { key: AccountKind | 'semua'; label: string }[] = [
@@ -66,10 +73,13 @@ export function FinanceView() {
   const [txTypeFilter, setTxTypeFilter] = useState<'semua' | TransactionType>('semua');
   const [modalOpen, setModalOpen] = useState(false);
   const [bankDropdownOpen, setBankDropdownOpen] = useState(false);
+  const [accountTypeDropdownOpen, setAccountTypeDropdownOpen] = useState(false);
+  const [customAccountTypeMode, setCustomAccountTypeMode] = useState(false);
   const [editing, setEditing] = useState<FinanceAccount | null>(null);
   const [kind, setKind] = useState<AccountKind>('rekening');
   const [name, setName] = useState('');
   const [institution, setInstitution] = useState('');
+  const [accountType, setAccountType] = useState('');
   const [accountNumber, setAccountNumber] = useState('');
   const [balance, setBalance] = useState('');
   const [note, setNote] = useState('');
@@ -152,24 +162,36 @@ export function FinanceView() {
     );
     setName('');
     setInstitution('');
+    setAccountType('');
     setAccountNumber('');
     setBalance('');
     setNote('');
     setColor(ACCOUNT_COLORS[0]);
     setBankDropdownOpen(false);
+    setAccountTypeDropdownOpen(false);
+    setCustomAccountTypeMode(false);
     setModalOpen(true);
   };
 
   const openEdit = (item: FinanceAccount) => {
+    const parsedNote = parseAccountTypeFromNote(item.note);
+    const bankKey = matchBankPreset(item.institution, '')?.key;
+    const presetTypes = getAccountTypesForBank(bankKey);
+    const isCustomType = Boolean(
+      parsedNote.accountType && !presetTypes.includes(parsedNote.accountType)
+    );
     setEditing(item);
     setKind(item.kind);
     setName(item.name);
     setInstitution(item.institution);
+    setAccountType(parsedNote.accountType);
     setAccountNumber(item.accountNumber || '');
     setBalance(String(item.balance));
-    setNote(item.note);
+    setNote(parsedNote.cleanNote);
     setColor(item.color);
     setBankDropdownOpen(false);
+    setAccountTypeDropdownOpen(false);
+    setCustomAccountTypeMode(isCustomType);
     setModalOpen(true);
   };
 
@@ -178,6 +200,10 @@ export function FinanceView() {
     if (!name.trim()) return;
     setSubmitting(true);
     try {
+      const finalNote =
+        kind === 'rekening' || kind === 'tabungan'
+          ? composeNoteWithAccountType(note, accountType)
+          : note.trim();
       await saveAccount(
         {
           kind,
@@ -185,7 +211,7 @@ export function FinanceView() {
           institution: institution.trim(),
           accountNumber: accountNumber.replace(/[^0-9\s-]/g, '').trim(),
           balance: Math.max(0, Number(balance.replace(/[^\d.]/g, '')) || 0),
-          note: note.trim(),
+          note: finalNote,
           color,
         },
         editing?.id
@@ -236,7 +262,7 @@ export function FinanceView() {
           <div className="rounded-[24px] bg-[#1C1C1E] border border-white/[0.08] overflow-hidden divide-y divide-white/[0.07]">
             <div className="px-5 py-4 flex items-center justify-between gap-4">
               <div className="min-w-0">
-                <p className="text-xs text-[#8E8E93]">Nama Rekening</p>
+                <p className="text-xs text-[#8E8E93]">Nama Pemilik Rekening</p>
                 <p className="text-base font-semibold text-[#F5F5F7] mt-0.5 break-words">
                   {selectedAccount.name}
                 </p>
@@ -257,7 +283,7 @@ export function FinanceView() {
                     {selectedAccount.accountNumber}
                   </p>
                 ) : (
-                  <p className="text-sm text-[#636366] mt-0.5">
+                  <p className="text-sm text-[#8E8E93] mt-0.5">
                     Belum diisi — klik Edit untuk menambahkan
                   </p>
                 )}
@@ -290,12 +316,27 @@ export function FinanceView() {
               </p>
             </div>
 
-            {selectedAccount.note && (
-              <div className="px-5 py-4">
-                <p className="text-xs text-[#8E8E93]">Catatan</p>
-                <p className="text-sm text-[#A1A1A6] mt-0.5">{selectedAccount.note}</p>
-              </div>
-            )}
+            {(() => {
+              const infoNote = parseAccountTypeFromNote(selectedAccount.note);
+              return (
+                <>
+                  {infoNote.accountType && (
+                    <div className="px-5 py-4">
+                      <p className="text-xs text-[#8E8E93]">Jenis Rekening</p>
+                      <p className="text-sm font-medium text-[#F5F5F7] mt-0.5">
+                        {infoNote.accountType}
+                      </p>
+                    </div>
+                  )}
+                  {infoNote.cleanNote && (
+                    <div className="px-5 py-4">
+                      <p className="text-xs text-[#8E8E93]">Catatan</p>
+                      <p className="text-sm text-[#A1A1A6] mt-0.5">{infoNote.cleanNote}</p>
+                    </div>
+                  )}
+                </>
+              );
+            })()}
           </div>
 
           {/* Edit & Delete Actions */}
@@ -337,16 +378,27 @@ export function FinanceView() {
           </div>
 
           {/* Bank / Wallet Card */}
+          {(() => {
+            const parsedCardNote = parseAccountTypeFromNote(selectedAccount.note);
+            const bankPresetForCard = matchBankPreset(
+              selectedAccount.institution,
+              selectedAccount.name
+            );
+            const cardDesign = resolveBankCardDesign({
+              bankKey: bankPresetForCard?.key,
+              institution: selectedAccount.institution,
+              name: selectedAccount.name,
+              accountType: parsedCardNote.accountType,
+              rawNote: selectedAccount.note,
+              fallbackColor: selectedAccount.color,
+            });
+            return (
           <div
             className="relative overflow-hidden rounded-[22px] border border-white/20 p-5 sm:p-6 min-h-[184px] sm:min-h-[204px] flex flex-col justify-between shadow-[0_20px_50px_rgba(0,0,0,0.55)]"
-            style={{
-              background: getBankCardBackground(
-                selectedAccount.institution,
-                selectedAccount.name,
-                selectedAccount.color
-              ),
-            }}
+            style={{ background: cardDesign.background }}
           >
+            {/* Bank & product-specific card background artwork */}
+            <BankCardArtwork design={cardDesign} />
             {/* Soft specular sheen */}
             <div
               aria-hidden="true"
@@ -354,14 +406,15 @@ export function FinanceView() {
             />
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-black/45 via-transparent to-white/10"
+              className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-black/56 via-black/26 to-black/12"
             />
 
             {/* Top row: institution & bank logo badge */}
-            <div className="relative flex items-start justify-between gap-4">
-              <div className="min-w-0">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-white/75 truncate">
+            <div className="relative flex items-start justify-between gap-3">
+              <div className="min-w-0 flex-1 drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)]">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-white/85 truncate">
                   {selectedAccount.institution || ACCOUNT_KIND_LABELS[selectedAccount.kind]}
+                  {parsedCardNote.accountType ? ` · ${parsedCardNote.accountType}` : ''}
                 </p>
                 <h2 className="text-xl sm:text-2xl font-semibold tracking-tight text-white truncate mt-0.5">
                   {selectedAccount.name}
@@ -401,7 +454,7 @@ export function FinanceView() {
                 {/* Bottom row: note & Lihat Rekening action */}
                 <div className="relative flex items-center justify-between gap-3 pt-5 mt-4 border-t border-white/15">
                   <p className="text-xs text-white/80 truncate">
-                    {selectedAccount.note || 'Tanpa catatan tambahan'}
+                    {parsedCardNote.cleanNote || parsedCardNote.accountType || 'Tanpa catatan tambahan'}
                   </p>
               <button
                 type="button"
@@ -413,6 +466,8 @@ export function FinanceView() {
               </button>
             </div>
           </div>
+            );
+          })()}
 
           {/* Compact Masuk / Keluar Summary */}
           <div className="grid grid-cols-2 gap-3">
@@ -426,7 +481,7 @@ export function FinanceView() {
                 <p className="text-[11px] sm:text-xs text-[#A1A1A6] whitespace-nowrap">Uang Masuk</p>
               </div>
               <p className="text-[clamp(12px,3.6vw,16px)] sm:text-lg font-semibold text-[#30D158] tabular-nums whitespace-nowrap">
-                {fmt(totalMasuk).replace('Rp ', 'Rp')}
+                {fmt(totalMasuk)}
               </p>
             </div>
             <div className="apple-card rounded-2xl p-3.5 sm:p-4 flex flex-col gap-1.5 min-w-0">
@@ -439,7 +494,7 @@ export function FinanceView() {
                 <p className="text-[11px] sm:text-xs text-[#A1A1A6] whitespace-nowrap">Uang Keluar</p>
               </div>
               <p className="text-[clamp(12px,3.6vw,16px)] sm:text-lg font-semibold text-[#F5F5F7] tabular-nums whitespace-nowrap">
-                {fmt(totalKeluar).replace('Rp ', 'Rp')}
+                {fmt(totalKeluar)}
               </p>
             </div>
           </div>
@@ -520,7 +575,7 @@ export function FinanceView() {
                         const meta = categoryMeta.get(tx.categoryName);
                         const isIn = tx.type === 'pemasukan';
                         const iconColor = meta?.color || (isIn ? '#30D158' : '#0A84FF');
-                        const rawAmount = fmt(tx.amount).replace('Rp ', 'Rp');
+                        const rawAmount = fmt(tx.amount);
                         const displayAmount = profile.hideBalances
                           ? fmt(tx.amount)
                           : isIn
@@ -675,7 +730,7 @@ export function FinanceView() {
                       </div>
                     </div>
 
-                    <IOS27ChevronRight className="w-5 h-5 text-[#636366] shrink-0" />
+                    <IOS27ChevronRight className="w-5 h-5 text-[#8E8E93] shrink-0" />
                   </div>
                 );
               })}
@@ -702,6 +757,7 @@ export function FinanceView() {
                   onClick={() => {
                     setKind(k);
                     setBankDropdownOpen(false);
+                    setAccountTypeDropdownOpen(false);
                   }}
                   className={`px-3 py-2 rounded-xl text-xs font-medium border transition-colors cursor-pointer whitespace-nowrap ${
                     kind === k
@@ -718,7 +774,7 @@ export function FinanceView() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label htmlFor="acc-name" className="block text-xs font-medium text-[#A1A1A6] mb-1.5">
-                Nama
+                {kind === 'rekening' || kind === 'tabungan' ? 'Nama Pemilik Rekening' : 'Nama'}
               </label>
               <input
                 id="acc-name"
@@ -727,7 +783,7 @@ export function FinanceView() {
                 maxLength={FIELD_LIMITS.accountName}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder={kind === 'rekening' || kind === 'tabungan' ? 'Contoh: BCA Tahapan / Kas Dompet' : 'Contoh: Kartu Kredit / Cicilan Motor'}
+                placeholder={kind === 'rekening' || kind === 'tabungan' ? 'Contoh: Budi Santoso' : 'Contoh: Kartu Kredit / Cicilan Motor'}
                 className="apple-input w-full rounded-xl px-3.5 py-2.5 text-sm"
               />
             </div>
@@ -786,8 +842,14 @@ export function FinanceView() {
                             role="option"
                             aria-selected={isSelected}
                             onClick={() => {
+                              const nextTypes = getAccountTypesForBank(bank.key);
                               setInstitution(bank.institution);
                               setColor(bank.defaultColor);
+                              if (accountType && !nextTypes.includes(accountType)) {
+                                setAccountType('');
+                              }
+                              setCustomAccountTypeMode(false);
+                              setAccountTypeDropdownOpen(false);
                               setBankDropdownOpen(false);
                             }}
                             className={`w-full flex items-center justify-between gap-3 px-3 py-2.5 text-left transition-colors cursor-pointer ${
@@ -826,6 +888,121 @@ export function FinanceView() {
             </div>
           </div>
 
+          {(kind === 'rekening' || kind === 'tabungan') && (() => {
+            const selectedBank = matchBankPreset(institution, '');
+            const typeOptions = getAccountTypesForBank(selectedBank?.key);
+            return (
+              <div>
+                <div className="flex items-center justify-between gap-2 mb-1.5">
+                  <label htmlFor="acc-type" className="block text-xs font-medium text-[#A1A1A6]">
+                    Jenis Rekening
+                  </label>
+                  {selectedBank && (
+                    <span className="text-[11px] text-[#8E8E93] truncate">
+                      Produk {selectedBank.label}
+                    </span>
+                  )}
+                </div>
+
+                {customAccountTypeMode ? (
+                  <div className="flex items-center gap-2">
+                    <input
+                      id="acc-type"
+                      type="text"
+                      maxLength={50}
+                      value={accountType}
+                      onChange={(e) => setAccountType(e.target.value)}
+                      placeholder="Tulis jenis rekening..."
+                      className="apple-input w-full rounded-xl px-3.5 py-2.5 text-sm"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCustomAccountTypeMode(false);
+                        setAccountType('');
+                      }}
+                      className="px-3 py-2.5 rounded-xl bg-white/[0.08] hover:bg-white/[0.14] text-xs font-medium text-[#F5F5F7] whitespace-nowrap cursor-pointer"
+                    >
+                      Pilih
+                    </button>
+                  </div>
+                ) : (
+                  <div>
+                    <button
+                      id="acc-type"
+                      type="button"
+                      aria-expanded={accountTypeDropdownOpen}
+                      aria-haspopup="listbox"
+                      onClick={() => setAccountTypeDropdownOpen((o) => !o)}
+                      className="apple-input w-full rounded-xl px-3.5 py-2.5 text-sm flex items-center justify-between gap-2 text-left cursor-pointer"
+                    >
+                      <span
+                        className={`truncate ${
+                          accountType ? 'text-[#F5F5F7] font-medium' : 'text-[#8E8E93]'
+                        }`}
+                      >
+                        {accountType ||
+                          (selectedBank
+                            ? `Pilih jenis rekening ${selectedBank.label}`
+                            : 'Pilih jenis rekening')}
+                      </span>
+                      <IOS27ChevronDown
+                        className={`w-4 h-4 text-[#8E8E93] shrink-0 transition-transform duration-150 ${
+                          accountTypeDropdownOpen ? 'rotate-180' : ''
+                        }`}
+                      />
+                    </button>
+
+                    {accountTypeDropdownOpen && (
+                      <div
+                        role="listbox"
+                        aria-label="Pilih jenis rekening"
+                        className="mt-2 rounded-2xl bg-[#242426] border border-white/[0.12] shadow-xl shadow-black/50 max-h-[200px] overflow-y-auto divide-y divide-white/[0.06] ios-animate-in"
+                      >
+                        {typeOptions.map((option) => {
+                          const isSelected = accountType === option;
+                          return (
+                            <button
+                              key={option}
+                              type="button"
+                              role="option"
+                              aria-selected={isSelected}
+                              onClick={() => {
+                                setAccountType(option);
+                                setAccountTypeDropdownOpen(false);
+                              }}
+                              className={`w-full flex items-center justify-between gap-3 px-3.5 py-2.5 text-left transition-colors cursor-pointer ${
+                                isSelected
+                                  ? 'bg-black/[0.06] dark:bg-white/[0.1] text-[#1C1C1E] dark:text-white'
+                                  : 'text-[#F5F5F7] hover:bg-white/[0.06]'
+                              }`}
+                            >
+                              <span className="text-sm font-medium truncate">{option}</span>
+                              {isSelected && <IOS27Check className="w-4 h-4 accent-text shrink-0" />}
+                            </button>
+                          );
+                        })}
+                        <button
+                          type="button"
+                          role="option"
+                          aria-selected={false}
+                          onClick={() => {
+                            setAccountType('');
+                            setCustomAccountTypeMode(true);
+                            setAccountTypeDropdownOpen(false);
+                          }}
+                          className="w-full flex items-center justify-between gap-3 px-3.5 py-2.5 text-left text-[#A1A1A6] hover:bg-white/[0.06] hover:text-[#F5F5F7] transition-colors cursor-pointer"
+                        >
+                          <span className="text-sm font-medium">Lainnya (tulis sendiri)</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
+
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label htmlFor="acc-num" className="block text-xs font-medium text-[#A1A1A6] mb-1.5">
@@ -846,15 +1023,13 @@ export function FinanceView() {
               <label htmlFor="acc-bal" className="block text-xs font-medium text-[#A1A1A6] mb-1.5">
                 Saldo / Nilai Saat Ini (IDR)
               </label>
-              <input
+              <CurrencyInput
                 id="acc-bal"
-                type="number"
-                min="0"
-                step="any"
+                min={0}
                 required
                 value={balance}
-                onChange={(e) => setBalance(e.target.value)}
-                placeholder="0"
+                onValueChange={setBalance}
+                placeholder="Rp. 0,00"
                 className="apple-input w-full rounded-xl px-3.5 py-2.5 text-sm tabular-nums"
               />
             </div>

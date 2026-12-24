@@ -3,6 +3,7 @@ import { IOS27Pencil, IOS27Plus, IOS27Trash } from '../ui/IOS27Icon';
 import { useFinance } from '../../context/FinanceContext';
 import { formatCurrency } from '../../lib/format';
 import { FIELD_LIMITS, type MemberItem } from '../../types/finance';
+import { CurrencyInput } from '../ui/CurrencyInput';
 
 const RELATIONS = ['Diri Sendiri', 'Pasangan', 'Anak', 'Orang Tua', 'Saudara', 'Rekan'];
 
@@ -89,13 +90,11 @@ export function AnggotaPanel() {
               </option>
             ))}
           </select>
-          <input
-            type="number"
-            min="0"
-            step="any"
+          <CurrencyInput
+            min={0}
             value={allowance}
-            onChange={(e) => setAllowance(e.target.value)}
-            placeholder="Alokasi bulanan (IDR)"
+            onValueChange={setAllowance}
+            placeholder="Alokasi bulanan (Rp. 0,00)"
             className="apple-input w-full rounded-xl px-3.5 py-2.5 text-sm tabular-nums"
           />
         </div>

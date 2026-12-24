@@ -16,7 +16,9 @@ import {
   IOS27Building,
   IOS27Calendar,
   IOS27Camera,
+  IOS27Check,
   IOS27CheckCheck,
+  IOS27ChevronDown,
   IOS27ChevronRight,
   IOS27CreditCard,
   IOS27Download,
@@ -26,12 +28,22 @@ import {
   IOS27Plus,
   IOS27PlusCircle,
   IOS27RotateCcw,
+  IOS27Search,
   IOS27Sliders,
   IOS27Trash,
   IOS27Upload,
   IOS27UserRound,
   IOS27X,
 } from '../ui/IOS27Icon';
+import {
+  composeNoteWithTenor,
+  isLoanAppInstitution,
+  LENDER_GROUPS,
+  LENDER_PRESETS,
+  LenderLogo,
+  matchLenderPreset,
+  parseTenorFromNote,
+} from '../ui/LenderLogo';
 import { AppleOSAppIcon } from '../ui/AppleOSIcon';
 import { useFinance } from '../../context/FinanceContext';
 import {
@@ -52,6 +64,7 @@ import {
   type LiabilityDebtKind,
   type ProfileSubView,
 } from '../../types/finance';
+import { CurrencyInput } from '../ui/CurrencyInput';
 import { Modal } from '../ui/Modal';
 import { SecurityView } from './SecurityView';
 import { useSecurity } from '../../context/SecurityContext';
@@ -198,6 +211,11 @@ export function ProfileView() {
   const [uploadingAssetPhoto, setUploadingAssetPhoto] = useState(false);
   const assetPhotoInputRef = useRef<HTMLInputElement>(null);
   const [itemDebtKind, setItemDebtKind] = useState<LiabilityDebtKind>('utang');
+  const [itemStatusMode, setItemStatusMode] = useState<'baru' | 'berjalan'>('baru');
+  const [itemPaidAmount, setItemPaidAmount] = useState('');
+  const [itemTenor, setItemTenor] = useState('');
+  const [lenderDropdownOpen, setLenderDropdownOpen] = useState(false);
+  const [lenderSearch, setLenderSearch] = useState('');
   const [itemDueDate, setItemDueDate] = useState('');
   const [savingItem, setSavingItem] = useState(false);
   const [assetModalMode, setAssetModalMode] = useState<'form' | 'sell'>('form');
@@ -208,6 +226,7 @@ export function ProfileView() {
   const [sellingAsset, setSellingAsset] = useState(false);
 
   // Kewajiban detail popup state
+  const [liabilityFilter, setLiabilityFilter] = useState<'utang' | 'piutang'>('utang');
   const [selectedLiabilityId, setSelectedLiabilityId] = useState<string | null>(null);
   const [liabilityAction, setLiabilityAction] = useState<LiabilityActionTab>(null);
   const [actionAmount, setActionAmount] = useState('');
@@ -279,6 +298,11 @@ export function ProfileView() {
     setItemPhotoURL('');
     setItemPhotoFailed(false);
     setItemDebtKind('utang');
+    setItemStatusMode('baru');
+    setItemPaidAmount('');
+    setItemTenor('');
+    setLenderDropdownOpen(false);
+    setLenderSearch('');
     setItemDueDate('');
     setItemColor(kind === 'kewajiban' ? ACCOUNT_COLORS[4] : ACCOUNT_COLORS[3]);
     setAssetModalMode('form');
@@ -286,14 +310,21 @@ export function ProfileView() {
   };
 
   const openEditSubItem = (item: FinanceAccount) => {
+    const existingPaid = Math.max(0, Number(item.paidAmount) || 0);
+    const parsedNote = parseTenorFromNote(item.note);
     setEditingItem(item);
     setItemName(item.name);
     setItemInstitution(item.institution);
-    setItemBalance(String(item.balance));
-    setItemNote(item.note);
+    setItemBalance(String(item.kind === 'kewajiban' && typeof item.principalAmount === 'number' ? item.principalAmount : item.balance));
+    setItemNote(item.kind === 'kewajiban' ? parsedNote.cleanNote : item.note);
     setItemPhotoURL(item.photoURL || '');
     setItemPhotoFailed(false);
     setItemDebtKind(item.debtKind === 'piutang' ? 'piutang' : 'utang');
+    setItemStatusMode(existingPaid > 0 ? 'berjalan' : 'baru');
+    setItemPaidAmount(existingPaid > 0 ? String(existingPaid) : '');
+    setItemTenor(parsedNote.tenor ? String(parsedNote.tenor) : '');
+    setLenderDropdownOpen(false);
+    setLenderSearch('');
     setItemDueDate(item.dueDate || '');
     setItemColor(item.color);
     setAssetModalMode('form');
@@ -456,20 +487,31 @@ export function ProfileView() {
     try {
       const amount = Math.max(0, Number(itemBalance.replace(/[^\d.]/g, '')) || 0);
       if (activeSubView === 'kewajiban') {
+        const paidAmount =
+          itemStatusMode === 'berjalan'
+            ? Math.max(0, Number(itemPaidAmount.replace(/[^\d.]/g, '')) || 0)
+            : 0;
+        if (itemStatusMode === 'berjalan' && paidAmount > amount) {
+          showToast('Nominal sudah terbayar tidak boleh melebihi pokok', 'error');
+          return;
+        }
+        const remainingBalance = Math.max(0, amount - paidAmount);
+        const includeTenor = isLoanAppInstitution(itemInstitution);
+        const finalNote = composeNoteWithTenor(itemNote, itemTenor, includeTenor);
         await saveAccount(
           {
             kind: 'kewajiban',
             name: itemName.trim(),
             institution: itemInstitution.trim(),
             accountNumber: '',
-            balance: amount,
-            note: itemNote.trim(),
+            balance: remainingBalance,
+            note: finalNote,
             color: itemColor,
             debtKind: itemDebtKind,
             principalAmount: amount,
-            paidAmount: 0,
+            paidAmount,
             dueDate: itemDueDate,
-            installmentHistory: [],
+            installmentHistory: editingItem?.installmentHistory || [],
           },
           editingItem?.id
         );
@@ -1201,6 +1243,28 @@ export function ProfileView() {
     const ItemIcon = isLiability ? IOS27CreditCard : IOS27Building;
     const selectedMetrics = selectedLiability ? getLiabilityMetrics(selectedLiability) : null;
 
+    const filteredLiabilities = isLiability
+      ? items.filter((item) =>
+          liabilityFilter === 'piutang'
+            ? item.debtKind === 'piutang'
+            : item.debtKind !== 'piutang',
+        )
+      : items;
+    const filteredDebts = isLiability
+      ? debts.filter((d) =>
+          liabilityFilter === 'piutang' ? d.kind === 'piutang' : d.kind === 'hutang',
+        )
+      : [];
+
+    const utangCount = isLiability
+      ? liabilityAccounts.filter((a) => a.debtKind !== 'piutang').length +
+        debts.filter((d) => d.kind === 'hutang' && d.status === 'aktif').length
+      : 0;
+    const piutangCount = isLiability
+      ? liabilityAccounts.filter((a) => a.debtKind === 'piutang').length +
+        debts.filter((d) => d.kind === 'piutang' && d.status === 'aktif').length
+      : 0;
+
     return (
       <div key={`subview-${activeSubView}`} className="max-w-[540px] mx-auto space-y-5 pt-2 pb-6 ios-page-enter">
         <div className="flex items-center justify-between gap-3">
@@ -1223,32 +1287,71 @@ export function ProfileView() {
           </button>
         </div>
 
-        <section className="rounded-[24px] bg-[#1C1C1E] border border-white/[0.08] p-5">
-          <p className="text-xs font-medium text-[#8E8E93]">
-            {isLiability ? 'Total Kewajiban' : 'Total Aset Fisik'}
-          </p>
-          <p
-            className={`text-xl sm:text-[24px] font-semibold tracking-tight tabular-nums mt-1 ${
-              isLiability ? 'text-[#FF453A]' : 'text-[#1C1C1E] dark:text-white'
-            }`}
-          >
-            {fmt(totalValue)}
-          </p>
-          <p className="text-xs text-[#A1A1A6] mt-1">
-            {isLiability ? (
-              <>
-                {items.length} kewajiban · {debts.length} catatan hutang piutang ·{' '}
-                {totalPiutang > 0
-                  ? `Piutang ${fmt(totalPiutang)} menambah aset bersih`
-                  : 'Otomatis mengurangi Aset Bersih'}
-              </>
-            ) : (
-              <>
-                {items.length} aset tercatat · Otomatis dihitung ke Aset Bersih
-              </>
-            )}
-          </p>
-        </section>
+        {isLiability ? (
+          <section className="grid grid-cols-2 gap-3">
+            <button
+              type="button"
+              onClick={() => setLiabilityFilter('utang')}
+              aria-pressed={liabilityFilter === 'utang'}
+              className={`rounded-[24px] bg-[#1C1C1E] border p-4 min-w-0 text-left w-full transition-all cursor-pointer ${
+                liabilityFilter === 'utang'
+                  ? 'border-[#FF453A]/70 ring-1 ring-[#FF453A]/40 shadow-[0_0_0_1px_rgba(255,69,58,0.12)]'
+                  : 'border-white/[0.08] opacity-75 hover:opacity-100'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-medium text-[#8E8E93]">Total Utang</p>
+                <span
+                  className={`w-2 h-2 rounded-full shrink-0 transition-opacity ${
+                    liabilityFilter === 'utang' ? 'bg-[#FF453A] opacity-100' : 'bg-[#FF453A]/40 opacity-50'
+                  }`}
+                />
+              </div>
+              <p className="text-[clamp(14px,3.8vw,19px)] font-semibold tracking-tight tabular-nums leading-tight mt-1.5 break-words text-[#FF453A]">
+                {fmt(totalKewajiban)}
+              </p>
+              <p className="text-[11px] leading-snug text-[#A1A1A6] mt-1.5">
+                {utangCount} item · Mengurangi aset bersih
+              </p>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setLiabilityFilter('piutang')}
+              aria-pressed={liabilityFilter === 'piutang'}
+              className={`rounded-[24px] bg-[#1C1C1E] border p-4 min-w-0 text-left w-full transition-all cursor-pointer ${
+                liabilityFilter === 'piutang'
+                  ? 'border-[#30D158]/70 ring-1 ring-[#30D158]/40 shadow-[0_0_0_1px_rgba(48,209,88,0.12)]'
+                  : 'border-white/[0.08] opacity-75 hover:opacity-100'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-medium text-[#8E8E93]">Total Piutang</p>
+                <span
+                  className={`w-2 h-2 rounded-full shrink-0 transition-opacity ${
+                    liabilityFilter === 'piutang' ? 'bg-[#30D158] opacity-100' : 'bg-[#30D158]/40 opacity-50'
+                  }`}
+                />
+              </div>
+              <p className="text-[clamp(14px,3.8vw,19px)] font-semibold tracking-tight tabular-nums leading-tight mt-1.5 break-words text-[#30D158]">
+                {fmt(totalPiutang)}
+              </p>
+              <p className="text-[11px] leading-snug text-[#A1A1A6] mt-1.5">
+                {piutangCount} item · Menambah aset bersih
+              </p>
+            </button>
+          </section>
+        ) : (
+          <section className="rounded-[24px] bg-[#1C1C1E] border border-white/[0.08] p-5">
+            <p className="text-xs font-medium text-[#8E8E93]">Total Aset Fisik</p>
+            <p className="text-xl sm:text-[24px] font-semibold tracking-tight tabular-nums mt-1 text-[#1C1C1E] dark:text-white">
+              {fmt(totalValue)}
+            </p>
+            <p className="text-xs text-[#A1A1A6] mt-1">
+              {items.length} aset tercatat · Otomatis dihitung ke Aset Bersih
+            </p>
+          </section>
+        )}
 
         {items.length === 0 && (!isLiability || debts.length === 0) ? (
           <div className="apple-card rounded-[24px] px-6 py-12 text-center">
@@ -1267,17 +1370,18 @@ export function ProfileView() {
           </div>
         ) : isLiability ? (
           <div className="space-y-5">
-            {items.length > 0 && (
+            {filteredLiabilities.length > 0 && (
               <div className="space-y-3">
                 <div className="flex items-center justify-between px-1">
                   <h3 className="text-xs font-semibold uppercase tracking-wider text-[#8E8E93]">
-                    Kewajiban &amp; Cicilan
+                    {liabilityFilter === 'piutang' ? 'Piutang & Tagihan' : 'Utang & Cicilan'}
                   </h3>
-                  <span className="text-[11px] text-[#8E8E93]">{items.length} item</span>
+                  <span className="text-[11px] text-[#8E8E93]">{filteredLiabilities.length} item</span>
                 </div>
-                {items.map((item) => {
+                {filteredLiabilities.map((item) => {
               const metrics = getLiabilityMetrics(item);
               const isPiutang = metrics.debtKind === 'piutang';
+              const { tenor: itemParsedTenor } = parseTenorFromNote(item.note);
               return (
                 <div
                   key={item.id}
@@ -1293,16 +1397,11 @@ export function ProfileView() {
                   className="rounded-2xl bg-[#1C1C1E] hover:bg-[#242426] active:bg-[#2C2C2E] border border-white/[0.08] p-4 flex items-center justify-between gap-3 transition-colors cursor-pointer text-left"
                 >
                   <div className="flex items-center gap-3.5 min-w-0 flex-1">
-                    <span
-                      className="relative overflow-hidden w-11 h-11 flex items-center justify-center shrink-0 text-white"
-                      style={{
-                        borderRadius: '22.5%',
-                        background: `linear-gradient(180deg, ${item.color} 0%, ${item.color}DD 100%)`,
-                        boxShadow: '0 2px 6px rgba(0, 0, 0, 0.16)',
-                      }}
-                    >
-                      <ItemIcon className="relative z-10 w-5 h-5" />
-                    </span>
+                    <LenderLogo
+                      institution={item.institution}
+                      size="list"
+                      fallbackColor={item.color}
+                    />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2 min-w-0">
                         <span
@@ -1320,9 +1419,10 @@ export function ProfileView() {
                       </div>
                       <p className="text-xs text-[#8E8E93] truncate mt-0.5">
                         {item.institution || 'Kewajiban'}
+                        {itemParsedTenor ? ` · Tenor ${itemParsedTenor} bln` : ''}
                         {item.dueDate ? ` · Jatuh tempo ${formatDateID(item.dueDate)}` : ''}
                       </p>
-                      <div className="mt-2 h-1.5 w-full max-w-[200px] rounded-full bg-white/[0.08] overflow-hidden">
+                      <div className="mt-2 h-1.5 w-full max-w-[200px] rounded-full bg-black/[0.08] dark:bg-white/[0.08] overflow-hidden">
                         <div
                           className={`h-full rounded-full transition-all ${
                             isPiutang ? 'bg-[#30D158]' : 'bg-[#0A84FF]'
@@ -1350,7 +1450,7 @@ export function ProfileView() {
                         {metrics.remaining === 0 ? 'Lunas' : `${metrics.pct}% terbayar`}
                       </span>
                     </div>
-                    <IOS27ChevronRight className="w-4 h-4 text-[#636366] shrink-0" />
+                    <IOS27ChevronRight className="w-4 h-4 text-[#8E8E93] shrink-0" />
                   </div>
                 </div>
               );
@@ -1362,7 +1462,7 @@ export function ProfileView() {
             <div className="space-y-3">
               <div className="flex items-center justify-between px-1">
                 <h3 className="text-xs font-semibold uppercase tracking-wider text-[#8E8E93]">
-                  Data Hutang &amp; Piutang
+                  {liabilityFilter === 'piutang' ? 'Data Piutang Personal' : 'Data Utang Personal'}
                 </h3>
                 <button
                   type="button"
@@ -1373,22 +1473,24 @@ export function ProfileView() {
                 </button>
               </div>
 
-              {debts.length === 0 ? (
+              {filteredDebts.length === 0 ? (
                 <div className="rounded-2xl bg-[#1C1C1E] border border-white/[0.08] px-4 py-6 text-center">
                   <p className="text-xs text-[#8E8E93] mb-3">
-                    Belum ada catatan hutang atau piutang personal.
+                    {liabilityFilter === 'piutang'
+                      ? 'Belum ada catatan piutang personal.'
+                      : 'Belum ada catatan utang personal.'}
                   </p>
                   <button
                     type="button"
                     onClick={() => openQuickMenu('hutang_piutang')}
                     className="px-3.5 py-2 rounded-xl bg-white/[0.08] hover:bg-white/[0.14] text-xs font-medium text-[#F5F5F7] transition-colors cursor-pointer"
                   >
-                    Catat Hutang / Piutang
+                    {liabilityFilter === 'piutang' ? 'Catat Piutang' : 'Catat Utang'}
                   </button>
                 </div>
               ) : (
                 <div className="space-y-2.5">
-                  {debts.map((d) => {
+                  {filteredDebts.map((d) => {
                     const remaining = Math.max(0, d.amount - d.paidAmount);
                     const isPaid = d.status === 'lunas' || remaining === 0;
                     const isPiutang = d.kind === 'piutang';
@@ -1610,6 +1712,18 @@ export function ProfileView() {
                     {selectedLiability.dueDate ? formatDateID(selectedLiability.dueDate) : 'Belum diatur'}
                   </span>
                 </div>
+                {(() => {
+                  const detailTenor = parseTenorFromNote(selectedLiability.note).tenor;
+                  if (!detailTenor) return null;
+                  return (
+                    <div className="flex items-center justify-between px-4 py-2.5 text-xs sm:text-sm gap-3">
+                      <span className="text-[#8E8E93]">Tenor</span>
+                      <span className="font-medium text-[#F5F5F7] tabular-nums">
+                        {detailTenor} bulan
+                      </span>
+                    </div>
+                  );
+                })()}
               </div>
 
               {/* Garis Persentase */}
@@ -1620,7 +1734,7 @@ export function ProfileView() {
                     {selectedMetrics.pct}%
                   </span>
                 </div>
-                <div className="w-full h-2.5 rounded-full bg-white/[0.08] overflow-hidden">
+                <div className="w-full h-2.5 rounded-full bg-black/[0.08] dark:bg-white/[0.08] overflow-hidden">
                   <div
                     className={`h-full rounded-full transition-all duration-300 ${
                       selectedMetrics.debtKind === 'piutang' ? 'bg-[#30D158]' : 'bg-[#0A84FF]'
@@ -1693,15 +1807,13 @@ export function ProfileView() {
                       <label htmlFor="pay-amount" className="block text-[11px] text-[#A1A1A6] mb-1">
                         Nominal Bayar (IDR)
                       </label>
-                      <input
+                      <CurrencyInput
                         id="pay-amount"
-                        type="number"
-                        min="1"
-                        step="any"
+                        min={1}
                         required
                         value={actionAmount}
-                        onChange={(e) => setActionAmount(e.target.value)}
-                        placeholder="0"
+                        onValueChange={setActionAmount}
+                        placeholder="Rp. 0,00"
                         className="apple-input w-full rounded-xl px-3 py-2 text-sm tabular-nums"
                       />
                     </div>
@@ -1765,15 +1877,13 @@ export function ProfileView() {
                       <label htmlFor="add-debt-amount" className="block text-[11px] text-[#A1A1A6] mb-1">
                         Nominal Tambahan (IDR)
                       </label>
-                      <input
+                      <CurrencyInput
                         id="add-debt-amount"
-                        type="number"
-                        min="1"
-                        step="any"
+                        min={1}
                         required
                         value={actionAmount}
-                        onChange={(e) => setActionAmount(e.target.value)}
-                        placeholder="0"
+                        onValueChange={setActionAmount}
+                        placeholder="Rp. 0,00"
                         className="apple-input w-full rounded-xl px-3 py-2 text-sm tabular-nums"
                       />
                     </div>
@@ -1891,14 +2001,12 @@ export function ProfileView() {
                       <label htmlFor="adj-principal" className="block text-[11px] text-[#A1A1A6] mb-1">
                         Pokok (IDR)
                       </label>
-                      <input
+                      <CurrencyInput
                         id="adj-principal"
-                        type="number"
-                        min="0"
-                        step="any"
+                        min={0}
                         required
                         value={adjPrincipal}
-                        onChange={(e) => setAdjPrincipal(e.target.value)}
+                        onValueChange={setAdjPrincipal}
                         className="apple-input w-full rounded-xl px-3 py-2 text-sm tabular-nums"
                       />
                     </div>
@@ -1906,14 +2014,12 @@ export function ProfileView() {
                       <label htmlFor="adj-paid" className="block text-[11px] text-[#A1A1A6] mb-1">
                         Sudah Dibayar (IDR)
                       </label>
-                      <input
+                      <CurrencyInput
                         id="adj-paid"
-                        type="number"
-                        min="0"
-                        step="any"
+                        min={0}
                         required
                         value={adjPaid}
-                        onChange={(e) => setAdjPaid(e.target.value)}
+                        onValueChange={setAdjPaid}
                         className="apple-input w-full rounded-xl px-3 py-2 text-sm tabular-nums"
                       />
                     </div>
@@ -2139,15 +2245,13 @@ export function ProfileView() {
                       <label htmlFor="sell-asset-price" className="block text-xs font-medium text-[#A1A1A6] mb-1.5">
                         Harga Jual (IDR)
                       </label>
-                      <input
+                      <CurrencyInput
                         id="sell-asset-price"
-                        type="number"
-                        min="1"
-                        step="any"
+                        min={1}
                         required
                         value={sellPrice}
-                        onChange={(e) => setSellPrice(e.target.value)}
-                        placeholder="0"
+                        onValueChange={setSellPrice}
+                        placeholder="Rp. 0,00"
                         className="apple-input w-full rounded-xl px-3.5 py-2.5 text-sm tabular-nums"
                       />
                     </div>
@@ -2251,31 +2355,65 @@ export function ProfileView() {
           ) : (
             <form onSubmit={(e) => void handleSaveSubItem(e)} className="space-y-4">
               {isLiability ? (
-                <div>
-                  <label className="block text-xs font-medium text-[#A1A1A6] mb-1.5">Jenis</label>
-                  <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-[#242426] p-1 border border-white/[0.06]">
-                    <button
-                      type="button"
-                      onClick={() => setItemDebtKind('utang')}
-                      className={`py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
-                        itemDebtKind === 'utang'
-                          ? 'bg-[#FF453A] text-white'
-                          : 'text-[#8E8E93] hover:text-[#F5F5F7]'
-                      }`}
-                    >
-                      Utang
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setItemDebtKind('piutang')}
-                      className={`py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
-                        itemDebtKind === 'piutang'
-                          ? 'bg-[#30D158] text-black'
-                          : 'text-[#8E8E93] hover:text-[#F5F5F7]'
-                      }`}
-                    >
-                      Piutang
-                    </button>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-medium text-[#A1A1A6] mb-1.5">Jenis</label>
+                    <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-[#242426] p-1 border border-white/[0.06]">
+                      <button
+                        type="button"
+                        onClick={() => setItemDebtKind('utang')}
+                        className={`py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                          itemDebtKind === 'utang'
+                            ? 'bg-[#FF453A] text-white'
+                            : 'text-[#8E8E93] hover:text-[#F5F5F7]'
+                        }`}
+                      >
+                        Utang
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setItemDebtKind('piutang')}
+                        className={`py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                          itemDebtKind === 'piutang'
+                            ? 'bg-[#30D158] text-black'
+                            : 'text-[#8E8E93] hover:text-[#F5F5F7]'
+                        }`}
+                      >
+                        Piutang
+                      </button>
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-[#A1A1A6] mb-1.5">
+                      Status
+                    </label>
+                    <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-[#242426] p-1 border border-white/[0.06]">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setItemStatusMode('baru');
+                          setItemPaidAmount('');
+                        }}
+                        className={`py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                          itemStatusMode === 'baru'
+                            ? 'accent-bg text-white'
+                            : 'text-[#8E8E93] hover:text-[#F5F5F7]'
+                        }`}
+                      >
+                        Baru
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setItemStatusMode('berjalan')}
+                        className={`py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                          itemStatusMode === 'berjalan'
+                            ? 'accent-bg text-white'
+                            : 'text-[#8E8E93] hover:text-[#F5F5F7]'
+                        }`}
+                      >
+                        Berjalan
+                      </button>
+                    </div>
                   </div>
                 </div>
               ) : (
@@ -2384,19 +2522,162 @@ export function ProfileView() {
                 </div>
                 <div>
                   <label htmlFor="sub-item-inst" className="block text-xs font-medium text-[#A1A1A6] mb-1.5">
-                    {isLiability ? 'Lembaga / Keterangan' : 'Institusi / Lokasi'}
+                    {isLiability ? 'Sumber / Aplikasi Pinjaman' : 'Institusi / Lokasi'}
                   </label>
-                  <input
-                    id="sub-item-inst"
-                    type="text"
-                    maxLength={FIELD_LIMITS.institution}
-                    value={itemInstitution}
-                    onChange={(e) => setItemInstitution(e.target.value)}
-                    placeholder={
-                      isLiability ? 'Contoh: BCA Card / 0% 12 Bulan' : 'Contoh: Logam Mulia / Jakarta'
-                    }
-                    className="apple-input w-full rounded-xl px-3.5 py-2.5 text-sm"
-                  />
+                  {isLiability ? (
+                    <div>
+                      <button
+                        id="sub-item-inst"
+                        type="button"
+                        aria-expanded={lenderDropdownOpen}
+                        aria-haspopup="listbox"
+                        onClick={() => setLenderDropdownOpen((o) => !o)}
+                        className="apple-input w-full rounded-xl px-3 py-2 text-sm flex items-center justify-between gap-2 text-left cursor-pointer min-h-[42px]"
+                      >
+                        {itemInstitution ? (
+                          <span className="flex items-center gap-2.5 min-w-0">
+                            <LenderLogo
+                              institution={itemInstitution}
+                              size="menu"
+                              fallbackColor={itemColor}
+                            />
+                            <span className="truncate text-[#F5F5F7] font-medium">
+                              {matchLenderPreset(itemInstitution)?.label || itemInstitution}
+                            </span>
+                          </span>
+                        ) : (
+                          <span className="text-[#8E8E93] truncate">Pilih pribadi / aplikasi</span>
+                        )}
+                        <IOS27ChevronDown
+                          className={`w-4 h-4 text-[#8E8E93] shrink-0 transition-transform duration-150 ${
+                            lenderDropdownOpen ? 'rotate-180' : ''
+                          }`}
+                        />
+                      </button>
+
+                      {lenderDropdownOpen && (
+                        <div className="mt-2 rounded-2xl bg-[#242426] border border-white/[0.12] shadow-xl shadow-black/50 overflow-hidden ios-animate-in">
+                          <div className="p-2 border-b border-white/[0.08]">
+                            <div className="relative">
+                              <IOS27Search className="w-3.5 h-3.5 text-[#8E8E93] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                              <input
+                                type="text"
+                                value={lenderSearch}
+                                onChange={(e) => setLenderSearch(e.target.value)}
+                                placeholder="Cari SPayLater, GoPay, AdaPundi..."
+                                className="w-full rounded-lg bg-white/[0.06] border border-white/[0.08] pl-8 pr-3 py-1.5 text-xs text-[#F5F5F7] placeholder:text-[#8E8E93] focus:outline-none focus:border-[#0A84FF]/60"
+                              />
+                            </div>
+                          </div>
+
+                          <div
+                            role="listbox"
+                            aria-label="Pilih pribadi atau aplikasi cicilan dan pinjaman"
+                            className="max-h-[240px] overflow-y-auto divide-y divide-white/[0.06]"
+                          >
+                            {(() => {
+                              const q = lenderSearch.trim().toLowerCase();
+                              const matching = LENDER_PRESETS.filter((p) => {
+                                if (!q) return true;
+                                return (
+                                  p.label.toLowerCase().includes(q) ||
+                                  p.institution.toLowerCase().includes(q) ||
+                                  p.keywords.some((kw) => kw.includes(q))
+                                );
+                              });
+
+                              if (matching.length === 0) {
+                                return (
+                                  <div className="px-3 py-4 text-center space-y-2">
+                                    <p className="text-xs text-[#8E8E93]">
+                                      Aplikasi tidak ditemukan di daftar.
+                                    </p>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setItemInstitution(lenderSearch.trim());
+                                        setLenderDropdownOpen(false);
+                                        setLenderSearch('');
+                                      }}
+                                      className="px-3 py-1.5 rounded-lg bg-white/[0.08] hover:bg-white/[0.14] text-xs font-medium text-[#F5F5F7] cursor-pointer"
+                                    >
+                                      Gunakan &ldquo;{lenderSearch.trim()}&rdquo;
+                                    </button>
+                                  </div>
+                                );
+                              }
+
+                              return LENDER_GROUPS.map((group) => {
+                                const groupItems = matching.filter(
+                                  (p) => p.category === group.category,
+                                );
+                                if (groupItems.length === 0) return null;
+                                return (
+                                  <div key={group.category}>
+                                    <div className="px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-[#8E8E93] bg-black/[0.04] dark:bg-white/[0.03]">
+                                      {group.title}
+                                    </div>
+                                    <div className="divide-y divide-white/[0.05]">
+                                      {groupItems.map((lender) => {
+                                        const isSelected =
+                                          matchLenderPreset(itemInstitution)?.key === lender.key;
+                                        return (
+                                          <button
+                                            key={lender.key}
+                                            type="button"
+                                            role="option"
+                                            aria-selected={isSelected}
+                                            onClick={() => {
+                                              setItemInstitution(lender.institution);
+                                              setItemColor(lender.defaultColor);
+                                              if (lender.category === 'pribadi') {
+                                                setItemTenor('');
+                                              }
+                                              setLenderDropdownOpen(false);
+                                              setLenderSearch('');
+                                            }}
+                                            className={`w-full flex items-center justify-between gap-3 px-3 py-2 text-left transition-colors cursor-pointer ${
+                                              isSelected
+                                                ? 'bg-black/[0.06] dark:bg-white/[0.1] text-[#1C1C1E] dark:text-white'
+                                                : 'text-[#F5F5F7] hover:bg-white/[0.06]'
+                                            }`}
+                                          >
+                                            <span className="flex items-center gap-2.5 min-w-0">
+                                              <LenderLogo
+                                                institution={lender.institution}
+                                                size="menu"
+                                                fallbackColor={lender.defaultColor}
+                                              />
+                                              <span className="text-sm font-medium truncate">
+                                                {lender.label}
+                                              </span>
+                                            </span>
+                                            {isSelected && (
+                                              <IOS27Check className="w-4 h-4 accent-text shrink-0" />
+                                            )}
+                                          </button>
+                                        );
+                                      })}
+                                    </div>
+                                  </div>
+                                );
+                              });
+                            })()}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <input
+                      id="sub-item-inst"
+                      type="text"
+                      maxLength={FIELD_LIMITS.institution}
+                      value={itemInstitution}
+                      onChange={(e) => setItemInstitution(e.target.value)}
+                      placeholder="Contoh: Logam Mulia / Jakarta"
+                      className="apple-input w-full rounded-xl px-3.5 py-2.5 text-sm"
+                    />
+                  )}
                 </div>
               </div>
 
@@ -2405,15 +2686,13 @@ export function ProfileView() {
                   <label htmlFor="sub-item-bal" className="block text-xs font-medium text-[#A1A1A6] mb-1.5">
                     {isLiability ? 'Pokok (IDR)' : 'Nilai Perkiraan Saat Ini (IDR)'}
                   </label>
-                  <input
+                  <CurrencyInput
                     id="sub-item-bal"
-                    type="number"
-                    min="0"
-                    step="any"
+                    min={0}
                     required
                     value={itemBalance}
-                    onChange={(e) => setItemBalance(e.target.value)}
-                    placeholder="0"
+                    onValueChange={setItemBalance}
+                    placeholder="Rp. 0,00"
                     className="apple-input w-full rounded-xl px-3.5 py-2.5 text-sm tabular-nums"
                   />
                 </div>
@@ -2432,6 +2711,101 @@ export function ProfileView() {
                   </div>
                 )}
               </div>
+
+              {isLiability && isLoanAppInstitution(itemInstitution) && (
+                <div className="space-y-2 rounded-2xl bg-[#242426] border border-white/[0.08] p-3.5 ios-animate-in">
+                  <div className="flex items-center justify-between gap-2">
+                    <label htmlFor="sub-item-tenor" className="text-xs font-medium text-[#A1A1A6]">
+                      Tenor (Bulan)
+                    </label>
+                    <span className="text-[11px] text-[#8E8E93] truncate">
+                      {matchLenderPreset(itemInstitution)?.label || itemInstitution}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <input
+                      id="sub-item-tenor"
+                      type="text"
+                      inputMode="numeric"
+                      value={itemTenor}
+                      onChange={(e) =>
+                        setItemTenor(e.target.value.replace(/\D/g, '').slice(0, 3))
+                      }
+                      placeholder="Contoh: 12"
+                      className="apple-input w-full rounded-xl px-3.5 py-2 text-sm tabular-nums"
+                    />
+                    <span className="text-xs font-medium text-[#8E8E93] shrink-0">bulan</span>
+                  </div>
+                  <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
+                    {['1', '3', '6', '12', '24'].map((m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        onClick={() => setItemTenor(m)}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-medium transition-colors cursor-pointer ${
+                          itemTenor === m
+                            ? 'accent-bg text-white'
+                            : 'bg-white/[0.06] text-[#A1A1A6] hover:text-[#F5F5F7]'
+                        }`}
+                      >
+                        {m} bln
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {isLiability && itemStatusMode === 'berjalan' && (() => {
+                const previewPrincipal = Math.max(0, Number(itemBalance.replace(/[^\d.]/g, '')) || 0);
+                const previewPaid = Math.max(0, Number(itemPaidAmount.replace(/[^\d.]/g, '')) || 0);
+                const exceedsPrincipal = previewPaid > previewPrincipal;
+                const previewRemaining = Math.max(0, previewPrincipal - previewPaid);
+                return (
+                  <div className="space-y-3 rounded-2xl bg-[#242426] border border-white/[0.08] p-3.5 ios-animate-in">
+                    <div>
+                      <label htmlFor="sub-item-paid" className="block text-xs font-medium text-[#A1A1A6] mb-1.5">
+                        Sudah Terbayar (IDR)
+                      </label>
+                      <CurrencyInput
+                        id="sub-item-paid"
+                        min={0}
+                        value={itemPaidAmount}
+                        onValueChange={setItemPaidAmount}
+                        placeholder="Rp. 0,00"
+                        className="apple-input w-full rounded-xl px-3.5 py-2.5 text-sm tabular-nums"
+                      />
+                      {exceedsPrincipal && (
+                        <p className="text-[11px] font-medium text-[#FF453A] mt-1.5">
+                          Nominal terbayar melebihi pokok ({fmt(previewPrincipal)}).
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="rounded-xl bg-black/[0.04] dark:bg-white/[0.05] px-3.5 py-2.5 space-y-1.5 text-xs">
+                      <div className="flex items-center justify-between gap-2 text-[#A1A1A6]">
+                        <span>Pokok</span>
+                        <span className="tabular-nums font-medium">{fmt(previewPrincipal)}</span>
+                      </div>
+                      <div className="flex items-center justify-between gap-2 text-[#A1A1A6]">
+                        <span>Sudah Terbayar</span>
+                        <span className="tabular-nums font-medium text-[#30D158]">
+                          − {fmt(previewPaid)}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-white/[0.08] font-semibold">
+                        <span className="text-[#F5F5F7]">Sisa Kewajiban</span>
+                        <span
+                          className={`tabular-nums ${
+                            itemDebtKind === 'piutang' ? 'text-[#30D158]' : 'text-[#FF453A]'
+                          }`}
+                        >
+                          {fmt(previewRemaining)}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
 
               <div>
                 <label htmlFor="sub-item-note" className="block text-xs font-medium text-[#A1A1A6] mb-1.5">
@@ -2746,13 +3120,11 @@ export function ProfileView() {
               Target Pengeluaran Bulanan (IDR)
             </label>
             <div className="relative flex items-center">
-              <input
+              <CurrencyInput
                 id="prof-target"
-                type="number"
-                min="0"
-                step="any"
+                min={0}
                 value={monthlyTarget}
-                onChange={(e) => setMonthlyTarget(e.target.value)}
+                onValueChange={setMonthlyTarget}
                 className="apple-input w-full rounded-xl pl-3.5 pr-10 py-2.5 text-sm tabular-nums"
               />
               <IOS27Pencil className="absolute right-3.5 w-4 h-4 text-[#0088FF]/75 pointer-events-none" />
@@ -2805,7 +3177,7 @@ function SettingsRow({
       {value && (
         <span className="text-[13px] text-[#8E8E93] max-w-[110px] truncate shrink-0">{value}</span>
       )}
-      <IOS27ChevronRight className="w-4 h-4 text-[#636366] shrink-0" />
+      <IOS27ChevronRight className="w-4 h-4 text-[#8E8E93] shrink-0" />
       {!isLast && (
         <span
           aria-hidden="true"

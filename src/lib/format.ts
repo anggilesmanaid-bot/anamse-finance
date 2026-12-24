@@ -1,7 +1,7 @@
 import type { ArtaBackupPayload, CurrencyCode, RecurringFrequency, TransactionItem } from '../types/finance';
 
 const CURRENCY_CONFIG: Record<CurrencyCode, { locale: string; symbol: string; rate: number }> = {
-  IDR: { locale: 'id-ID', symbol: 'Rp', rate: 1 },
+  IDR: { locale: 'id-ID', symbol: 'Rp.', rate: 1 },
   USD: { locale: 'en-US', symbol: '$', rate: 1 / 16000 },
   SGD: { locale: 'en-SG', symbol: 'S$', rate: 1 / 12000 },
 };
@@ -21,13 +21,13 @@ export function formatCurrency(
 
   if (options?.compact && currency === 'IDR') {
     if (abs >= 1_000_000_000) {
-      return `${sign}Rp ${(abs / 1_000_000_000).toLocaleString('id-ID', { maximumFractionDigits: 2 })} M`;
+      return `${sign}Rp. ${(abs / 1_000_000_000).toLocaleString('id-ID', { maximumFractionDigits: 2 })} M`;
     }
     if (abs >= 1_000_000) {
-      return `${sign}Rp ${(abs / 1_000_000).toLocaleString('id-ID', { maximumFractionDigits: 1 })} jt`;
+      return `${sign}Rp. ${(abs / 1_000_000).toLocaleString('id-ID', { maximumFractionDigits: 1 })} jt`;
     }
     if (abs >= 1_000) {
-      return `${sign}Rp ${(abs / 1_000).toLocaleString('id-ID', { maximumFractionDigits: 0 })} rb`;
+      return `${sign}Rp. ${(abs / 1_000).toLocaleString('id-ID', { maximumFractionDigits: 0 })} rb`;
     }
   }
 
@@ -41,11 +41,71 @@ export function formatCurrency(
   }
 
   if (currency === 'IDR') {
-    return `${sign}Rp ${Math.round(abs).toLocaleString('id-ID')}`;
+    return `${sign}Rp. ${abs.toLocaleString('id-ID', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    })}`;
   }
 
   return `${sign}${cfg.symbol}${abs.toLocaleString(cfg.locale, {
     minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
+  })}`;
+}
+
+/**
+ * Extracts a clean numeric string (integer or decimal using '.') from a raw
+ * or formatted Indonesian currency string such as "Rp. 5.000,00" -> "5000".
+ */
+export function parseCurrencyInput(raw: string): string {
+  const trimmed = String(raw ?? '').trim();
+  if (!trimmed) return '';
+
+  // Remove currency prefix and spaces
+  const cleaned = trimmed.replace(/rp\.?\s*/gi, '').trim();
+  if (!cleaned) return '';
+
+  // If string contains Indonesian comma decimal separator
+  if (cleaned.includes(',')) {
+    const [intRaw, decRaw = ''] = cleaned.split(',');
+    const intDigits = intRaw.replace(/\D/g, '').replace(/^0+(?=\d)/, '');
+    const decDigits = decRaw.replace(/\D/g, '').slice(0, 2);
+    if (!intDigits && !decDigits) return '';
+    if (!decDigits || /^0+$/.test(decDigits)) return intDigits || '0';
+    return `${intDigits || '0'}.${decDigits}`;
+  }
+
+  // Raw numeric string with JS dot decimal (only when <= 2 decimals and no multiple dots)
+  const dotParts = cleaned.split('.');
+  if (dotParts.length === 2 && /^\d+$/.test(dotParts[0]) && /^\d{1,2}$/.test(dotParts[1])) {
+    const intDigits = dotParts[0].replace(/^0+(?=\d)/, '') || '0';
+    if (/^0+$/.test(dotParts[1])) return intDigits;
+    return `${intDigits}.${dotParts[1]}`;
+  }
+
+  const digits = cleaned.replace(/\D/g, '').replace(/^0+(?=\d)/, '');
+  return digits;
+}
+
+/**
+ * Formats a numeric string or number as Indonesian currency display for inputs:
+ * 5000 -> "Rp. 5.000,00", "" -> "".
+ */
+export function formatCurrencyInput(value: string | number): string {
+  if (value === '' || value === null || value === undefined) return '';
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value)) return '';
+    return `Rp. ${Math.max(0, value).toLocaleString('id-ID', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    })}`;
+  }
+  const parsed = parseCurrencyInput(value);
+  if (!parsed) return '';
+  const num = Number(parsed);
+  if (!Number.isFinite(num)) return '';
+  return `Rp. ${Math.max(0, num).toLocaleString('id-ID', {
+    minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   })}`;
 }

@@ -10,6 +10,7 @@ import {
 } from '../../lib/format';
 import { FIELD_LIMITS, type TransactionItem, type TransactionType } from '../../types/finance';
 import { OneUICategoryBadge } from '../ui/CategoryIcon';
+import { CurrencyInput } from '../ui/CurrencyInput';
 import { Modal } from '../ui/Modal';
 
 export function HistoryView() {
@@ -221,7 +222,7 @@ export function HistoryView() {
                   const isIn = tx.type === 'pemasukan';
                   const iconColor = meta?.color || (isIn ? '#30D158' : '#0A84FF');
                   const accColor = accountMeta.get(tx.accountName) || '#64D2FF';
-                  const rawAmount = fmt(tx.amount).replace('Rp ', 'Rp');
+                  const rawAmount = fmt(tx.amount);
                   const displayAmount = profile.hideBalances
                     ? fmt(tx.amount)
                     : isIn
@@ -343,14 +344,12 @@ export function HistoryView() {
               <label htmlFor="edit-amount" className="block text-xs font-medium text-[#A1A1A6] mb-1.5">
                 Nominal (IDR)
               </label>
-              <input
+              <CurrencyInput
                 id="edit-amount"
-                type="number"
-                min="1"
-                step="any"
+                min={1}
                 required
                 value={editAmount}
-                onChange={(e) => setEditAmount(e.target.value)}
+                onValueChange={setEditAmount}
                 className="apple-input w-full rounded-xl px-3.5 py-2.5 text-sm tabular-nums"
               />
             </div>
