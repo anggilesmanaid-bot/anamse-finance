@@ -74,7 +74,6 @@ const ONE_UI_GRADIENTS: Record<OneUIAppIconName, [string, string]> = {
   seed: ['#A78BFA', '#6D28D9'],
   target_tabungan: ['#34D399', '#0D9488'],
   impor_mutasi: ['#38BDF8', '#059669'],
-  qris: ['#FF3B30', '#9F0F16'],
 };
 
 export function OneUIAppIcon({
@@ -329,21 +328,6 @@ export function OneUIAppIcon({
               strokeLinejoin="round"
               fill="none"
             />
-          </>
-        );
-      case 'qris':
-        return (
-          <>
-            <rect x="13" y="13" width="9" height="9" rx="2" fill="#FFFFFF" />
-            <rect x="15.5" y="15.5" width="4" height="4" rx="1" fill={to} />
-            <rect x="26" y="13" width="9" height="9" rx="2" fill="#FFFFFF" />
-            <rect x="28.5" y="15.5" width="4" height="4" rx="1" fill={to} />
-            <rect x="13" y="26" width="9" height="9" rx="2" fill="#FFFFFF" />
-            <rect x="15.5" y="28.5" width="4" height="4" rx="1" fill={to} />
-            <rect x="26" y="26" width="4" height="4" rx="1.2" fill="#FFFFFF" />
-            <rect x="31" y="26" width="4" height="4" rx="1.2" fill="#FFFFFF" />
-            <rect x="26" y="31" width="4" height="4" rx="1.2" fill="#FFFFFF" />
-            <rect x="31" y="31" width="4" height="4" rx="1.2" fill="#FFFFFF" />
           </>
         );
     }

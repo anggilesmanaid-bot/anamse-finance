@@ -10,8 +10,7 @@ export type QuickMenuKey =
   | 'target_tabungan'
   | 'impor_mutasi'
   | 'personalisasi'
-  | 'feedback'
-  | 'qris';
+  | 'feedback';
 
 export type ProfileSubView =
   | 'aset_fisik'

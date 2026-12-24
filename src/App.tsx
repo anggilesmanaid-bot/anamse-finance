@@ -13,10 +13,9 @@ import { FinanceView } from './components/views/FinanceView';
 import { AddTransactionModal } from './components/views/AddTransactionView';
 import { HistoryView } from './components/views/HistoryView';
 import { ProfileView } from './components/views/ProfileView';
-import { QrisScannerModal } from './components/ui/QrisScannerModal';
 
 function MainContent() {
-  const { activeTab, activeQuickMenu, openQuickMenu } = useFinance();
+  const { activeTab } = useFinance();
 
   return (
     <AppShell>
@@ -28,10 +27,6 @@ function MainContent() {
       </div>
       <AddTransactionModal />
       <QuickMenusModal />
-      <QrisScannerModal
-        open={activeQuickMenu === 'qris'}
-        onClose={() => openQuickMenu(null)}
-      />
       <LoginScreen />
       <OfflineIndicator />
       <Toast />
