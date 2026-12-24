@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   BookOpen,
-  Database,
   HardDrive,
   MessageSquareHeart,
   Palette,
@@ -281,7 +280,6 @@ export function ProfileView() {
     signInGoogle,
     signOutUser,
     updatePreferences,
-    seedDemoData,
     resetAllData,
     restoreBackupData,
     saveAccount,
@@ -301,7 +299,7 @@ export function ProfileView() {
   const [mutasiMonth, setMutasiMonth] = useState<string>('all');
   const [mutasiType, setMutasiType] = useState<'semua' | 'pemasukan' | 'pengeluaran'>('semua');
   const [mutasiAccount, setMutasiAccount] = useState<string>('all');
-  const [resetConfirmMode, setResetConfirmMode] = useState<'empty' | 'demo' | null>(null);
+  const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
   const [resetting, setResetting] = useState(false);
   const [restoring, setRestoring] = useState(false);
   const backupInputRef = useRef<HTMLInputElement>(null);
@@ -365,7 +363,6 @@ export function ProfileView() {
   const [phoneNumber, setPhoneNumber] = useState(profile.phoneNumber || '');
   const [email, setEmail] = useState(profile.email || user?.email || '');
   const [saving, setSaving] = useState(false);
-  const [seeding, setSeeding] = useState(false);
   const [imgFailed, setImgFailed] = useState(false);
   const [modalImgFailed, setModalImgFailed] = useState(false);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
@@ -918,15 +915,6 @@ export function ProfileView() {
     }
   };
 
-  const handleSeed = async () => {
-    setSeeding(true);
-    try {
-      await seedDemoData();
-    } finally {
-      setSeeding(false);
-    }
-  };
-
   const handleExport = () => {
     if (transactions.length === 0) {
       showToast('Belum ada transaksi untuk diekspor', 'info');
@@ -981,11 +969,10 @@ export function ProfileView() {
   };
 
   const handleConfirmReset = async () => {
-    if (!resetConfirmMode) return;
     setResetting(true);
     try {
-      await resetAllData(resetConfirmMode);
-      setResetConfirmMode(null);
+      await resetAllData('empty');
+      setResetConfirmOpen(false);
     } finally {
       setResetting(false);
     }
@@ -1376,25 +1363,16 @@ export function ProfileView() {
             <div>
               <h3 className="text-sm font-semibold text-[#F5F5F7]">Reset Data</h3>
               <p className="text-xs text-[#8E8E93]">
-                Kosongkan seluruh data atau kembalikan ke data contoh awal
+                Kosongkan seluruh data transaksi, rekening, tabungan, aset, dan anggaran
               </p>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+          <div className="pt-1">
             <button
               type="button"
-              onClick={() => setResetConfirmMode('demo')}
-              className="flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-[#FF9500]/15 hover:bg-[#FF9500]/25 border border-[#FF9500]/25 text-[#FF9500] text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
-            >
-              <IOS27RotateCcw className="w-4 h-4 shrink-0" />
-              <span>Reset ke Data Contoh</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setResetConfirmMode('empty')}
-              className="flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-[#FF453A]/15 hover:bg-[#FF453A]/25 border border-[#FF453A]/25 text-[#FF453A] text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
+              onClick={() => setResetConfirmOpen(true)}
+              className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-[#FF453A]/15 hover:bg-[#FF453A]/25 border border-[#FF453A]/25 text-[#FF453A] text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
             >
               <IOS27Trash className="w-4 h-4 shrink-0" />
               <span>Hapus Semua Data</span>
@@ -1404,14 +1382,10 @@ export function ProfileView() {
 
         {/* Konfirmasi Reset Data */}
         <Modal
-          open={Boolean(resetConfirmMode)}
-          onClose={() => setResetConfirmMode(null)}
-          title={resetConfirmMode === 'empty' ? 'Hapus Semua Data?' : 'Reset ke Data Contoh?'}
-          subtitle={
-            resetConfirmMode === 'empty'
-              ? 'Semua transaksi, rekening, tabungan, aset, kewajiban, dan anggaran akan dikosongkan.'
-              : 'Data saat ini akan diganti dengan data contoh awal aplikasi.'
-          }
+          open={resetConfirmOpen}
+          onClose={() => setResetConfirmOpen(false)}
+          title="Hapus Semua Data?"
+          subtitle="Semua transaksi, rekening, tabungan, aset, kewajiban, dan anggaran akan dikosongkan."
           maxWidthClass="max-w-md"
         >
           <div className="space-y-4">
@@ -1425,7 +1399,7 @@ export function ProfileView() {
             <div className="flex justify-end gap-2">
               <button
                 type="button"
-                onClick={() => setResetConfirmMode(null)}
+                onClick={() => setResetConfirmOpen(false)}
                 className="px-4 py-2.5 rounded-xl bg-white/[0.08] hover:bg-white/[0.14] text-xs sm:text-sm font-medium text-[#F5F5F7] cursor-pointer"
               >
                 Batal
@@ -1436,11 +1410,7 @@ export function ProfileView() {
                 onClick={() => void handleConfirmReset()}
                 className="px-4 py-2.5 rounded-xl bg-[#FF453A] hover:bg-[#FF453A]/90 text-xs sm:text-sm font-semibold text-white cursor-pointer disabled:opacity-50"
               >
-                {resetting
-                  ? 'Memproses...'
-                  : resetConfirmMode === 'empty'
-                    ? 'Ya, Hapus Semua'
-                    : 'Ya, Reset Data'}
+                {resetting ? 'Memproses...' : 'Ya, Hapus Semua'}
               </button>
             </div>
           </div>
@@ -2238,7 +2208,7 @@ export function ProfileView() {
                           required
                           value={actionAmount}
                           onValueChange={setActionAmount}
-                          placeholder="Rp. 0,00"
+                          placeholder="Rp. 0"
                           className="apple-input w-full rounded-xl px-3 py-2 text-sm tabular-nums"
                         />
                       </div>
@@ -2320,7 +2290,7 @@ export function ProfileView() {
                         required
                         value={actionAmount}
                         onValueChange={setActionAmount}
-                        placeholder="Rp. 0,00"
+                        placeholder="Rp. 0"
                         className="apple-input w-full rounded-xl px-3 py-2 text-sm tabular-nums"
                       />
                     </div>
@@ -2472,7 +2442,7 @@ export function ProfileView() {
                         min={0}
                         value={adjMonthlyInstallment}
                         onValueChange={setAdjMonthlyInstallment}
-                        placeholder="Rp. 0,00"
+                        placeholder="Rp. 0"
                         className="apple-input w-full rounded-xl px-3 py-2 text-sm tabular-nums"
                       />
                     </div>
@@ -2671,7 +2641,7 @@ export function ProfileView() {
                         required
                         value={sellPrice}
                         onValueChange={setSellPrice}
-                        placeholder="Rp. 0,00"
+                        placeholder="Rp. 0"
                         className="apple-input w-full rounded-xl px-3.5 py-2.5 text-sm tabular-nums"
                       />
                     </div>
@@ -3179,7 +3149,7 @@ export function ProfileView() {
                     required
                     value={itemBalance}
                     onValueChange={setItemBalance}
-                    placeholder="Rp. 0,00"
+                    placeholder="Rp. 0"
                     className="apple-input w-full rounded-xl px-3.5 py-2.5 text-sm tabular-nums"
                   />
                 </div>
@@ -3203,7 +3173,7 @@ export function ProfileView() {
                         min={0}
                         value={itemRepaymentTotal}
                         onValueChange={setItemRepaymentTotal}
-                        placeholder="Rp. 0,00"
+                        placeholder="Rp. 0"
                         className="apple-input w-full rounded-xl px-3.5 py-2.5 text-sm tabular-nums"
                       />
                       {estTotal > 0 && !itemRepaymentTotal && (
@@ -3282,7 +3252,7 @@ export function ProfileView() {
                         min={0}
                         value={itemMonthlyInstallment}
                         onValueChange={setItemMonthlyInstallment}
-                        placeholder="Rp. 0,00"
+                        placeholder="Rp. 0"
                         className="apple-input w-full h-[42px] rounded-xl px-3 sm:px-3.5 text-sm tabular-nums min-w-0"
                       />
                       {estMonthly > 0 && !itemMonthlyInstallment && (
@@ -3321,7 +3291,7 @@ export function ProfileView() {
                         min={0}
                         value={itemPaidAmount}
                         onValueChange={setItemPaidAmount}
-                        placeholder="Rp. 0,00"
+                        placeholder="Rp. 0"
                         className="apple-input w-full rounded-xl px-3.5 py-2.5 text-sm tabular-nums"
                       />
                       {exceedsTotal && (
@@ -3525,22 +3495,8 @@ export function ProfileView() {
           label="Penyimpanan"
           value={`${transactions.length} mutasi`}
           onClick={() => openProfileSubView('penyimpanan', 'profil')}
-          isLast={!(!isGuestMode && !profile.seeded)}
+          isLast
         />
-        {!isGuestMode && !profile.seeded && (
-          <SettingsRow
-            icon={
-              <IPhoneSettingsIcon bg="linear-gradient(180deg, #BA68EB 0%, #9E3CD8 100%)">
-                <Database className="w-[17px] h-[17px]" strokeWidth={2.2} />
-              </IPhoneSettingsIcon>
-            }
-            label={seeding ? 'Memuat Data Contoh...' : 'Muat Data Contoh'}
-            onClick={() => {
-              if (!seeding) void handleSeed();
-            }}
-            isLast
-          />
-        )}
       </section>
 
       {/* Group 3: Feedback row */}

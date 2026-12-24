@@ -190,14 +190,14 @@ export function TargetTabunganPanel() {
               required
               value={targetAmount}
               onValueChange={setTargetAmount}
-              placeholder="Nominal target (Rp. 0,00)"
+              placeholder="Nominal target (Rp. 0)"
               className="apple-input w-full rounded-xl px-3.5 py-2.5 text-sm tabular-nums"
             />
             <CurrencyInput
               min={0}
               value={currentAmount}
               onValueChange={setCurrentAmount}
-              placeholder="Sudah terkumpul (Rp. 0,00)"
+              placeholder="Sudah terkumpul (Rp. 0)"
               className="apple-input w-full rounded-xl px-3.5 py-2.5 text-sm tabular-nums"
             />
           </div>
@@ -376,7 +376,7 @@ export function TargetTabunganPanel() {
                       min={1}
                       value={depositAmount}
                       onValueChange={setDepositAmount}
-                      placeholder="Nominal setoran (Rp. 0,00)"
+                      placeholder="Nominal setoran (Rp. 0)"
                       className="apple-input flex-1 rounded-xl px-3 py-1.5 text-xs tabular-nums"
                     />
                     <button

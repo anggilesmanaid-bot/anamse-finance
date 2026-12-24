@@ -24,7 +24,6 @@ import { useFinance } from '../../context/FinanceContext';
 import { useSecurity } from '../../context/SecurityContext';
 import { auth } from '../../lib/firebase';
 import {
-  isPlatformBiometricSupported,
   registerPlatformBiometric,
   verifyStoredPin,
 } from '../../lib/appSecurity';
@@ -51,7 +50,6 @@ export function SecurityView({ onBack }: { onBack: () => void }) {
     updateSecurityConfig,
   } = useSecurity();
 
-  const [bioSupported, setBioSupported] = useState<boolean | null>(null);
   const [busyBio, setBusyBio] = useState<'touch' | 'face' | null>(null);
 
   // PIN modal state
@@ -77,16 +75,6 @@ export function SecurityView({ onBack }: { onBack: () => void }) {
   const hasGoogleProvider = Boolean(
     user?.providerData?.some((p) => p.providerId === 'google.com')
   );
-
-  useEffect(() => {
-    let active = true;
-    void isPlatformBiometricSupported().then((ok) => {
-      if (active) setBioSupported(ok);
-    });
-    return () => {
-      active = false;
-    };
-  }, []);
 
   const triggerPinError = (msg: string) => {
     setPinError(true);
@@ -416,9 +404,7 @@ export function SecurityView({ onBack }: { onBack: () => void }) {
               <p className="text-xs text-[#8E8E93] mt-0.5">
                 {securityConfig.touchIdEnabled
                   ? 'Aktif pada perangkat ini'
-                  : bioSupported === false
-                    ? 'Perangkat ini belum mendukung biometrik sidik jari'
-                    : 'Masuk cepat menggunakan sidik jari'}
+                  : 'Masuk cepat menggunakan sidik jari'}
               </p>
             </div>
             <button
@@ -448,9 +434,7 @@ export function SecurityView({ onBack }: { onBack: () => void }) {
               <p className="text-xs text-[#8E8E93] mt-0.5">
                 {securityConfig.faceIdEnabled
                   ? 'Aktif pada perangkat ini'
-                  : bioSupported === false
-                    ? 'Perangkat ini belum mendukung pengenalan wajah'
-                    : 'Masuk cepat menggunakan pengenalan wajah'}
+                  : 'Masuk cepat menggunakan pengenalan wajah'}
               </p>
             </div>
             <button

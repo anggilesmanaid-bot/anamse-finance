@@ -94,7 +94,7 @@ export function AnggotaPanel() {
             min={0}
             value={allowance}
             onValueChange={setAllowance}
-            placeholder="Alokasi bulanan (Rp. 0,00)"
+            placeholder="Alokasi bulanan (Rp. 0)"
             className="apple-input w-full rounded-xl px-3.5 py-2.5 text-sm tabular-nums"
           />
         </div>

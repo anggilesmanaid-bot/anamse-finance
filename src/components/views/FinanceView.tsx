@@ -28,14 +28,29 @@ import {
   type TransactionItem,
   type TransactionType,
 } from '../../types/finance';
-import { BANK_DROPDOWN_PRESETS, BankLogo, matchBankPreset } from '../ui/BankLogo';
+import {
+  BANK_DROPDOWN_PRESETS,
+  BankLogo,
+  CREDIT_CARD_ISSUER_PRESETS,
+  matchBankPreset,
+} from '../ui/BankLogo';
 import { BankCardArtwork, resolveBankCardDesign } from '../ui/BankCardArtwork';
 import { OneUICategoryBadge } from '../ui/CategoryIcon';
 import {
   composeNoteWithAccountType,
+  CREDIT_CARD_TYPES,
   getAccountTypesForBank,
+  isCreditCardAccount,
   parseAccountTypeFromNote,
 } from '../../data/bankAccountTypes';
+import {
+  composeCreditCardRatesNote,
+  computeCreditCardBilling,
+  getCreditCardRule,
+  parseCreditCardMetaFromNote,
+  type CreditCardAdminMode,
+} from '../../data/creditCardRules';
+import { CreditCardInterestCard } from '../ui/CreditCardInterestCard';
 import { CurrencyInput } from '../ui/CurrencyInput';
 import { Modal } from '../ui/Modal';
 
@@ -43,6 +58,7 @@ const KIND_TABS: { key: AccountKind | 'semua'; label: string }[] = [
   { key: 'semua', label: 'Semua' },
   { key: 'rekening', label: 'Rekening' },
   { key: 'tabungan', label: 'Tabungan' },
+  { key: 'kewajiban', label: 'Kartu Kredit' },
 ];
 
 const KIND_ICON: Record<AccountKind, React.ComponentType<{ className?: string }>> = {
@@ -83,6 +99,10 @@ export function FinanceView() {
   const [accountNumber, setAccountNumber] = useState('');
   const [balance, setBalance] = useState('');
   const [note, setNote] = useState('');
+  const [ccLimit, setCcLimit] = useState('');
+  const [ccInterestPct, setCcInterestPct] = useState('1.75');
+  const [ccAdminMode, setCcAdminMode] = useState<CreditCardAdminMode>('percent');
+  const [ccAdminValue, setCcAdminValue] = useState('0');
   const [color, setColor] = useState(ACCOUNT_COLORS[0]);
   const [submitting, setSubmitting] = useState(false);
 
@@ -94,11 +114,15 @@ export function FinanceView() {
 
   const filtered = useMemo(() => {
     const financeAccounts = accounts.filter(
-      (a) => a.kind === 'rekening' || a.kind === 'tabungan'
+      (a) => a.kind === 'rekening' || a.kind === 'tabungan' || isCreditCardAccount(a)
     );
-    return financeFilterKind === 'rekening' || financeFilterKind === 'tabungan'
-      ? financeAccounts.filter((a) => a.kind === financeFilterKind)
-      : financeAccounts;
+    if (financeFilterKind === 'rekening' || financeFilterKind === 'tabungan') {
+      return financeAccounts.filter((a) => a.kind === financeFilterKind);
+    }
+    if (financeFilterKind === 'kewajiban') {
+      return financeAccounts.filter((a) => isCreditCardAccount(a));
+    }
+    return financeAccounts;
   }, [accounts, financeFilterKind]);
 
   const selectedAccount = useMemo(
@@ -154,11 +178,17 @@ export function FinanceView() {
   const openAdd = (defaultKind?: AccountKind) => {
     setEditing(null);
     const fallbackKind: AccountKind =
-      financeFilterKind === 'rekening' || financeFilterKind === 'tabungan'
+      financeFilterKind === 'rekening' ||
+      financeFilterKind === 'tabungan' ||
+      financeFilterKind === 'kewajiban'
         ? financeFilterKind
         : 'rekening';
     setKind(
-      defaultKind === 'rekening' || defaultKind === 'tabungan' ? defaultKind : fallbackKind
+      defaultKind === 'rekening' ||
+        defaultKind === 'tabungan' ||
+        defaultKind === 'kewajiban'
+        ? defaultKind
+        : fallbackKind
     );
     setName('');
     setInstitution('');
@@ -166,6 +196,10 @@ export function FinanceView() {
     setAccountNumber('');
     setBalance('');
     setNote('');
+    setCcLimit('');
+    setCcInterestPct('1.75');
+    setCcAdminMode('percent');
+    setCcAdminValue('0');
     setColor(ACCOUNT_COLORS[0]);
     setBankDropdownOpen(false);
     setAccountTypeDropdownOpen(false);
@@ -175,11 +209,23 @@ export function FinanceView() {
 
   const openEdit = (item: FinanceAccount) => {
     const parsedNote = parseAccountTypeFromNote(item.note);
+    const ccMeta = parseCreditCardMetaFromNote(parsedNote.cleanNote);
+    const isCard = isCreditCardAccount(item);
     const bankKey = matchBankPreset(item.institution, '')?.key;
-    const presetTypes = getAccountTypesForBank(bankKey);
+    const rule = getCreditCardRule(bankKey);
+    const presetTypes = isCard ? CREDIT_CARD_TYPES : getAccountTypesForBank(bankKey);
     const isCustomType = Boolean(
       parsedNote.accountType && !presetTypes.includes(parsedNote.accountType)
     );
+    const resolvedAdminMode: CreditCardAdminMode =
+      ccMeta.adminMode ?? (rule.adminMode === 'none' ? 'percent' : rule.adminMode);
+    const resolvedAdminVal =
+      ccMeta.adminValue !== null
+        ? String(ccMeta.adminValue)
+        : resolvedAdminMode === 'fixed'
+          ? String(rule.defaultAdminFixed)
+          : String(rule.defaultAdminPct);
+
     setEditing(item);
     setKind(item.kind);
     setName(item.name);
@@ -187,7 +233,11 @@ export function FinanceView() {
     setAccountType(parsedNote.accountType);
     setAccountNumber(item.accountNumber || '');
     setBalance(String(item.balance));
-    setNote(parsedNote.cleanNote);
+    setNote(isCard ? ccMeta.cleanNote : parsedNote.cleanNote);
+    setCcLimit(isCard && ccMeta.creditLimit ? String(ccMeta.creditLimit) : '');
+    setCcInterestPct(String(ccMeta.interestPct ?? rule.monthlyInterestPct));
+    setCcAdminMode(resolvedAdminMode);
+    setCcAdminValue(resolvedAdminVal);
     setColor(item.color);
     setBankDropdownOpen(false);
     setAccountTypeDropdownOpen(false);
@@ -200,10 +250,27 @@ export function FinanceView() {
     if (!name.trim()) return;
     setSubmitting(true);
     try {
+      const normalizedAccountType =
+        kind === 'kewajiban'
+          ? accountType.trim()
+            ? /kartu kredit|credit card/i.test(accountType)
+              ? accountType.trim()
+              : `Kartu Kredit ${accountType.trim()}`
+            : 'Kartu Kredit'
+          : accountType;
       const finalNote =
-        kind === 'rekening' || kind === 'tabungan'
-          ? composeNoteWithAccountType(note, accountType)
-          : note.trim();
+        kind === 'kewajiban'
+          ? composeCreditCardRatesNote({
+              accountType: normalizedAccountType,
+              creditLimit: Number(ccLimit.replace(/[^\d.]/g, '')) || 0,
+              interestPct: Number(ccInterestPct) || 0,
+              adminMode: ccAdminMode,
+              adminValue: Number(ccAdminValue) || 0,
+              cleanNote: note,
+            })
+          : kind === 'rekening' || kind === 'tabungan'
+            ? composeNoteWithAccountType(note, normalizedAccountType)
+            : note.trim();
       await saveAccount(
         {
           kind,
@@ -213,6 +280,7 @@ export function FinanceView() {
           balance: Math.max(0, Number(balance.replace(/[^\d.]/g, '')) || 0),
           note: finalNote,
           color,
+          ...(kind === 'kewajiban' ? { debtKind: 'utang' as const } : {}),
         },
         editing?.id
       );
@@ -318,20 +386,60 @@ export function FinanceView() {
 
             {(() => {
               const infoNote = parseAccountTypeFromNote(selectedAccount.note);
+              const isCard = isCreditCardAccount(selectedAccount);
+              const ccMeta = parseCreditCardMetaFromNote(infoNote.cleanNote);
+              const bankKey = matchBankPreset(selectedAccount.institution, selectedAccount.name)?.key;
+              const rule = getCreditCardRule(bankKey);
+              const shownNote = isCard ? ccMeta.cleanNote : infoNote.cleanNote;
               return (
                 <>
                   {infoNote.accountType && (
                     <div className="px-5 py-4">
-                      <p className="text-xs text-[#8E8E93]">Jenis Rekening</p>
+                      <p className="text-xs text-[#8E8E93]">
+                        {isCard ? 'Jenis Kartu Kredit' : 'Jenis Rekening'}
+                      </p>
                       <p className="text-sm font-medium text-[#F5F5F7] mt-0.5">
                         {infoNote.accountType}
                       </p>
                     </div>
                   )}
-                  {infoNote.cleanNote && (
+                  {isCard && ccMeta.creditLimit && ccMeta.creditLimit > 0 && (
+                    <div className="px-5 py-4 flex items-center justify-between gap-4">
+                      <div>
+                        <p className="text-xs text-[#8E8E93]">Limit Kartu Kredit</p>
+                        <p className="text-sm font-semibold text-[#F5F5F7] tabular-nums mt-0.5">
+                          {fmt(ccMeta.creditLimit)}
+                        </p>
+                      </div>
+                      <div className="text-right">
+                        <p className="text-xs text-[#8E8E93]">Sisa Limit</p>
+                        <p className="text-sm font-semibold text-[#30D158] tabular-nums mt-0.5">
+                          {fmt(Math.max(0, ccMeta.creditLimit - selectedAccount.balance))}
+                        </p>
+                      </div>
+                    </div>
+                  )}
+                  {isCard && (
+                    <div className="px-5 py-4">
+                      <p className="text-xs text-[#8E8E93]">Skema Bunga &amp; Admin</p>
+                      <p className="text-sm font-medium text-[#F5F5F7] mt-0.5">
+                        Bunga {ccMeta.interestPct ?? rule.monthlyInterestPct}%/bln
+                        {ccMeta.adminMode === 'fixed' && ccMeta.adminValue
+                          ? ` · Admin ${fmt(ccMeta.adminValue)}`
+                          : ccMeta.adminMode === 'percent' && ccMeta.adminValue
+                            ? ` · Admin ${ccMeta.adminValue}%`
+                            : rule.adminMode === 'fixed' && rule.defaultAdminFixed > 0
+                              ? ` · Admin ${fmt(rule.defaultAdminFixed)}`
+                              : rule.adminMode === 'percent' && rule.defaultAdminPct > 0
+                                ? ` · Admin ${rule.defaultAdminPct}%`
+                                : ' · Tanpa biaya admin bulanan'}
+                      </p>
+                    </div>
+                  )}
+                  {shownNote && (
                     <div className="px-5 py-4">
                       <p className="text-xs text-[#8E8E93]">Catatan</p>
-                      <p className="text-sm text-[#A1A1A6] mt-0.5">{infoNote.cleanNote}</p>
+                      <p className="text-sm text-[#A1A1A6] mt-0.5">{shownNote}</p>
                     </div>
                   )}
                 </>
@@ -392,6 +500,16 @@ export function FinanceView() {
               rawNote: selectedAccount.note,
               fallbackColor: selectedAccount.color,
             });
+            const isCard = isCreditCardAccount(selectedAccount);
+            const ccMeta = isCard ? parseCreditCardMetaFromNote(parsedCardNote.cleanNote) : null;
+            const creditLimit = ccMeta?.creditLimit ?? null;
+            const availLimit =
+              creditLimit && creditLimit > 0
+                ? Math.max(0, creditLimit - selectedAccount.balance)
+                : null;
+            const displayCardNote = isCard
+              ? ccMeta?.cleanNote || parsedCardNote.accountType || 'Tanpa catatan tambahan'
+              : parsedCardNote.cleanNote || parsedCardNote.accountType || 'Tanpa catatan tambahan';
             return (
           <div
             className="relative overflow-hidden rounded-[22px] border border-white/20 p-5 sm:p-6 min-h-[184px] sm:min-h-[204px] flex flex-col justify-between shadow-[0_20px_50px_rgba(0,0,0,0.55)]"
@@ -433,7 +551,11 @@ export function FinanceView() {
             <div className="relative flex items-end justify-between gap-4 pt-6">
               <div className="min-w-0">
                 <p className="text-[11px] font-medium text-white/75">
-                  {selectedAccount.kind === 'kewajiban' ? 'Sisa Kewajiban' : 'Saldo Rekening'}
+                  {selectedAccount.kind === 'kewajiban'
+                    ? isCard
+                      ? 'Tagihan Saat Ini'
+                      : 'Sisa Kewajiban'
+                    : 'Saldo Rekening'}
                 </p>
                 <div className="flex items-center gap-2.5 mt-0.5">
                   <p className="text-xl sm:text-[28px] font-semibold tracking-tight text-white tabular-nums leading-none">
@@ -449,13 +571,25 @@ export function FinanceView() {
                   </button>
                 </div>
               </div>
+
+              {isCard && creditLimit && creditLimit > 0 && (
+                <div className="text-right shrink-0 drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)]">
+                  <p className="text-[10px] font-medium text-white/75">Sisa Limit</p>
+                  <p className="text-sm sm:text-base font-semibold text-white tabular-nums leading-tight mt-0.5">
+                    {fmt(availLimit ?? 0)}
+                  </p>
+                  <p className="text-[10px] text-white/65 tabular-nums">
+                    dari {fmt(creditLimit)}
+                  </p>
+                </div>
+              )}
             </div>
 
-                {/* Bottom row: note & Lihat Rekening action */}
-                <div className="relative flex items-center justify-between gap-3 pt-5 mt-4 border-t border-white/15">
-                  <p className="text-xs text-white/80 truncate">
-                    {parsedCardNote.cleanNote || parsedCardNote.accountType || 'Tanpa catatan tambahan'}
-                  </p>
+            {/* Bottom row: note & Lihat Rekening action */}
+            <div className="relative flex items-center justify-between gap-3 pt-5 mt-4 border-t border-white/15">
+              <p className="text-xs text-white/80 truncate">
+                {displayCardNote}
+              </p>
               <button
                 type="button"
                 onClick={() => setShowAccountInfo(true)}
@@ -468,6 +602,15 @@ export function FinanceView() {
           </div>
             );
           })()}
+
+          {isCreditCardAccount(selectedAccount) && (
+            <CreditCardInterestCard
+              account={selectedAccount}
+              bankKey={matchBankPreset(selectedAccount.institution, selectedAccount.name)?.key}
+              currency={profile.currency}
+              hideBalances={profile.hideBalances}
+            />
+          )}
 
           {/* Compact Masuk / Keluar Summary */}
           <div className="grid grid-cols-2 gap-3">
@@ -676,6 +819,10 @@ export function FinanceView() {
               {filtered.map((item) => {
                 const hasPresetLogo = Boolean(matchBankPreset(item.institution, item.name));
                 const Icon = KIND_ICON[item.kind];
+                const isCard = isCreditCardAccount(item);
+                const parsedItemNote = parseAccountTypeFromNote(item.note);
+                const ccItemMeta = isCard ? parseCreditCardMetaFromNote(parsedItemNote.cleanNote) : null;
+                const cleanListNote = ccItemMeta ? ccItemMeta.cleanNote : parsedItemNote.cleanNote;
                 return (
                   <div
                     key={item.id}
@@ -719,12 +866,13 @@ export function FinanceView() {
                           {item.name}
                         </h3>
                         <p className="text-xs text-[#8E8E93] truncate mt-0.5">
-                          {ACCOUNT_KIND_LABELS[item.kind]}
+                          {isCard ? 'Kartu Kredit' : ACCOUNT_KIND_LABELS[item.kind]}
                           {item.institution ? ` · ${item.institution}` : ''}
+                          {parsedItemNote.accountType ? ` · ${parsedItemNote.accountType}` : ''}
                         </p>
-                        {item.note && (
+                        {cleanListNote && (
                           <p className="text-xs text-[#A1A1A6] truncate mt-1">
-                            {item.note}
+                            {cleanListNote}
                           </p>
                         )}
                       </div>
@@ -744,28 +892,37 @@ export function FinanceView() {
         open={modalOpen}
         onClose={() => setModalOpen(false)}
         title={editing ? 'Edit Item Keuangan' : 'Tambah Item Keuangan'}
-        subtitle="Pilih jenis rekening atau tabungan."
+        subtitle="Pilih jenis rekening, tabungan, atau kartu kredit."
       >
         <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
           <div>
             <label className="block text-xs font-medium text-[#A1A1A6] mb-2">Jenis</label>
-            <div className="grid grid-cols-2 gap-2">
-              {(['rekening', 'tabungan'] as AccountKind[]).map((k) => (
+            <div className="grid grid-cols-3 gap-2">
+              {([
+                { key: 'rekening', label: ACCOUNT_KIND_LABELS.rekening },
+                { key: 'tabungan', label: ACCOUNT_KIND_LABELS.tabungan },
+                { key: 'kewajiban', label: 'Kartu Kredit' },
+              ] as { key: AccountKind; label: string }[]).map((opt) => (
                 <button
-                  key={k}
+                  key={opt.key}
                   type="button"
                   onClick={() => {
-                    setKind(k);
+                    setKind(opt.key);
                     setBankDropdownOpen(false);
                     setAccountTypeDropdownOpen(false);
+                    setCustomAccountTypeMode(false);
+                    setAccountType('');
+                    if (opt.key === 'kewajiban' && institution.toLowerCase() === 'tunai') {
+                      setInstitution('');
+                    }
                   }}
-                  className={`px-3 py-2 rounded-xl text-xs font-medium border transition-colors cursor-pointer whitespace-nowrap ${
-                    kind === k
+                  className={`px-2.5 py-2 rounded-xl text-xs font-medium border transition-colors cursor-pointer whitespace-nowrap ${
+                    kind === opt.key
                       ? 'accent-soft-bg accent-text accent-border'
                       : 'bg-[#2C2C2E] border-transparent text-[#A1A1A6] hover:text-[#F5F5F7]'
                   }`}
                 >
-                  {ACCOUNT_KIND_LABELS[k]}
+                  {opt.label}
                 </button>
               ))}
             </div>
@@ -774,7 +931,11 @@ export function FinanceView() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label htmlFor="acc-name" className="block text-xs font-medium text-[#A1A1A6] mb-1.5">
-                {kind === 'rekening' || kind === 'tabungan' ? 'Nama Pemilik Rekening' : 'Nama'}
+                {kind === 'kewajiban'
+                  ? 'Nama Pemilik Kartu'
+                  : kind === 'rekening' || kind === 'tabungan'
+                    ? 'Nama Pemilik Rekening'
+                    : 'Nama'}
               </label>
               <input
                 id="acc-name"
@@ -783,18 +944,24 @@ export function FinanceView() {
                 maxLength={FIELD_LIMITS.accountName}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder={kind === 'rekening' || kind === 'tabungan' ? 'Contoh: Budi Santoso' : 'Contoh: Kartu Kredit / Cicilan Motor'}
+                placeholder={
+                  kind === 'rekening' || kind === 'tabungan' || kind === 'kewajiban'
+                    ? 'Contoh: Budi Santoso'
+                    : 'Contoh: Kartu Kredit / Cicilan Motor'
+                }
                 className="apple-input w-full rounded-xl px-3.5 py-2.5 text-sm"
               />
             </div>
             <div>
               <label htmlFor="acc-inst" className="block text-xs font-medium text-[#A1A1A6] mb-1.5">
-                {kind === 'rekening' || kind === 'tabungan'
-                  ? 'Bank / E-Wallet / Tunai'
-                  : 'Institusi / Lokasi'}
+                {kind === 'kewajiban'
+                  ? 'Bank Penerbit'
+                  : kind === 'rekening' || kind === 'tabungan'
+                    ? 'Bank / E-Wallet / Tunai'
+                    : 'Institusi / Lokasi'}
               </label>
 
-              {kind === 'rekening' || kind === 'tabungan' ? (
+              {kind === 'rekening' || kind === 'tabungan' || kind === 'kewajiban' ? (
                 <div>
                   <button
                     id="acc-inst"
@@ -817,7 +984,9 @@ export function FinanceView() {
                         </span>
                       </span>
                     ) : (
-                      <span className="text-[#8E8E93] truncate">Pilih bank / tunai</span>
+                      <span className="text-[#8E8E93] truncate">
+                        {kind === 'kewajiban' ? 'Pilih bank penerbit' : 'Pilih bank / tunai'}
+                      </span>
                     )}
                     <IOS27ChevronDown
                       className={`w-4 h-4 text-[#8E8E93] shrink-0 transition-transform duration-150 ${
@@ -829,10 +998,13 @@ export function FinanceView() {
                   {bankDropdownOpen && (
                     <div
                       role="listbox"
-                      aria-label="Pilih bank, e-wallet, atau tunai"
+                      aria-label={kind === 'kewajiban' ? 'Pilih bank penerbit' : 'Pilih bank, e-wallet, atau tunai'}
                       className="mt-2 rounded-2xl bg-[#242426] border border-white/[0.12] shadow-xl shadow-black/50 max-h-[216px] overflow-y-auto divide-y divide-white/[0.06]"
                     >
-                      {BANK_DROPDOWN_PRESETS.map((bank) => {
+                      {(kind === 'kewajiban'
+                        ? CREDIT_CARD_ISSUER_PRESETS
+                        : BANK_DROPDOWN_PRESETS
+                      ).map((bank) => {
                         const selectedKey = matchBankPreset(institution, '')?.key;
                         const isSelected = selectedKey === bank.key;
                         return (
@@ -842,9 +1014,23 @@ export function FinanceView() {
                             role="option"
                             aria-selected={isSelected}
                             onClick={() => {
-                              const nextTypes = getAccountTypesForBank(bank.key);
+                              const nextTypes =
+                                kind === 'kewajiban'
+                                  ? CREDIT_CARD_TYPES
+                                  : getAccountTypesForBank(bank.key);
                               setInstitution(bank.institution);
                               setColor(bank.defaultColor);
+                              if (kind === 'kewajiban') {
+                                const rule = getCreditCardRule(bank.key);
+                                setCcInterestPct(String(rule.monthlyInterestPct));
+                                if (rule.adminMode === 'fixed') {
+                                  setCcAdminMode('fixed');
+                                  setCcAdminValue(String(rule.defaultAdminFixed));
+                                } else {
+                                  setCcAdminMode('percent');
+                                  setCcAdminValue(String(rule.defaultAdminPct));
+                                }
+                              }
                               if (accountType && !nextTypes.includes(accountType)) {
                                 setAccountType('');
                               }
@@ -888,18 +1074,19 @@ export function FinanceView() {
             </div>
           </div>
 
-          {(kind === 'rekening' || kind === 'tabungan') && (() => {
+          {(kind === 'rekening' || kind === 'tabungan' || kind === 'kewajiban') && (() => {
+            const isCard = kind === 'kewajiban';
             const selectedBank = matchBankPreset(institution, '');
-            const typeOptions = getAccountTypesForBank(selectedBank?.key);
+            const typeOptions = isCard ? CREDIT_CARD_TYPES : getAccountTypesForBank(selectedBank?.key);
             return (
               <div>
                 <div className="flex items-center justify-between gap-2 mb-1.5">
                   <label htmlFor="acc-type" className="block text-xs font-medium text-[#A1A1A6]">
-                    Jenis Rekening
+                    {isCard ? 'Jenis Kartu Kredit' : 'Jenis Rekening'}
                   </label>
                   {selectedBank && (
                     <span className="text-[11px] text-[#8E8E93] truncate">
-                      Produk {selectedBank.label}
+                      {isCard ? selectedBank.label : `Produk ${selectedBank.label}`}
                     </span>
                   )}
                 </div>
@@ -912,7 +1099,7 @@ export function FinanceView() {
                       maxLength={50}
                       value={accountType}
                       onChange={(e) => setAccountType(e.target.value)}
-                      placeholder="Tulis jenis rekening..."
+                      placeholder={isCard ? 'Contoh: Kartu Kredit Platinum' : 'Tulis jenis rekening...'}
                       className="apple-input w-full rounded-xl px-3.5 py-2.5 text-sm"
                     />
                     <button
@@ -942,9 +1129,11 @@ export function FinanceView() {
                         }`}
                       >
                         {accountType ||
-                          (selectedBank
-                            ? `Pilih jenis rekening ${selectedBank.label}`
-                            : 'Pilih jenis rekening')}
+                          (isCard
+                            ? 'Pilih jenis kartu kredit'
+                            : selectedBank
+                              ? `Pilih jenis rekening ${selectedBank.label}`
+                              : 'Pilih jenis rekening')}
                       </span>
                       <IOS27ChevronDown
                         className={`w-4 h-4 text-[#8E8E93] shrink-0 transition-transform duration-150 ${
@@ -956,7 +1145,7 @@ export function FinanceView() {
                     {accountTypeDropdownOpen && (
                       <div
                         role="listbox"
-                        aria-label="Pilih jenis rekening"
+                        aria-label={isCard ? 'Pilih jenis kartu kredit' : 'Pilih jenis rekening'}
                         className="mt-2 rounded-2xl bg-[#242426] border border-white/[0.12] shadow-xl shadow-black/50 max-h-[200px] overflow-y-auto divide-y divide-white/[0.06] ios-animate-in"
                       >
                         {typeOptions.map((option) => {
@@ -1003,37 +1192,192 @@ export function FinanceView() {
             );
           })()}
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label htmlFor="acc-num" className="block text-xs font-medium text-[#A1A1A6] mb-1.5">
-                Nomor Rekening (opsional)
-              </label>
-              <input
-                id="acc-num"
-                type="text"
-                inputMode="numeric"
-                maxLength={FIELD_LIMITS.accountNumber}
-                value={accountNumber}
-                onChange={(e) => setAccountNumber(e.target.value.replace(/[^0-9\s-]/g, ''))}
-                placeholder="Contoh: 1234 5678 9012"
-                className="apple-input w-full rounded-xl px-3.5 py-2.5 text-sm font-mono-num"
-              />
+          {kind === 'kewajiban' ? (
+            <>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label htmlFor="cc-limit" className="block text-xs font-medium text-[#A1A1A6] mb-1.5">
+                    Limit Kartu (IDR)
+                  </label>
+                  <CurrencyInput
+                    id="cc-limit"
+                    min={0}
+                    value={ccLimit}
+                    onValueChange={setCcLimit}
+                    placeholder="Contoh: Rp 10.000.000"
+                    className="apple-input w-full rounded-xl px-3.5 py-2.5 text-sm tabular-nums"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="acc-bal" className="block text-xs font-medium text-[#A1A1A6] mb-1.5">
+                    Tagihan Saat Ini (IDR)
+                  </label>
+                  <CurrencyInput
+                    id="acc-bal"
+                    min={0}
+                    required
+                    value={balance}
+                    onValueChange={setBalance}
+                    placeholder="Rp. 0"
+                    className="apple-input w-full rounded-xl px-3.5 py-2.5 text-sm tabular-nums"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label htmlFor="acc-num" className="block text-xs font-medium text-[#A1A1A6] mb-1.5">
+                  4 Digit Terakhir / No. Kartu (opsional)
+                </label>
+                <input
+                  id="acc-num"
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={FIELD_LIMITS.accountNumber}
+                  value={accountNumber}
+                  onChange={(e) => setAccountNumber(e.target.value.replace(/[^0-9\s-]/g, ''))}
+                  placeholder="Contoh: 4321"
+                  className="apple-input w-full rounded-xl px-3.5 py-2.5 text-sm font-mono-num"
+                />
+              </div>
+            </>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label htmlFor="acc-num" className="block text-xs font-medium text-[#A1A1A6] mb-1.5">
+                  Nomor Rekening (opsional)
+                </label>
+                <input
+                  id="acc-num"
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={FIELD_LIMITS.accountNumber}
+                  value={accountNumber}
+                  onChange={(e) => setAccountNumber(e.target.value.replace(/[^0-9\s-]/g, ''))}
+                  placeholder="Contoh: 1234 5678 9012"
+                  className="apple-input w-full rounded-xl px-3.5 py-2.5 text-sm font-mono-num"
+                />
+              </div>
+              <div>
+                <label htmlFor="acc-bal" className="block text-xs font-medium text-[#A1A1A6] mb-1.5">
+                  Saldo / Nilai Saat Ini (IDR)
+                </label>
+                <CurrencyInput
+                  id="acc-bal"
+                  min={0}
+                  required
+                  value={balance}
+                  onValueChange={setBalance}
+                  placeholder="Rp. 0"
+                  className="apple-input w-full rounded-xl px-3.5 py-2.5 text-sm tabular-nums"
+                />
+              </div>
             </div>
-            <div>
-              <label htmlFor="acc-bal" className="block text-xs font-medium text-[#A1A1A6] mb-1.5">
-                Saldo / Nilai Saat Ini (IDR)
-              </label>
-              <CurrencyInput
-                id="acc-bal"
-                min={0}
-                required
-                value={balance}
-                onValueChange={setBalance}
-                placeholder="Rp. 0,00"
-                className="apple-input w-full rounded-xl px-3.5 py-2.5 text-sm tabular-nums"
-              />
-            </div>
-          </div>
+          )}
+
+          {kind === 'kewajiban' && (() => {
+            const selectedBankKey = matchBankPreset(institution, '')?.key;
+            const rule = getCreditCardRule(selectedBankKey);
+            const previewCalc = computeCreditCardBilling({
+              principal: Number(balance.replace(/[^\d.]/g, '')) || 0,
+              interestPct: Number(ccInterestPct) || 0,
+              adminMode: ccAdminMode,
+              adminValue: Number(ccAdminValue) || 0,
+              paidFull: false,
+              minPaymentPct: rule.minPaymentPct,
+              lateFeePct: rule.lateFeePct,
+              lateFeeCap: rule.lateFeeCap,
+            });
+            return (
+              <div className="rounded-2xl bg-[#242426] p-3.5 space-y-3 border border-white/[0.06]">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <p className="text-xs font-semibold text-[#F5F5F7]">
+                      Sistem Bunga &amp; Admin ({rule.issuerLabel})
+                    </p>
+                    <p className="text-[11px] text-[#8E8E93] leading-relaxed mt-0.5">
+                      {rule.ruleSummary}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label htmlFor="cc-int" className="block text-[11px] font-medium text-[#A1A1A6] mb-1">
+                      Bunga / Bulan (%)
+                    </label>
+                    <input
+                      id="cc-int"
+                      type="number"
+                      min={0}
+                      max={100}
+                      step="0.01"
+                      value={ccInterestPct}
+                      onChange={(e) => setCcInterestPct(e.target.value)}
+                      className="apple-input w-full h-[38px] rounded-xl px-3 text-sm tabular-nums"
+                    />
+                  </div>
+                  <div>
+                    <div className="flex items-center justify-between gap-1 mb-1">
+                      <label htmlFor="cc-adm" className="text-[11px] font-medium text-[#A1A1A6]">
+                        Biaya Admin
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCcAdminMode((prev) => (prev === 'percent' ? 'fixed' : 'percent'));
+                          setCcAdminValue('0');
+                        }}
+                        className="text-[10px] font-semibold text-[#0088FF] hover:opacity-80 cursor-pointer"
+                      >
+                        {ccAdminMode === 'percent' ? 'Ubah ke Rp' : 'Ubah ke %'}
+                      </button>
+                    </div>
+                    {ccAdminMode === 'fixed' ? (
+                      <CurrencyInput
+                        id="cc-adm"
+                        min={0}
+                        value={ccAdminValue}
+                        onValueChange={setCcAdminValue}
+                        placeholder="Rp. 0"
+                        className="apple-input w-full h-[38px] rounded-xl px-3 text-sm tabular-nums"
+                      />
+                    ) : (
+                      <input
+                        id="cc-adm"
+                        type="number"
+                        min={0}
+                        max={100}
+                        step="0.01"
+                        value={ccAdminValue}
+                        onChange={(e) => setCcAdminValue(e.target.value)}
+                        placeholder="0"
+                        className="apple-input w-full h-[38px] rounded-xl px-3 text-sm tabular-nums"
+                      />
+                    )}
+                  </div>
+                </div>
+
+                {previewCalc.principal > 0 && (
+                  <div className="rounded-xl bg-black/25 px-3 py-2 space-y-1 text-[11px]">
+                    <div className="flex justify-between gap-2">
+                      <span className="text-[#8E8E93]">Bunga ({previewCalc.interestPct}%)</span>
+                      <span className="tabular-nums text-[#F5F5F7]">{fmt(previewCalc.interestAmount)}</span>
+                    </div>
+                    <div className="flex justify-between gap-2">
+                      <span className="text-[#8E8E93]">
+                        Admin ({ccAdminMode === 'fixed' ? 'tetap' : `${previewCalc.adminValue}%`})
+                      </span>
+                      <span className="tabular-nums text-[#F5F5F7]">{fmt(previewCalc.adminAmount)}</span>
+                    </div>
+                    <div className="flex justify-between gap-2 pt-1 border-t border-white/[0.08]">
+                      <span className="font-semibold text-[#F5F5F7]">Est. Total Jika Tidak Lunas</span>
+                      <span className="font-semibold tabular-nums text-[#FF453A]">{fmt(previewCalc.totalBill)}</span>
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
 
           <div>
             <label htmlFor="acc-note" className="block text-xs font-medium text-[#A1A1A6] mb-1.5">

@@ -42,8 +42,8 @@ export function formatCurrency(
 
   if (currency === 'IDR') {
     return `${sign}Rp. ${abs.toLocaleString('id-ID', {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 0,
     })}`;
   }
 
@@ -55,7 +55,7 @@ export function formatCurrency(
 
 /**
  * Extracts a clean numeric string (integer or decimal using '.') from a raw
- * or formatted Indonesian currency string such as "Rp. 5.000,00" -> "5000".
+ * or formatted Indonesian currency string such as "Rp. 5.000" -> "5000".
  */
 export function parseCurrencyInput(raw: string): string {
   const trimmed = String(raw ?? '').trim();
@@ -89,15 +89,15 @@ export function parseCurrencyInput(raw: string): string {
 
 /**
  * Formats a numeric string or number as Indonesian currency display for inputs:
- * 5000 -> "Rp. 5.000,00", "" -> "".
+ * 5000 -> "Rp. 5.000", "" -> "".
  */
 export function formatCurrencyInput(value: string | number): string {
   if (value === '' || value === null || value === undefined) return '';
   if (typeof value === 'number') {
     if (!Number.isFinite(value)) return '';
     return `Rp. ${Math.max(0, value).toLocaleString('id-ID', {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 0,
     })}`;
   }
   const parsed = parseCurrencyInput(value);
@@ -105,8 +105,8 @@ export function formatCurrencyInput(value: string | number): string {
   const num = Number(parsed);
   if (!Number.isFinite(num)) return '';
   return `Rp. ${Math.max(0, num).toLocaleString('id-ID', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
   })}`;
 }
 

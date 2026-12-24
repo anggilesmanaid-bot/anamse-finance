@@ -25,8 +25,8 @@ function extractIntDigits(text: string): string {
 }
 
 /**
- * Finds the caret index in a formatted "Rp. 5.000,00" string right after the
- * given count of integer digits (never moving past the comma).
+ * Finds the caret index in a formatted "Rp. 5.000" string right after the
+ * given count of integer digits.
  */
 function caretIndexAfterDigits(formatted: string, digitCount: number): number {
   const commaIdx = formatted.indexOf(',');
@@ -46,7 +46,7 @@ function caretIndexAfterDigits(formatted: string, digitCount: number): number {
 export function CurrencyInput({
   value,
   onValueChange,
-  placeholder = 'Rp. 0,00',
+  placeholder = 'Rp. 0',
   min,
   required,
   ...rest

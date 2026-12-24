@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { type PointerEvent as ReactPointerEvent, useMemo, useRef, useState } from 'react';
 import {
   Area,
   AreaChart,
@@ -9,10 +9,14 @@ import {
   YAxis,
 } from 'recharts';
 import {
+  IOS27ArrowDownLeft,
   IOS27ArrowDownRight,
   IOS27ArrowUpRight,
+  IOS27ChevronRight,
+  IOS27CreditCard,
   IOS27Eye,
   IOS27EyeOff,
+  IOS27Landmark,
 } from '../ui/IOS27Icon';
 import { useFinance } from '../../context/FinanceContext';
 import { currentMonthISO, formatCurrency, formatDateID, formatMonthLong, formatShortAxis } from '../../lib/format';
@@ -20,6 +24,8 @@ import { ACCENT_OPTIONS, type ProfileSubView, type QuickMenuKey } from '../../ty
 import { OneUICategoryBadge } from '../ui/CategoryIcon';
 import { AppleOSAppIcon, type AppleOSIconName } from '../ui/AppleOSIcon';
 import { getBankCardBackground } from '../ui/BankLogo';
+import { isCreditCardAccount, parseAccountTypeFromNote } from '../../data/bankAccountTypes';
+import { parseCreditCardMetaFromNote } from '../../data/creditCardRules';
 
 const QUICK_MENUS: {
   key: string;
@@ -35,10 +41,22 @@ const QUICK_MENUS: {
   { key: 'anggaran', icon: 'anggaran', label: 'Anggaran', desc: 'Batas bulan', quickMenu: 'anggaran' },
 ];
 
+const HERO_SLIDE_LABELS = [
+  'Aset Bersih',
+  'Rekening',
+  'Limit KK',
+  'Utang',
+  'Piutang',
+] as const;
+
 export function HomeView() {
   const {
     profile,
-    isGuestMode,
+    accounts,
+    debts,
+    totalRekening,
+    totalTabungan,
+    totalPiutang,
     totalKewajiban,
     totalAset,
     netWorth,
@@ -49,9 +67,9 @@ export function HomeView() {
     transactions,
     categories,
     setActiveTab,
+    setFinanceFilterKind,
     openQuickMenu,
     openProfileSubView,
-    signInGoogle,
     updatePreferences,
   } = useFinance();
 
@@ -61,6 +79,15 @@ export function HomeView() {
 
   const [range, setRange] = useState<3 | 6 | 12>(6);
   const [chartMode, setChartMode] = useState<'arus_kas' | 'aset_bersih'>('arus_kas');
+  const [activeSlide, setActiveSlide] = useState(0);
+  const [isMouseDragging, setIsMouseDragging] = useState(false);
+  const carouselRef = useRef<HTMLDivElement | null>(null);
+  const mouseDragRef = useRef<{
+    active: boolean;
+    startX: number;
+    startScrollLeft: number;
+  }>({ active: false, startX: 0, startScrollLeft: 0 });
+
   const accentHex = ACCENT_OPTIONS.find((a) => a.key === profile.accentColor)?.hex || '#DD1922';
   const isRedHeroBackground = profile.accentColor === 'red' || profile.accentColor === 'rose';
 
@@ -78,6 +105,138 @@ export function HomeView() {
       ? Math.round((totalAset / (totalAset + totalKewajiban)) * 100)
       : 100;
 
+  const heroMetrics = useMemo(() => {
+    const rekeningAccounts = accounts.filter((a) => a.kind === 'rekening');
+    const tabunganAccounts = accounts.filter((a) => a.kind === 'tabungan');
+    const totalRekTab = totalRekening + totalTabungan;
+    const rekeningSharePct =
+      totalRekTab > 0 ? Math.round((totalRekening / totalRekTab) * 100) : 100;
+
+    const creditCards = accounts.filter((a) => isCreditCardAccount(a));
+    let totalCcLimit = 0;
+    let totalCcUsed = 0;
+    let totalCcRemaining = 0;
+    for (const card of creditCards) {
+      const parsed = parseAccountTypeFromNote(card.note);
+      const ccMeta = parseCreditCardMetaFromNote(parsed.cleanNote);
+      const limit = ccMeta.creditLimit ?? 0;
+      const used = Math.max(0, Number(card.balance) || 0);
+      totalCcLimit += limit;
+      totalCcUsed += used;
+      if (limit > 0) {
+        totalCcRemaining += Math.max(0, limit - used);
+      }
+    }
+    const ccUsagePct =
+      totalCcLimit > 0 ? Math.min(100, Math.round((totalCcUsed / totalCcLimit) * 100)) : 0;
+
+    const utangAccounts = accounts.filter(
+      (a) => a.kind === 'kewajiban' && a.debtKind !== 'piutang'
+    );
+    const utangDebts = debts.filter((d) => d.kind === 'hutang');
+    const totalUtangPaid =
+      utangAccounts.reduce((s, a) => s + Math.max(0, Number(a.paidAmount) || 0), 0) +
+      utangDebts.reduce((s, d) => s + Math.max(0, Number(d.paidAmount) || 0), 0);
+    const totalUtangRemaining = totalKewajiban;
+    const totalUtangNonCc = Math.max(0, totalUtangRemaining - totalCcUsed);
+    const totalUtangGross = totalUtangRemaining + totalUtangPaid;
+    const utangPaidPct =
+      totalUtangGross > 0
+        ? Math.min(100, Math.round((totalUtangPaid / totalUtangGross) * 100))
+        : 0;
+    const utangActiveCount =
+      utangAccounts.filter((a) => a.balance > 0).length +
+      utangDebts.filter((d) => d.status === 'aktif').length;
+
+    const piutangAccounts = accounts.filter(
+      (a) => a.kind === 'kewajiban' && a.debtKind === 'piutang'
+    );
+    const piutangDebts = debts.filter((d) => d.kind === 'piutang');
+    const totalPiutangPaid =
+      piutangAccounts.reduce((s, a) => s + Math.max(0, Number(a.paidAmount) || 0), 0) +
+      piutangDebts.reduce((s, d) => s + Math.max(0, Number(d.paidAmount) || 0), 0);
+    const totalPiutangGross = totalPiutang + totalPiutangPaid;
+    const piutangCollectedPct =
+      totalPiutangGross > 0
+        ? Math.min(100, Math.round((totalPiutangPaid / totalPiutangGross) * 100))
+        : 0;
+    const piutangActiveCount =
+      piutangAccounts.filter((a) => a.balance > 0).length +
+      piutangDebts.filter((d) => d.status === 'aktif').length;
+
+    return {
+      rekeningCount: rekeningAccounts.length + tabunganAccounts.length,
+      totalRekTab,
+      rekeningSharePct,
+      ccCount: creditCards.length,
+      totalCcLimit,
+      totalCcUsed,
+      totalCcRemaining,
+      ccUsagePct,
+      totalUtangRemaining,
+      totalUtangNonCc,
+      totalUtangPaid,
+      utangPaidPct,
+      utangActiveCount,
+      totalPiutangPaid,
+      piutangCollectedPct,
+      piutangActiveCount,
+    };
+  }, [accounts, debts, totalRekening, totalTabungan, totalKewajiban, totalPiutang]);
+
+  const scrollToSlide = (index: number) => {
+    const el = carouselRef.current;
+    const clamped = Math.max(0, Math.min(HERO_SLIDE_LABELS.length - 1, index));
+    setActiveSlide(clamped);
+    if (!el) return;
+    el.scrollTo({ left: clamped * el.clientWidth, behavior: 'smooth' });
+  };
+
+  const handleCarouselScroll = () => {
+    const el = carouselRef.current;
+    if (!el || el.clientWidth === 0) return;
+    const idx = Math.round(el.scrollLeft / el.clientWidth);
+    if (idx !== activeSlide && idx >= 0 && idx < HERO_SLIDE_LABELS.length) {
+      setActiveSlide(idx);
+    }
+  };
+
+  const handleCarouselPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (e.pointerType !== 'mouse') return;
+    if ((e.target as HTMLElement).closest('button, a')) return;
+    const el = carouselRef.current;
+    if (!el) return;
+    setIsMouseDragging(true);
+    mouseDragRef.current = {
+      active: true,
+      startX: e.clientX,
+      startScrollLeft: el.scrollLeft,
+    };
+  };
+
+  const handleCarouselPointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const drag = mouseDragRef.current;
+    const el = carouselRef.current;
+    if (!drag.active || !el) return;
+    const dx = e.clientX - drag.startX;
+    el.scrollLeft = drag.startScrollLeft - dx;
+  };
+
+  const handleCarouselPointerUp = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const drag = mouseDragRef.current;
+    const el = carouselRef.current;
+    if (!drag.active || !el) return;
+    mouseDragRef.current.active = false;
+    setIsMouseDragging(false);
+    const dx = e.clientX - drag.startX;
+    if (Math.abs(dx) > 40) {
+      const target = dx < 0 ? activeSlide + 1 : activeSlide - 1;
+      scrollToSlide(target);
+    } else {
+      scrollToSlide(Math.round(el.scrollLeft / Math.max(1, el.clientWidth)));
+    }
+  };
+
   const savingRatePct =
     monthlyIncome > 0 ? Math.round(((monthlyIncome - monthlyExpense) / monthlyIncome) * 100) : 0;
 
@@ -89,101 +248,547 @@ export function HomeView() {
     return map;
   }, [categories]);
 
+  const EyeToggleBtn = (
+    <button
+      type="button"
+      onClick={toggleHideBalances}
+      aria-label={profile.hideBalances ? 'Tampilkan saldo' : 'Sembunyikan saldo'}
+      title={profile.hideBalances ? 'Tampilkan saldo' : 'Sembunyikan saldo'}
+      className="p-1 text-white/85 hover:text-white flex items-center justify-center transition-opacity hover:opacity-80 cursor-pointer shrink-0"
+    >
+      {profile.hideBalances ? (
+        <IOS27EyeOff className="w-[17px] h-[17px]" />
+      ) : (
+        <IOS27Eye className="w-[17px] h-[17px]" />
+      )}
+    </button>
+  );
+
   return (
     <div className="space-y-6 lg:space-y-7">
-      {/* 1. Hero Net Worth Card (Bank / Rekening Card Style) */}
-      <section
-        className="relative overflow-hidden rounded-[22px] border border-white/20 px-4 py-5 sm:px-6 sm:py-6 flex flex-col justify-between shadow-[0_16px_40px_rgba(0,0,0,0.42)]"
-        style={{
-          background: getBankCardBackground('', 'Arta', accentHex),
-        }}
-      >
-        {/* Soft specular sheen matching Rekening card */}
+      {/* 1. Swipeable Hero Summary Cards */}
+      <section aria-label="Kartu kalkulasi keuangan" className="space-y-2.5">
         <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -top-20 -right-16 w-56 h-56 rounded-full bg-white/20 blur-3xl"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-black/45 via-transparent to-white/10"
-        />
+          ref={carouselRef}
+          onScroll={handleCarouselScroll}
+          onPointerDown={handleCarouselPointerDown}
+          onPointerMove={handleCarouselPointerMove}
+          onPointerUp={handleCarouselPointerUp}
+          onPointerCancel={handleCarouselPointerUp}
+          className={`flex overflow-x-auto no-scrollbar rounded-[22px] shadow-[0_16px_40px_rgba(0,0,0,0.42)] select-none md:cursor-grab md:active:cursor-grabbing ${
+            isMouseDragging ? 'snap-none' : 'snap-x snap-mandatory'
+          }`}
+        >
+          {/* Slide 1: Aset Bersih */}
+          <div
+            className="w-full shrink-0 snap-center snap-always relative overflow-hidden rounded-[22px] border border-white/20 px-4 py-5 sm:px-6 sm:py-6 min-h-[178px] sm:min-h-[196px] flex flex-col justify-between"
+            style={{
+              background: getBankCardBackground('', 'Arta', accentHex),
+            }}
+          >
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -top-20 -right-16 w-56 h-56 rounded-full bg-white/20 blur-3xl"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-black/45 via-transparent to-white/10"
+            />
 
-        {/* Top row: period label, Aset Bersih title, and white logo mark */}
-        <div className="relative flex items-center justify-between gap-4">
-          <div className="flex items-baseline gap-2 min-w-0">
-            <h2 className="text-base sm:text-lg font-semibold tracking-tight text-white truncate">
-              Aset Bersih
-            </h2>
-            <span aria-hidden="true" className="text-white/45 text-xs">·</span>
-            <p className="text-[11px] font-medium uppercase tracking-[0.1em] text-white/75 truncate">
-              {formatMonthLong(currentMonthISO())}
-            </p>
+            <div className="relative flex items-center justify-between gap-4">
+              <div className="flex items-baseline gap-2 min-w-0">
+                <h2 className="text-base sm:text-lg font-semibold tracking-tight text-white truncate">
+                  Aset Bersih
+                </h2>
+                <span aria-hidden="true" className="text-white/45 text-xs">·</span>
+                <p className="text-[11px] font-medium uppercase tracking-[0.1em] text-white/75 truncate">
+                  {formatMonthLong(currentMonthISO())}
+                </p>
+              </div>
+
+              <span className="h-8 sm:h-9 flex items-center justify-center shrink-0">
+                <img
+                  src={
+                    isRedHeroBackground
+                      ? '/assets/aistudio/Salinan_dari_COMING_3_e5a2ec92.PNG'
+                      : '/assets/aistudio/logo_anamsel_transparent.png'
+                  }
+                  alt="Logo ANAMSEL Finance"
+                  className="h-7 sm:h-8 w-auto object-contain select-none pointer-events-none drop-shadow-[0_2px_6px_rgba(0,0,0,0.28)]"
+                />
+              </span>
+            </div>
+
+            <div className="relative flex flex-col lg:flex-row lg:items-end justify-between gap-3 pt-2.5">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <div className="text-[24px] sm:text-[30px] font-semibold tracking-tight leading-none text-white tabular-nums break-words">
+                    {fmt(netWorth)}
+                  </div>
+                  {EyeToggleBtn}
+                </div>
+              </div>
+
+              <div className="w-full lg:w-[270px] shrink-0 space-y-1">
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className="text-white/75">Rasio Kekayaan</span>
+                  <span className="text-white font-semibold tabular-nums">{assetSharePct}% Aset</span>
+                </div>
+                <div className="h-1.5 rounded-full bg-white/15 overflow-hidden flex">
+                  <div
+                    className="h-full transition-all duration-300"
+                    style={{ width: `${assetSharePct}%`, backgroundColor: '#30D158' }}
+                  />
+                  <div
+                    className="h-full transition-all duration-300"
+                    style={{ width: `${100 - assetSharePct}%`, backgroundColor: '#FF453A' }}
+                  />
+                </div>
+                <div className="flex items-center justify-between text-[10px] text-white/65">
+                  <span>Aset + Piutang</span>
+                  <span>Hutang & Kewajiban</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="relative flex items-center justify-between gap-3 pt-2.5 mt-2.5 border-t border-white/15">
+              <p className="text-[11px] sm:text-xs text-white/80 truncate">
+                Total aset{' '}
+                <span className="text-white font-semibold tabular-nums">{fmt(totalAset)}</span>
+                <span aria-hidden="true" className="mx-1.5 text-white/55">−</span>
+                kewajiban{' '}
+                <span className="text-[#FFD1CE] font-semibold tabular-nums">{fmt(totalKewajiban)}</span>
+              </p>
+            </div>
           </div>
 
-          <span className="h-8 sm:h-9 flex items-center justify-center shrink-0">
-            <img
-              src={
-                isRedHeroBackground
-                  ? '/assets/aistudio/Salinan_dari_COMING_3_e5a2ec92.PNG'
-                  : '/assets/aistudio/logo_anamsel_transparent.png'
-              }
-              alt="Logo ANAMSEL Finance"
-              className="h-7 sm:h-8 w-auto object-contain select-none pointer-events-none drop-shadow-[0_2px_6px_rgba(0,0,0,0.28)]"
+          {/* Slide 2: Kalkulasi Rekening */}
+          <div
+            className="w-full shrink-0 snap-center snap-always relative overflow-hidden rounded-[22px] border border-white/20 px-4 py-5 sm:px-6 sm:py-6 min-h-[178px] sm:min-h-[196px] flex flex-col justify-between"
+            style={{
+              background: 'linear-gradient(135deg, #0D47A1 0%, #0A66C2 48%, #071E3D 100%)',
+            }}
+          >
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -top-20 -right-16 w-56 h-56 rounded-full bg-white/18 blur-3xl"
             />
-          </span>
-        </div>
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-black/45 via-transparent to-white/10"
+            />
 
-        {/* Balance + Ratio Row */}
-        <div className="relative flex flex-col lg:flex-row lg:items-end justify-between gap-3 pt-2.5">
-          <div className="min-w-0">
-            <div className="flex items-center gap-2 flex-wrap">
-              <div className="text-[24px] sm:text-[30px] font-semibold tracking-tight leading-none text-white tabular-nums break-words">
-                {fmt(netWorth)}
+            <div className="relative flex items-center justify-between gap-4">
+              <div className="flex items-baseline gap-2 min-w-0">
+                <h2 className="text-base sm:text-lg font-semibold tracking-tight text-white truncate">
+                  Kalkulasi Rekening
+                </h2>
+                <span aria-hidden="true" className="text-white/45 text-xs">·</span>
+                <p className="text-[11px] font-medium uppercase tracking-[0.1em] text-white/75 truncate tabular-nums">
+                  {heroMetrics.rekeningCount} Akun
+                </p>
               </div>
+
+              <span className="w-8 h-8 sm:w-9 sm:h-9 rounded-[22.5%] bg-white/15 flex items-center justify-center text-white shrink-0">
+                <IOS27Landmark className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />
+              </span>
+            </div>
+
+            <div className="relative flex flex-col lg:flex-row lg:items-end justify-between gap-3 pt-2.5">
+              <div className="min-w-0">
+                <p className="text-[11px] font-medium text-white/75">Total Dana Cair &amp; Tabungan</p>
+                <div className="flex items-center gap-2 flex-wrap mt-0.5">
+                  <div className="text-[24px] sm:text-[30px] font-semibold tracking-tight leading-none text-white tabular-nums break-words">
+                    {fmt(heroMetrics.totalRekTab)}
+                  </div>
+                  {EyeToggleBtn}
+                </div>
+              </div>
+
+              <div className="w-full lg:w-[270px] shrink-0 space-y-1">
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className="text-white/75">Komposisi Dana</span>
+                  <span className="text-white font-semibold tabular-nums">
+                    {heroMetrics.rekeningSharePct}% Rekening
+                  </span>
+                </div>
+                <div className="h-1.5 rounded-full bg-white/15 overflow-hidden flex">
+                  <div
+                    className="h-full transition-all duration-300"
+                    style={{ width: `${heroMetrics.rekeningSharePct}%`, backgroundColor: '#30D158' }}
+                  />
+                  <div
+                    className="h-full transition-all duration-300"
+                    style={{
+                      width: `${100 - heroMetrics.rekeningSharePct}%`,
+                      backgroundColor: '#64D2FF',
+                    }}
+                  />
+                </div>
+                <div className="flex items-center justify-between text-[10px] text-white/65">
+                  <span>Rekening &amp; Tunai</span>
+                  <span>Tabungan</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="relative flex items-center justify-between gap-3 pt-2.5 mt-2.5 border-t border-white/15">
+              <p className="text-[11px] sm:text-xs text-white/80 truncate">
+                Rekening{' '}
+                <span className="text-white font-semibold tabular-nums">{fmt(totalRekening)}</span>
+                <span aria-hidden="true" className="mx-1.5 text-white/55">·</span>
+                Tabungan{' '}
+                <span className="text-[#BCEBFF] font-semibold tabular-nums">{fmt(totalTabungan)}</span>
+              </p>
               <button
                 type="button"
-                onClick={toggleHideBalances}
-                aria-label={profile.hideBalances ? 'Tampilkan saldo' : 'Sembunyikan saldo'}
-                title={profile.hideBalances ? 'Tampilkan saldo' : 'Sembunyikan saldo'}
-                className="p-1 text-white/85 hover:text-white flex items-center justify-center transition-opacity hover:opacity-80 cursor-pointer shrink-0"
+                onClick={() => {
+                  setFinanceFilterKind('rekening');
+                  setActiveTab('keuangan');
+                }}
+                className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-white/90 hover:text-white whitespace-nowrap shrink-0 cursor-pointer"
               >
-                {profile.hideBalances ? <IOS27EyeOff className="w-[17px] h-[17px]" /> : <IOS27Eye className="w-[17px] h-[17px]" />}
+                <span>Detail</span>
+                <IOS27ChevronRight className="w-3.5 h-3.5" />
               </button>
             </div>
           </div>
 
-          {/* Asset vs Liability Ratio Bar */}
-          <div className="w-full lg:w-[270px] shrink-0 space-y-1">
-            <div className="flex items-center justify-between text-[11px]">
-              <span className="text-white/75">Rasio Kekayaan</span>
-              <span className="text-white font-semibold tabular-nums">{assetSharePct}% Aset</span>
+          {/* Slide 3: Kalkulasi Limit Kartu Kredit */}
+          <div
+            className="w-full shrink-0 snap-center snap-always relative overflow-hidden rounded-[22px] border border-white/20 px-4 py-5 sm:px-6 sm:py-6 min-h-[178px] sm:min-h-[196px] flex flex-col justify-between"
+            style={{
+              background: 'linear-gradient(135deg, #3A3A40 0%, #1F2024 54%, #0B0B0E 100%)',
+            }}
+          >
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -top-20 -right-16 w-56 h-56 rounded-full bg-white/16 blur-3xl"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-black/45 via-transparent to-white/10"
+            />
+
+            <div className="relative flex items-center justify-between gap-4">
+              <div className="flex items-baseline gap-2 min-w-0">
+                <h2 className="text-base sm:text-lg font-semibold tracking-tight text-white truncate">
+                  Limit Kartu Kredit
+                </h2>
+                <span aria-hidden="true" className="text-white/45 text-xs">·</span>
+                <p className="text-[11px] font-medium uppercase tracking-[0.1em] text-white/75 truncate tabular-nums">
+                  {heroMetrics.ccCount} Kartu
+                </p>
+              </div>
+
+              <span className="w-8 h-8 sm:w-9 sm:h-9 rounded-[22.5%] bg-white/15 flex items-center justify-center text-white shrink-0">
+                <IOS27CreditCard className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />
+              </span>
             </div>
-            <div className="h-1.5 rounded-full bg-white/15 overflow-hidden flex">
-              <div
-                className="h-full transition-all duration-300"
-                style={{ width: `${assetSharePct}%`, backgroundColor: '#30D158' }}
-              />
-              <div
-                className="h-full transition-all duration-300"
-                style={{ width: `${100 - assetSharePct}%`, backgroundColor: '#FF453A' }}
-              />
+
+            <div className="relative flex flex-col lg:flex-row lg:items-end justify-between gap-3 pt-2.5">
+              <div className="min-w-0">
+                <p className="text-[11px] font-medium text-white/75">
+                  {heroMetrics.totalCcLimit > 0
+                    ? 'Sisa Limit Tersedia'
+                    : 'Total Tagihan Kartu Kredit'}
+                </p>
+                <div className="flex items-center gap-2 flex-wrap mt-0.5">
+                  <div className="text-[24px] sm:text-[30px] font-semibold tracking-tight leading-none text-white tabular-nums break-words">
+                    {fmt(
+                      heroMetrics.totalCcLimit > 0
+                        ? heroMetrics.totalCcRemaining
+                        : heroMetrics.totalCcUsed
+                    )}
+                  </div>
+                  {EyeToggleBtn}
+                </div>
+              </div>
+
+              <div className="w-full lg:w-[270px] shrink-0 space-y-1">
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className="text-white/75">Pemakaian Limit</span>
+                  <span className="text-white font-semibold tabular-nums">
+                    {heroMetrics.ccUsagePct}% Terpakai
+                  </span>
+                </div>
+                <div className="h-1.5 rounded-full bg-white/15 overflow-hidden flex">
+                  <div
+                    className="h-full transition-all duration-300"
+                    style={{
+                      width: `${heroMetrics.ccUsagePct}%`,
+                      backgroundColor: heroMetrics.ccUsagePct >= 80 ? '#FF453A' : '#FF9F0A',
+                    }}
+                  />
+                  <div
+                    className="h-full transition-all duration-300"
+                    style={{
+                      width: `${100 - heroMetrics.ccUsagePct}%`,
+                      backgroundColor: '#30D158',
+                    }}
+                  />
+                </div>
+                <div className="flex items-center justify-between text-[10px] text-white/65">
+                  <span>Terpakai</span>
+                  <span>Tersisa</span>
+                </div>
+              </div>
             </div>
-            <div className="flex items-center justify-between text-[10px] text-white/65">
-              <span>Aset + Piutang</span>
-              <span>Hutang & Kewajiban</span>
+
+            <div className="relative flex items-center justify-between gap-3 pt-2.5 mt-2.5 border-t border-white/15">
+              <p className="text-[11px] sm:text-xs text-white/80 truncate">
+                Total limit{' '}
+                <span className="text-white font-semibold tabular-nums">
+                  {fmt(heroMetrics.totalCcLimit)}
+                </span>
+                <span aria-hidden="true" className="mx-1.5 text-white/55">·</span>
+                Terpakai{' '}
+                <span className="text-[#FFD699] font-semibold tabular-nums">
+                  {fmt(heroMetrics.totalCcUsed)}
+                </span>
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setFinanceFilterKind('kewajiban');
+                  setActiveTab('keuangan');
+                }}
+                className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-white/90 hover:text-white whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <span>Detail</span>
+                <IOS27ChevronRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+
+          {/* Slide 4: Kalkulasi Utang */}
+          <div
+            className="w-full shrink-0 snap-center snap-always relative overflow-hidden rounded-[22px] border border-white/20 px-4 py-5 sm:px-6 sm:py-6 min-h-[178px] sm:min-h-[196px] flex flex-col justify-between"
+            style={{
+              background: 'linear-gradient(135deg, #7B1626 0%, #4E0C17 55%, #1D0409 100%)',
+            }}
+          >
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -top-20 -right-16 w-56 h-56 rounded-full bg-white/16 blur-3xl"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-black/45 via-transparent to-white/10"
+            />
+
+            <div className="relative flex items-center justify-between gap-4">
+              <div className="flex items-baseline gap-2 min-w-0">
+                <h2 className="text-base sm:text-lg font-semibold tracking-tight text-white truncate">
+                  Kalkulasi Utang
+                </h2>
+                <span aria-hidden="true" className="text-white/45 text-xs">·</span>
+                <p className="text-[11px] font-medium uppercase tracking-[0.1em] text-white/75 truncate tabular-nums">
+                  {heroMetrics.utangActiveCount} Pos Aktif
+                </p>
+              </div>
+
+              <span className="w-8 h-8 sm:w-9 sm:h-9 rounded-[22.5%] bg-white/15 flex items-center justify-center text-white shrink-0">
+                <IOS27ArrowUpRight className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />
+              </span>
+            </div>
+
+            <div className="relative flex flex-col lg:flex-row lg:items-end justify-between gap-3 pt-2.5">
+              <div className="min-w-0">
+                <p className="text-[11px] font-medium text-white/75">Total Utang &amp; Kewajiban</p>
+                <div className="flex items-center gap-2 flex-wrap mt-0.5">
+                  <div className="text-[24px] sm:text-[30px] font-semibold tracking-tight leading-none text-white tabular-nums break-words">
+                    {fmt(heroMetrics.totalUtangRemaining)}
+                  </div>
+                  {EyeToggleBtn}
+                </div>
+              </div>
+
+              <div className="w-full lg:w-[270px] shrink-0 space-y-1">
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className="text-white/75">Progres Pelunasan</span>
+                  <span className="text-white font-semibold tabular-nums">
+                    {heroMetrics.utangPaidPct}% Terbayar
+                  </span>
+                </div>
+                <div className="h-1.5 rounded-full bg-white/15 overflow-hidden flex">
+                  <div
+                    className="h-full transition-all duration-300"
+                    style={{ width: `${heroMetrics.utangPaidPct}%`, backgroundColor: '#30D158' }}
+                  />
+                  <div
+                    className="h-full transition-all duration-300"
+                    style={{ width: `${100 - heroMetrics.utangPaidPct}%`, backgroundColor: '#FF453A' }}
+                  />
+                </div>
+                <div className="flex items-center justify-between text-[10px] text-white/65">
+                  <span>Sudah Dibayar</span>
+                  <span>Sisa Tagihan</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="relative flex items-center justify-between gap-3 pt-2.5 mt-2.5 border-t border-white/15">
+              <p className="text-[11px] sm:text-xs text-white/80 truncate">
+                Cicilan &amp; pribadi{' '}
+                <span className="text-white font-semibold tabular-nums">
+                  {fmt(heroMetrics.totalUtangNonCc)}
+                </span>
+                <span aria-hidden="true" className="mx-1.5 text-white/55">·</span>
+                Kartu kredit{' '}
+                <span className="text-[#FFD1CE] font-semibold tabular-nums">
+                  {fmt(heroMetrics.totalCcUsed)}
+                </span>
+              </p>
+              <button
+                type="button"
+                onClick={() => openProfileSubView('kewajiban', 'beranda')}
+                className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-white/90 hover:text-white whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <span>Detail</span>
+                <IOS27ChevronRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+
+          {/* Slide 5: Kalkulasi Piutang */}
+          <div
+            className="w-full shrink-0 snap-center snap-always relative overflow-hidden rounded-[22px] border border-white/20 px-4 py-5 sm:px-6 sm:py-6 min-h-[178px] sm:min-h-[196px] flex flex-col justify-between"
+            style={{
+              background: 'linear-gradient(135deg, #0D5C43 0%, #073D2C 56%, #042118 100%)',
+            }}
+          >
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -top-20 -right-16 w-56 h-56 rounded-full bg-white/16 blur-3xl"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-black/45 via-transparent to-white/10"
+            />
+
+            <div className="relative flex items-center justify-between gap-4">
+              <div className="flex items-baseline gap-2 min-w-0">
+                <h2 className="text-base sm:text-lg font-semibold tracking-tight text-white truncate">
+                  Kalkulasi Piutang
+                </h2>
+                <span aria-hidden="true" className="text-white/45 text-xs">·</span>
+                <p className="text-[11px] font-medium uppercase tracking-[0.1em] text-white/75 truncate tabular-nums">
+                  {heroMetrics.piutangActiveCount} Tagihan
+                </p>
+              </div>
+
+              <span className="w-8 h-8 sm:w-9 sm:h-9 rounded-[22.5%] bg-white/15 flex items-center justify-center text-white shrink-0">
+                <IOS27ArrowDownLeft className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />
+              </span>
+            </div>
+
+            <div className="relative flex flex-col lg:flex-row lg:items-end justify-between gap-3 pt-2.5">
+              <div className="min-w-0">
+                <p className="text-[11px] font-medium text-white/75">Total Piutang Aktif</p>
+                <div className="flex items-center gap-2 flex-wrap mt-0.5">
+                  <div className="text-[24px] sm:text-[30px] font-semibold tracking-tight leading-none text-white tabular-nums break-words">
+                    {fmt(totalPiutang)}
+                  </div>
+                  {EyeToggleBtn}
+                </div>
+              </div>
+
+              <div className="w-full lg:w-[270px] shrink-0 space-y-1">
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className="text-white/75">Progres Diterima</span>
+                  <span className="text-white font-semibold tabular-nums">
+                    {heroMetrics.piutangCollectedPct}% Terkumpul
+                  </span>
+                </div>
+                <div className="h-1.5 rounded-full bg-white/15 overflow-hidden flex">
+                  <div
+                    className="h-full transition-all duration-300"
+                    style={{
+                      width: `${heroMetrics.piutangCollectedPct}%`,
+                      backgroundColor: '#30D158',
+                    }}
+                  />
+                  <div
+                    className="h-full transition-all duration-300"
+                    style={{
+                      width: `${100 - heroMetrics.piutangCollectedPct}%`,
+                      backgroundColor: '#64D2FF',
+                    }}
+                  />
+                </div>
+                <div className="flex items-center justify-between text-[10px] text-white/65">
+                  <span>Sudah Diterima</span>
+                  <span>Belum Masuk</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="relative flex items-center justify-between gap-3 pt-2.5 mt-2.5 border-t border-white/15">
+              <p className="text-[11px] sm:text-xs text-white/80 truncate">
+                Sudah diterima{' '}
+                <span className="text-white font-semibold tabular-nums">
+                  {fmt(heroMetrics.totalPiutangPaid)}
+                </span>
+                <span aria-hidden="true" className="mx-1.5 text-white/55">·</span>
+                Belum masuk{' '}
+                <span className="text-[#BCEBFF] font-semibold tabular-nums">{fmt(totalPiutang)}</span>
+              </p>
+              <button
+                type="button"
+                onClick={() => openProfileSubView('kewajiban', 'beranda')}
+                className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-white/90 hover:text-white whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <span>Detail</span>
+                <IOS27ChevronRight className="w-3.5 h-3.5" />
+              </button>
             </div>
           </div>
         </div>
 
-        {/* Bottom Footer Row matching Rekening card */}
-        <div className="relative flex items-center justify-between gap-3 pt-2.5 mt-2.5 border-t border-white/15">
-          <p className="text-[11px] sm:text-xs text-white/80 truncate">
-            Total aset{' '}
-            <span className="text-white font-semibold tabular-nums">{fmt(totalAset)}</span>
-            <span aria-hidden="true" className="mx-1.5 text-white/55">−</span>
-            kewajiban{' '}
-            <span className="text-[#FFD1CE] font-semibold tabular-nums">{fmt(totalKewajiban)}</span>
-          </p>
+        {/* Clean Carousel Navigation Dots & Arrows */}
+        <div className="flex items-center justify-between gap-3 px-1">
+          <button
+            type="button"
+            onClick={() => scrollToSlide(activeSlide - 1)}
+            disabled={activeSlide === 0}
+            aria-label="Kartu sebelumnya"
+            className="w-7 h-7 rounded-full flex items-center justify-center text-[#8E8E93] hover:text-[#F5F5F7] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] disabled:opacity-30 disabled:pointer-events-none transition-colors cursor-pointer shrink-0"
+          >
+            <IOS27ChevronRight className="w-3.5 h-3.5 rotate-180" />
+          </button>
+
+          <div className="flex items-center gap-1.5" role="tablist" aria-label="Pilih kartu ringkasan">
+            {HERO_SLIDE_LABELS.map((label, idx) => {
+              const isActive = idx === activeSlide;
+              return (
+                <button
+                  key={label}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  aria-label={`Lihat kartu ${label}`}
+                  title={label}
+                  onClick={() => scrollToSlide(idx)}
+                  className={`h-1.5 rounded-full transition-all duration-200 cursor-pointer ${
+                    isActive
+                      ? 'w-6 accent-bg'
+                      : 'w-1.5 bg-black/20 dark:bg-white/25 hover:bg-black/35 dark:hover:bg-white/45'
+                  }`}
+                />
+              );
+            })}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => scrollToSlide(activeSlide + 1)}
+            disabled={activeSlide === HERO_SLIDE_LABELS.length - 1}
+            aria-label="Kartu berikutnya"
+            className="w-7 h-7 rounded-full flex items-center justify-center text-[#8E8E93] hover:text-[#F5F5F7] hover:bg-black/[0.05] dark:hover:bg-white/[0.08] disabled:opacity-30 disabled:pointer-events-none transition-colors cursor-pointer shrink-0"
+          >
+            <IOS27ChevronRight className="w-3.5 h-3.5" />
+          </button>
         </div>
       </section>
 

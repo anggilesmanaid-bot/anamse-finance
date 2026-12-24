@@ -374,13 +374,29 @@ export function LoginScreen() {
   const [pinInput, setPinInput] = useState('');
   const [pinError, setPinError] = useState(false);
   const [pinMessage, setPinMessage] = useState('');
-  const [bioStatus, setBioStatus] = useState<'idle' | 'scanning' | 'error'>('idle');
+  const [bioStatus, setBioStatus] = useState<'idle' | 'scanning' | 'success' | 'error'>('idle');
   const [bioMessage, setBioMessage] = useState('');
   const [mascotPose, setMascotPose] = useState<MascotPose>('idle');
   const [signingInGoogle, setSigningInGoogle] = useState(false);
   const [isEditMode, setIsEditMode] = useState(false);
   const [selectedTarget, setSelectedTarget] = useState<EditableTargetId>('mascot');
   const [stageLayout, setStageLayout] = useState<LoginStageLayout>(() => loadSavedStageLayout());
+
+  const bioTimerRef = useRef<number | null>(null);
+  const bioUnlockTimerRef = useRef<number | null>(null);
+  const bioSessionIdRef = useRef(0);
+
+  const clearBioTimers = useCallback(() => {
+    bioSessionIdRef.current += 1;
+    if (bioTimerRef.current !== null) {
+      window.clearTimeout(bioTimerRef.current);
+      bioTimerRef.current = null;
+    }
+    if (bioUnlockTimerRef.current !== null) {
+      window.clearTimeout(bioUnlockTimerRef.current);
+      bioUnlockTimerRef.current = null;
+    }
+  }, []);
 
   const dragSessionRef = useRef<{
     target: EditableTargetId;
@@ -402,6 +418,7 @@ export function LoginScreen() {
 
   useEffect(() => {
     if (!loginScreenOpen) return;
+    clearBioTimers();
     setAuthPopup('none');
     setIsEditMode(false);
     setPinInput('');
@@ -411,9 +428,10 @@ export function LoginScreen() {
     setBioMessage('');
     document.body.style.overflow = 'hidden';
     return () => {
+      clearBioTimers();
       document.body.style.overflow = '';
     };
-  }, [loginScreenOpen]);
+  }, [loginScreenOpen, clearBioTimers]);
 
   // Subtle living character animation: periodic blinking and friendly wave (dark mode)
   useEffect(() => {
@@ -529,30 +547,51 @@ export function LoginScreen() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [loginScreenOpen, authPopup]);
 
+  const closeAuthPopup = useCallback(() => {
+    clearBioTimers();
+    setBioStatus('idle');
+    setBioMessage('');
+    setAuthPopup('none');
+  }, [clearBioTimers]);
+
   const runBiometricCheck = useCallback(
     async (kind: 'face' | 'touch') => {
+      clearBioTimers();
+      const sessionId = bioSessionIdRef.current;
       const label = kind === 'face' ? 'Face ID' : 'Touch ID';
       setBioStatus('scanning');
-      setBioMessage(`Memverifikasi ${label}...`);
+      setBioMessage(
+        kind === 'face' ? 'Memindai wajah Anda...' : 'Memindai sidik jari Anda...'
+      );
       const res = await authenticatePlatformBiometric(
         securityConfig.webAuthnCredentialId,
         label
       );
+      if (bioSessionIdRef.current !== sessionId) return;
       if (!res.ok) {
         setBioStatus('error');
         setBioMessage(res.message);
         return;
       }
-      setBioStatus('idle');
-      setBioMessage('');
-      setAuthPopup('none');
-      showToast(`Masuk dengan ${label} berhasil`, 'success');
-      closeLoginScreen();
+      bioTimerRef.current = window.setTimeout(() => {
+        if (bioSessionIdRef.current !== sessionId) return;
+        setBioStatus('success');
+        setBioMessage(`${label} Terverifikasi`);
+        bioUnlockTimerRef.current = window.setTimeout(() => {
+          if (bioSessionIdRef.current !== sessionId) return;
+          setBioStatus('idle');
+          setBioMessage('');
+          setAuthPopup('none');
+          showToast(`Masuk dengan ${label} berhasil`, 'success');
+          closeLoginScreen();
+        }, 420);
+      }, 780);
     },
-    [securityConfig.webAuthnCredentialId, showToast, closeLoginScreen]
+    [securityConfig.webAuthnCredentialId, clearBioTimers, showToast, closeLoginScreen]
   );
 
   const openBiometricPopup = (kind: 'face' | 'touch') => {
+    clearBioTimers();
     setPinInput('');
     setPinError(false);
     setPinMessage('');
@@ -561,6 +600,7 @@ export function LoginScreen() {
   };
 
   const openPinPopup = () => {
+    clearBioTimers();
     setPinInput('');
     setPinError(false);
     setPinMessage('');
@@ -720,7 +760,7 @@ export function LoginScreen() {
 
   return (
     <div
-      className={`fixed inset-0 z-[70] flex flex-col justify-between overflow-y-auto ios-backdrop-enter ${
+      className={`fixed inset-0 z-[70] h-dvh w-full flex flex-col justify-between overflow-x-hidden overflow-y-auto overscroll-contain ios-backdrop-enter ${
         isLight ? 'text-[#1C1416]' : 'text-white'
       }`}
       role="dialog"
@@ -759,7 +799,7 @@ export function LoginScreen() {
           onPointerUp={handleTargetPointerEnd}
           onPointerCancel={handleTargetPointerEnd}
           onWheel={(e) => handleTargetWheel('arch', e)}
-          className={`absolute top-0 left-1/2 w-[90%] max-w-[354px] h-[45%] min-h-[295px] max-h-[360px] rounded-b-[115px] overflow-hidden origin-top ${
+          className={`absolute top-0 left-1/2 w-[92%] max-w-[390px] sm:max-w-[460px] lg:max-w-[540px] h-[48dvh] min-h-[260px] max-h-[460px] rounded-b-[115px] sm:rounded-b-[140px] overflow-hidden origin-top ${
             isEditMode && selectedTarget === 'arch'
               ? `pointer-events-auto touch-none cursor-grab active:cursor-grabbing ring-2 ring-dashed z-20 ${
                   isLight ? 'ring-[#DD1922]/80' : 'ring-white/80'
@@ -807,8 +847,8 @@ export function LoginScreen() {
         />
       </div>
 
-      {/* Main Container */}
-      <div className="relative z-10 w-full max-w-[380px] mx-auto my-auto min-h-[min(100%,660px)] flex flex-col justify-between pl-[max(1.25rem,env(safe-area-inset-left,0px))] pr-[max(1.25rem,env(safe-area-inset-right,0px))] pt-[max(1rem,calc(env(safe-area-inset-top,0px)+0.625rem))] pb-[max(1.25rem,calc(env(safe-area-inset-bottom,0px)+0.75rem))]">
+      {/* Main Container: stretches edge-to-edge across the full device height & adapts cleanly across mobile, tablet, and desktop */}
+      <div className="relative z-10 w-full max-w-[460px] sm:max-w-[580px] md:max-w-[740px] lg:max-w-[920px] mx-auto min-h-full flex flex-col justify-between pl-[max(1.25rem,env(safe-area-inset-left,0px))] pr-[max(1.25rem,env(safe-area-inset-right,0px))] sm:px-8 lg:px-12 pt-[max(1rem,calc(env(safe-area-inset-top,0px)+0.625rem))] pb-[max(1.25rem,calc(env(safe-area-inset-bottom,0px)+0.75rem))]">
         {/* Top Bar: Theme Toggle + Edit Button on Left */}
         <header className="flex items-center justify-between shrink-0 relative z-30">
           <div className="flex items-center gap-2">
@@ -859,7 +899,7 @@ export function LoginScreen() {
 
         {/* Reference Asymmetric Hero Stage: Bold Left Copy + Badges & Right 3D Mascot */}
         <div
-          className={`relative w-full flex-1 flex items-center my-2 min-h-[300px] sm:min-h-[325px] ${
+          className={`relative w-full flex-1 flex items-center my-2 sm:my-4 min-h-[250px] sm:min-h-[340px] lg:min-h-[410px] ${
             isEditMode && selectedTarget === 'arch' ? 'pointer-events-none' : ''
           }`}
         >
@@ -870,7 +910,7 @@ export function LoginScreen() {
             onPointerUp={handleTargetPointerEnd}
             onPointerCancel={handleTargetPointerEnd}
             onWheel={(e) => handleTargetWheel('copy', e)}
-            className={`relative z-20 w-[60%] space-y-2.5 text-left pr-1 origin-left ${
+            className={`relative z-20 w-[60%] sm:w-[56%] lg:w-[52%] space-y-2.5 sm:space-y-3.5 text-left pr-1 origin-left ${
               isEditMode
                 ? `touch-none cursor-grab active:cursor-grabbing rounded-2xl p-2 -m-2 transition-shadow ${
                     selectedTarget === 'copy'
@@ -897,7 +937,7 @@ export function LoginScreen() {
               </span>
             )}
             <h1
-              className={`font-samsung-sharp text-[29px] sm:text-[33px] font-extrabold leading-[1.05] tracking-tight ${
+              className={`font-samsung-sharp text-[clamp(26px,7.2vw,33px)] sm:text-[clamp(34px,4.6vw,44px)] lg:text-[48px] font-extrabold leading-[1.05] tracking-tight ${
                 isLight
                   ? 'text-[#1C1416]'
                   : 'text-white drop-shadow-[0_3px_12px_rgba(75,4,10,0.38)]'
@@ -909,7 +949,7 @@ export function LoginScreen() {
             </h1>
 
             <p
-              className={`text-[11px] leading-[1.35] font-medium ${
+              className={`text-[11px] sm:text-xs lg:text-sm max-w-[34ch] leading-[1.4] font-medium ${
                 isLight
                   ? 'text-[#525866]'
                   : 'text-white/95 drop-shadow-[0_1px_5px_rgba(75,4,10,0.28)]'
@@ -955,7 +995,7 @@ export function LoginScreen() {
             onPointerUp={handleTargetPointerEnd}
             onPointerCancel={handleTargetPointerEnd}
             onWheel={(e) => handleTargetWheel('mascot', e)}
-            className={`z-10 absolute right-[-30px] sm:right-[-22px] bottom-[-22px] w-[242px] sm:w-[264px] h-[318px] sm:h-[342px] flex items-end justify-center ${
+            className={`z-10 absolute right-[-26px] sm:right-[-8px] lg:right-2 bottom-[-18px] sm:bottom-[-12px] w-[clamp(218px,58vw,272px)] sm:w-[clamp(270px,38vw,336px)] lg:w-[380px] h-[clamp(286px,40dvh,356px)] sm:h-[clamp(340px,45dvh,426px)] lg:h-[clamp(380px,50dvh,470px)] flex items-end justify-center ${
               isEditMode
                 ? `pointer-events-auto touch-none cursor-grab active:cursor-grabbing rounded-3xl ${
                     selectedTarget === 'mascot'
@@ -1117,10 +1157,10 @@ export function LoginScreen() {
           </div>
         </div>
 
-        {/* Bottom CTA Section (Original Button & Google Sign-In Layout Preserved) */}
-        <footer className="relative z-10 shrink-0 text-center space-y-3 mt-1">
+        {/* Bottom CTA Section */}
+        <footer className="relative z-10 w-full max-w-[420px] mx-auto shrink-0 text-center space-y-3 mt-1">
           <h2
-            className={`font-samsung-sharp text-[18px] sm:text-[19px] font-semibold leading-[1.26] tracking-tight px-2 ${
+            className={`font-samsung-sharp text-[clamp(17px,4.5vw,20px)] font-semibold leading-[1.26] tracking-tight px-2 ${
               isLight ? 'text-[#1C1416]' : 'text-white'
             }`}
           >
@@ -1131,7 +1171,7 @@ export function LoginScreen() {
             <button
               type="button"
               onClick={handlePrimaryLogin}
-              className={`w-full py-3 px-5 rounded-full font-bold text-[13.5px] tracking-tight transition-all hover:brightness-105 active:scale-[0.985] cursor-pointer flex items-center justify-center gap-2 ${
+              className={`w-full py-3.5 sm:py-3 px-5 rounded-full font-bold text-[14px] tracking-tight transition-all hover:brightness-105 active:scale-[0.985] cursor-pointer flex items-center justify-center gap-2 ${
                 isLight
                   ? 'shadow-[0_12px_26px_rgba(221,25,34,0.28)]'
                   : 'shadow-[0_10px_24px_rgba(0,0,0,0.25)]'
@@ -1476,67 +1516,95 @@ export function LoginScreen() {
         </div>
       )}
 
-      {/* Centered Biometric Verification Popup Overlay (Face ID / Touch ID) */}
+      {/* Centered Biometric Verification Popup Overlay (In-App Face ID / Touch ID) */}
       {(authPopup === 'face' || authPopup === 'touch') && (
         <div
           className="fixed inset-0 z-[75] flex items-center justify-center px-4 pt-[max(1rem,env(safe-area-inset-top,0px))] pb-[max(1rem,env(safe-area-inset-bottom,0px))] ios-modal-backdrop ios-backdrop-enter"
-          onClick={() => setAuthPopup('none')}
+          onClick={closeAuthPopup}
           role="dialog"
           aria-modal="true"
           aria-label={authPopup === 'face' ? 'Verifikasi Face ID' : 'Verifikasi Touch ID'}
         >
           <div
-            className="w-full max-w-[320px] rounded-[24px] ios-modal-surface p-5 space-y-4 ios-sheet-enter"
+            className="w-full max-w-[330px] rounded-[26px] ios-modal-surface p-5 space-y-4 ios-sheet-enter"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Popup Header */}
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0 flex-1">
                 <h2 className="text-base font-bold tracking-tight text-[#F5F5F7]">
-                  {authPopup === 'face' ? 'Verifikasi Face ID' : 'Verifikasi Touch ID'}
+                  {authPopup === 'face' ? 'Face ID' : 'Touch ID'}
                 </h2>
                 <p className="text-[11.5px] text-[#A1A1A6] mt-0.5 leading-relaxed">
                   {authPopup === 'face'
-                    ? 'Pindai wajah Anda untuk membuka aplikasi.'
-                    : 'Tempelkan sidik jari Anda untuk membuka aplikasi.'}
+                    ? 'Verifikasi wajah dalam aplikasi'
+                    : 'Verifikasi sidik jari dalam aplikasi'}
                 </p>
               </div>
               <button
                 type="button"
-                onClick={() => setAuthPopup('none')}
+                onClick={closeAuthPopup}
                 aria-label="Tutup verifikasi"
-                className="w-8 h-8 rounded-full bg-white/[0.08] hover:bg-white/[0.15] text-[#F5F5F7] flex items-center justify-center shrink-0 transition-all active:scale-90 cursor-pointer"
+                className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition-all active:scale-90 cursor-pointer ${
+                  isLight
+                    ? 'bg-black/[0.06] hover:bg-black/[0.12] text-[#1C1C1E]'
+                    : 'bg-white/[0.08] hover:bg-white/[0.15] text-[#F5F5F7]'
+                }`}
               >
                 <IOS27X className="w-3.5 h-3.5" />
               </button>
             </div>
 
-            <div className="flex flex-col items-center text-center py-2 space-y-4">
+            <div className="flex flex-col items-center text-center py-3 space-y-4">
               <button
                 type="button"
-                disabled={bioStatus === 'scanning'}
+                disabled={bioStatus === 'scanning' || bioStatus === 'success'}
                 onClick={() => void runBiometricCheck(authPopup)}
                 aria-label={
-                  authPopup === 'face' ? 'Pindai ulang Face ID' : 'Pindai ulang Touch ID'
+                  authPopup === 'face' ? 'Pindai Face ID' : 'Pindai Touch ID'
                 }
-                className={`relative w-20 h-20 rounded-full flex items-center justify-center transition-all active:scale-95 cursor-pointer ${
-                  bioStatus === 'scanning'
-                    ? 'bg-[#DD1922]/20 border border-[#FF4B55]/50 text-[#FF4B55] animate-pulse shadow-[0_0_28px_rgba(221,25,34,0.36)]'
-                    : bioStatus === 'error'
-                      ? 'bg-[#FF453A]/14 border border-[#FF453A]/45 text-[#FF453A]'
-                      : 'bg-[#DD1922]/16 border border-[#DD1922]/35 text-[#DD1922] hover:bg-[#DD1922]/24 shadow-[0_8px_24px_rgba(221,25,34,0.26)]'
+                className={`relative w-24 h-24 rounded-full flex items-center justify-center transition-all duration-300 active:scale-95 overflow-hidden ${
+                  bioStatus === 'success'
+                    ? 'bg-[#30D158]/20 border border-[#30D158]/55 text-[#30D158] shadow-[0_0_28px_rgba(48,209,88,0.34)]'
+                    : bioStatus === 'scanning'
+                      ? authPopup === 'face'
+                        ? 'bg-[#0A84FF]/14 border border-[#64D2FF]/50 text-[#0A84FF] shadow-[0_0_30px_rgba(10,132,255,0.28)]'
+                        : 'bg-[#DD1922]/16 border border-[#FF4B55]/50 text-[#DD1922] shadow-[0_0_30px_rgba(221,25,34,0.32)]'
+                      : bioStatus === 'error'
+                        ? 'bg-[#FF453A]/14 border border-[#FF453A]/45 text-[#FF453A] cursor-pointer'
+                        : 'bg-[#DD1922]/14 border border-[#DD1922]/35 text-[#DD1922] hover:bg-[#DD1922]/22 cursor-pointer'
                 }`}
               >
-                {authPopup === 'face' ? (
-                  <IOS27ScanFace className="w-10 h-10" />
+                {bioStatus === 'scanning' && (
+                  <span
+                    aria-hidden="true"
+                    className={`pointer-events-none absolute inset-1.5 rounded-full border animate-ping opacity-35 ${
+                      authPopup === 'face' ? 'border-[#64D2FF]' : 'border-[#FF4B55]'
+                    }`}
+                  />
+                )}
+                {bioStatus === 'scanning' && authPopup === 'face' && (
+                  <span
+                    aria-hidden="true"
+                    className="biometric-scan-beam pointer-events-none absolute inset-x-4 h-[2px] rounded-full bg-gradient-to-r from-transparent via-[#64D2FF] to-transparent"
+                  />
+                )}
+                {bioStatus === 'success' ? (
+                  <IOS27Check className="w-10 h-10 ios-check-pop" />
+                ) : authPopup === 'face' ? (
+                  <IOS27ScanFace className="w-11 h-11 relative z-10" />
                 ) : (
-                  <IOS27Fingerprint className="w-10 h-10" />
+                  <IOS27Fingerprint className="w-11 h-11 relative z-10" />
                 )}
               </button>
 
               <p
-                className={`text-[11.5px] leading-relaxed px-2 ${
-                  bioStatus === 'error' ? 'text-[#FF453A] font-medium' : 'text-[#A1A1A6]'
+                className={`text-xs leading-relaxed px-2 font-medium ${
+                  bioStatus === 'success'
+                    ? 'text-[#30D158]'
+                    : bioStatus === 'error'
+                      ? 'text-[#FF453A]'
+                      : 'text-[#A1A1A6]'
                 }`}
               >
                 {bioMessage ||
@@ -1554,7 +1622,7 @@ export function LoginScreen() {
                   </button>
                 )}
 
-                <div className="flex items-center justify-center gap-4 pt-1">
+                <div className="flex items-center justify-center gap-4 pt-1 flex-wrap">
                   {authPopup === 'face' && securityConfig.touchIdEnabled && (
                     <button
                       type="button"
@@ -1562,6 +1630,15 @@ export function LoginScreen() {
                       className="text-xs font-semibold text-[#A1A1A6] hover:text-[#F5F5F7] transition-colors cursor-pointer"
                     >
                       Gunakan Touch ID
+                    </button>
+                  )}
+                  {authPopup === 'touch' && securityConfig.faceIdEnabled && (
+                    <button
+                      type="button"
+                      onClick={() => openBiometricPopup('face')}
+                      className="text-xs font-semibold text-[#A1A1A6] hover:text-[#F5F5F7] transition-colors cursor-pointer"
+                    >
+                      Gunakan Face ID
                     </button>
                   )}
                   <button

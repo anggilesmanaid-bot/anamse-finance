@@ -119,7 +119,7 @@ export function AnggaranPanel({ initialTab = 'anggaran' }: { initialTab?: 'angga
                 required
                 value={limitAmount}
                 onValueChange={setLimitAmount}
-                placeholder="Batas bulanan (Rp. 0,00)"
+                placeholder="Batas bulanan (Rp. 0)"
                 className="apple-input w-full rounded-xl px-3.5 py-2.5 text-sm tabular-nums"
               />
             </div>

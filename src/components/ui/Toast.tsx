@@ -22,7 +22,7 @@ export function Toast() {
     <div key={toast.id} className="fixed top-safe-toast left-1/2 -translate-x-1/2 z-[80] px-4 w-full max-w-sm pointer-events-none">
       <div
         role="status"
-        className="pointer-events-auto apple-glass rounded-2xl px-4 py-3 flex items-center gap-3 shadow-2xl shadow-black/60 ios-toast-enter"
+        className="pointer-events-auto ios-toast-surface rounded-2xl px-4 py-3 flex items-center gap-3 ios-toast-enter"
       >
         <Icon className={`w-4 h-4 shrink-0 ${toneColor}`} />
         <span className="text-sm font-medium text-[#F5F5F7] flex-1 leading-snug">{toast.text}</span>

@@ -95,6 +95,10 @@
     font-size: 16px;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    touch-action: pan-x pan-y;
+    overscroll-behavior-y: contain;
     color-scheme: dark;
   }
 
@@ -103,6 +107,15 @@
     color: var(--text-primary);
     min-height: 100dvh;
     letter-spacing: 0.005em;
+    touch-action: pan-x pan-y;
+    overscroll-behavior-y: contain;
+  }
+
+  button,
+  [role="button"],
+  a,
+  summary {
+    touch-action: manipulation;
   }
 }
 
@@ -236,43 +249,59 @@ html.light .liquid-glass-active-pill {
 }
 
 .ios-modal-backdrop {
-  background-color: rgba(0, 0, 0, 0.52);
+  background-color: rgba(0, 0, 0, 0.62);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
 }
 
 html.light .ios-modal-backdrop {
-  background-color: rgba(0, 0, 0, 0.18);
+  background-color: rgba(0, 0, 0, 0.28);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
 }
 
 .ios-modal-surface {
-  background-color: rgba(20, 20, 22, 0.48);
+  background-color: rgba(24, 24, 27, 0.94);
   background-image: linear-gradient(
-    155deg,
-    rgba(255, 255, 255, 0.13) 0%,
-    rgba(255, 255, 255, 0.04) 48%,
-    rgba(255, 255, 255, 0.015) 100%
+    160deg,
+    rgba(42, 42, 46, 0.96) 0%,
+    rgba(26, 26, 29, 0.95) 55%,
+    rgba(20, 20, 23, 0.96) 100%
   );
-  backdrop-filter: blur(36px) saturate(165%);
-  -webkit-backdrop-filter: blur(36px) saturate(165%);
-  border: none;
-  box-shadow: 0 28px 64px rgba(0, 0, 0, 0.58);
+  backdrop-filter: blur(28px) saturate(140%);
+  -webkit-backdrop-filter: blur(28px) saturate(140%);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 28px 64px rgba(0, 0, 0, 0.68);
 }
 
 html.light .ios-modal-surface {
-  background-color: rgba(255, 255, 255, 0.48);
+  background-color: rgba(255, 255, 255, 0.94);
   background-image: linear-gradient(
-    155deg,
-    rgba(255, 255, 255, 0.74) 0%,
-    rgba(255, 255, 255, 0.38) 58%,
-    rgba(244, 244, 246, 0.28) 100%
+    160deg,
+    rgba(255, 255, 255, 0.98) 0%,
+    rgba(247, 247, 250, 0.95) 60%,
+    rgba(242, 242, 246, 0.94) 100%
   );
-  backdrop-filter: blur(36px) saturate(190%);
-  -webkit-backdrop-filter: blur(36px) saturate(190%);
-  border: none;
-  box-shadow: 0 24px 56px rgba(0, 0, 0, 0.14);
+  backdrop-filter: blur(28px) saturate(150%);
+  -webkit-backdrop-filter: blur(28px) saturate(150%);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  box-shadow: 0 24px 56px rgba(0, 0, 0, 0.16);
+}
+
+.ios-toast-surface {
+  background-color: rgba(28, 28, 32, 0.94);
+  backdrop-filter: blur(24px) saturate(145%);
+  -webkit-backdrop-filter: blur(24px) saturate(145%);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
+}
+
+html.light .ios-toast-surface {
+  background-color: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(24px) saturate(150%);
+  -webkit-backdrop-filter: blur(24px) saturate(150%);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.14);
 }
 
 .apple-input {
@@ -514,6 +543,55 @@ html.light .apple-input::placeholder {
   html.light .shadow-black\/60 { --tw-shadow-color: rgba(0, 0, 0, 0.12); }
   html.light .shadow-black\/50 { --tw-shadow-color: rgba(0, 0, 0, 0.1); }
   html.light .shadow-black\/40 { --tw-shadow-color: rgba(0, 0, 0, 0.1); }
+
+  /* Keep neutral boxes & dropdowns inside pop-ups crisp and not overly transparent */
+  .ios-modal-surface .bg-\[\#1C1C1E\]:not(option) {
+    background-color: rgba(34, 34, 38, 0.94);
+    background-image: none;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  }
+  .ios-modal-surface .bg-\[\#242426\] {
+    background-color: rgba(40, 40, 44, 0.94);
+  }
+  .ios-modal-surface .bg-\[\#242426\]\/80 {
+    background-color: rgba(40, 40, 44, 0.88);
+  }
+  .ios-modal-surface .bg-\[\#2C2C2E\] {
+    background-color: rgba(50, 50, 55, 0.94);
+  }
+  .ios-modal-surface .bg-\[\#2C2C2E\]\/80 {
+    background-color: rgba(50, 50, 55, 0.88);
+  }
+  .ios-modal-surface .bg-\[\#3A3A3C\] {
+    background-color: rgba(62, 62, 67, 0.92);
+  }
+
+  html.light .ios-modal-surface .bg-\[\#1C1C1E\]:not(option) {
+    background-color: rgba(242, 242, 247, 0.96);
+    background-image: none;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
+  }
+  html.light .ios-modal-surface .bg-\[\#242426\] {
+    background-color: rgba(242, 242, 247, 0.96);
+  }
+  html.light .ios-modal-surface .bg-\[\#242426\]\/80 {
+    background-color: rgba(242, 242, 247, 0.9);
+  }
+  html.light .ios-modal-surface .bg-\[\#2C2C2E\] {
+    background-color: rgba(229, 229, 234, 0.94);
+  }
+  html.light .ios-modal-surface .bg-\[\#2C2C2E\]\/80 {
+    background-color: rgba(229, 229, 234, 0.88);
+  }
+  html.light .ios-modal-surface .bg-\[\#3A3A3C\] {
+    background-color: rgba(216, 216, 222, 0.92);
+  }
+  html.light .ios-modal-surface .apple-input {
+    background-color: rgba(235, 235, 240, 0.92);
+  }
+  html.light .ios-modal-surface .apple-input:focus {
+    background-color: #FFFFFF;
+  }
 }
 
 .accent-bg {
@@ -855,5 +933,30 @@ button,
   transform-origin: center top;
   animation: splashWordmarkZoom 1.25s cubic-bezier(0.22, 1, 0.36, 1) 1.55s forwards;
   will-change: transform, opacity;
+}
+
+@keyframes biometricScanBeam {
+  0%, 100% {
+    transform: translateY(-20px);
+    opacity: 0.35;
+  }
+  50% {
+    transform: translateY(20px);
+    opacity: 0.95;
+  }
+}
+
+.biometric-scan-beam {
+  animation: biometricScanBeam 1.25s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+/* Prevent iOS Safari / standalone PWA auto-zoom when focusing form fields under 16px */
+@media (hover: none) and (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not(.text-lg):not(.text-xl):not(.text-2xl):not(.text-3xl),
+  select,
+  textarea {
+    font-size: 16px;
+  }
 }
 

@@ -241,6 +241,20 @@ export function composeNoteWithAccountType(cleanNote: string, accountType: strin
   return trimmedNote ? `${prefix} · ${trimmedNote}`.slice(0, 240) : prefix.slice(0, 240);
 }
 
+export const CREDIT_CARD_TYPES = [
+  'Kartu Kredit Visa',
+  'Kartu Kredit Mastercard',
+  'Kartu Kredit JCB',
+  'Kartu Kredit American Express',
+  'Kartu Kredit UnionPay',
+];
+
+export function isCreditCardAccount(acc: { kind: string; note?: string }): boolean {
+  if (acc.kind !== 'kewajiban') return false;
+  const { accountType } = parseAccountTypeFromNote(acc.note);
+  return /kartu kredit|credit card/i.test(accountType);
+}
+
 const ACCOUNT_TYPE_CARD_GRADIENTS: Record<string, string> = {
   // BNI (wondr / Taplus / Taplus Muda / Bisnis / Anak)
   'bni:taplus muda': 'linear-gradient(135deg, #0D3B44 0%, #006B74 44%, #F15A23 100%)',

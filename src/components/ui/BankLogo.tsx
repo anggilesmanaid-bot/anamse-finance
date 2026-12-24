@@ -643,11 +643,139 @@ export const BANK_PRESETS: BankPreset[] = [
     keywords: ['antam', 'logam mulia', 'emas', 'gold'],
     defaultColor: '#FF9F0A',
   },
+  // Credit Card Apps & Issuers
+  {
+    key: 'honest',
+    label: 'Honest Card',
+    institution: 'Honest',
+    shortMark: 'honest',
+    bg: '#6E006B',
+    text: '#FFFFFF',
+    accent: '#D946EF',
+    keywords: ['honest', 'honest card', 'honestbank'],
+    defaultColor: '#7C0A78',
+  },
+  {
+    key: 'yup',
+    label: 'Yup',
+    institution: 'Yup',
+    shortMark: 'Yup',
+    bg: '#F43F3F',
+    text: '#FFFFFF',
+    accent: '#FF857A',
+    keywords: ['yup', 'finture', 'yup card', 'yup visa'],
+    defaultColor: '#F43F3F',
+  },
+  {
+    key: 'skorcard',
+    label: 'Skorcard',
+    institution: 'Mayapada Skorcard',
+    shortMark: 'Skor',
+    bg: '#182022',
+    text: '#FFFFFF',
+    accent: '#34D399',
+    keywords: ['skorcard', 'skor card', 'mayapada skorcard'],
+    defaultColor: '#243033',
+  },
+  {
+    key: 'nex',
+    label: 'Nex Card',
+    institution: 'Nex Card',
+    shortMark: 'Nex',
+    bg: '#6D6FD8',
+    text: '#FFFFFF',
+    accent: '#7DD3CE',
+    keywords: ['nex', 'nex card', 'nexapp', 'nexaccount'],
+    defaultColor: '#6D6FD8',
+  },
+  {
+    key: 'paper',
+    label: 'Paper.id',
+    institution: 'Paper.id',
+    shortMark: 'Paper',
+    bg: '#2A93D5',
+    text: '#FFFFFF',
+    accent: '#A3E635',
+    keywords: ['paper', 'paper.id', 'paper horizon'],
+    defaultColor: '#2A93D5',
+  },
+  {
+    key: 'tokopedia',
+    label: 'Tokopedia Card',
+    institution: 'Tokopedia Card',
+    shortMark: 'Toko',
+    bg: '#42B549',
+    text: '#FFFFFF',
+    accent: '#86EFAC',
+    keywords: ['tokopedia', 'tokopedia card'],
+    defaultColor: '#42B549',
+  },
+  {
+    key: 'aeon',
+    label: 'AEON Credit Card',
+    institution: 'AEON Credit',
+    shortMark: 'AEON',
+    bg: '#A11B68',
+    text: '#FFFFFF',
+    accent: '#F472B6',
+    keywords: ['aeon', 'aeon fast', 'aeon credit'],
+    defaultColor: '#A11B68',
+  },
+  {
+    key: 'bankmayapada',
+    label: 'Bank Mayapada',
+    institution: 'Bank Mayapada',
+    shortMark: 'Mayapada',
+    bg: '#1565B8',
+    text: '#FFFFFF',
+    accent: '#FACC15',
+    keywords: ['mayapada', 'bank mayapada', 'mymayapada'],
+    defaultColor: '#1565B8',
+  },
+  {
+    key: 'mnc',
+    label: 'MNC Bank',
+    institution: 'MNC Bank',
+    shortMark: 'MNC',
+    bg: '#0E2444',
+    text: '#FFFFFF',
+    accent: '#D4A017',
+    keywords: ['mnc', 'mnc bank', 'motionbank', 'motion bank'],
+    defaultColor: '#1B3B6B',
+  },
 ];
 
+const CREDIT_CARD_APP_KEYS = [
+  'honest',
+  'yup',
+  'skorcard',
+  'nex',
+  'paper',
+  'tokopedia',
+  'aeon',
+];
+
+const CREDIT_CARD_ONLY_KEY_SET = new Set(CREDIT_CARD_APP_KEYS);
+const CREDIT_CARD_PRIORITY_KEY_SET = new Set([
+  ...CREDIT_CARD_APP_KEYS,
+  'bankmayapada',
+  'mnc',
+]);
+
 export const BANK_DROPDOWN_PRESETS: BankPreset[] = BANK_PRESETS.filter(
-  (p) => p.key !== 'antam'
+  (p) => p.key !== 'antam' && !CREDIT_CARD_ONLY_KEY_SET.has(p.key)
 );
+
+const CREDIT_CARD_EXCLUDED_KEYS = new Set(['tunai', 'antam', 'bibit', 'flip', 'wise', 'paypal']);
+
+export const CREDIT_CARD_ISSUER_PRESETS: BankPreset[] = [
+  ...['honest', 'yup', 'skorcard', 'nex', 'paper', 'tokopedia', 'aeon', 'bankmayapada', 'mnc']
+    .map((key) => BANK_PRESETS.find((p) => p.key === key))
+    .filter((p): p is BankPreset => Boolean(p)),
+  ...BANK_PRESETS.filter(
+    (p) => !CREDIT_CARD_PRIORITY_KEY_SET.has(p.key) && !CREDIT_CARD_EXCLUDED_KEYS.has(p.key)
+  ),
+];
 
 function matchesKeyword(haystack: string, kw: string): boolean {
   if (kw.length <= 3 && /^[a-z0-9]+$/.test(kw)) {
@@ -728,6 +856,15 @@ const BANK_CARD_GRADIENTS: Record<string, string> = {
   grabpay: 'linear-gradient(135deg, #00B14F 0%, #006B30 50%, #091A11 100%)',
   wise: 'linear-gradient(135deg, #3C7A00 0%, #1E4000 50%, #0B1607 100%)',
   paypal: 'linear-gradient(135deg, #0070BA 0%, #003087 50%, #091124 100%)',
+  honest: 'linear-gradient(135deg, #7C0A78 0%, #4E054C 52%, #1C051C 100%)',
+  yup: 'linear-gradient(135deg, #FF5555 0%, #C8232C 52%, #24080A 100%)',
+  skorcard: 'linear-gradient(135deg, #2B3438 0%, #161C1E 54%, #0B0E10 100%)',
+  nex: 'linear-gradient(135deg, #56B8B3 0%, #6D6FD8 52%, #282356 100%)',
+  paper: 'linear-gradient(135deg, #2A93D5 0%, #145D94 52%, #0B1D2E 100%)',
+  tokopedia: 'linear-gradient(135deg, #42B549 0%, #1D6E2A 52%, #0B1B0D 100%)',
+  aeon: 'linear-gradient(135deg, #B91D73 0%, #731048 52%, #210716 100%)',
+  bankmayapada: 'linear-gradient(135deg, #1E73BE 0%, #0F4378 52%, #0B1624 100%)',
+  mnc: 'linear-gradient(135deg, #1B3B6B 0%, #0E203D 52%, #0A111C 100%)',
 };
 
 export function getBankCardBackground(
@@ -808,6 +945,15 @@ const ICON_FRAME_GRADIENTS: Record<string, [string, string]> = {
   grabpay: ['#16CF68', '#008C3E'],
   wise: ['#479400', '#214A00'],
   paypal: ['#1B82D8', '#003087'],
+  honest: ['#8B1287', '#550652'],
+  yup: ['#FF5E5E', '#D1262F'],
+  skorcard: ['#2B3438', '#141A1C'],
+  nex: ['#66C7C2', '#7068D6'],
+  paper: ['#38A3E8', '#1C6DA8'],
+  tokopedia: ['#4BC252', '#268C32'],
+  aeon: ['#C92480', '#821351'],
+  bankmayapada: ['#2680D4', '#0F4B88'],
+  mnc: ['#264C86', '#0E2444'],
 };
 
 function IOS27IconFrame({
@@ -894,6 +1040,15 @@ const MBANKING_APP_ICON_KEYS = new Set([
   'superbank',
   'uob',
   'wise',
+  'honest',
+  'yup',
+  'skorcard',
+  'nex',
+  'paper',
+  'tokopedia',
+  'aeon',
+  'bankmayapada',
+  'mnc',
 ]);
 
 export function BankLogo({
@@ -948,6 +1103,25 @@ export function BankLogo({
             ? '0 1px 2px rgba(0, 0, 0, 0.16)'
             : '0 2px 6px rgba(0, 0, 0, 0.2)',
         }}
+        aria-label={preset.label}
+        title={preset.label}
+      >
+        <img
+          src={appIconSrc}
+          alt={preset.label}
+          className="w-full h-full object-cover select-none pointer-events-none"
+          loading="lazy"
+        />
+      </span>
+    );
+  }
+
+  if (isCard && preset && CREDIT_CARD_PRIORITY_KEY_SET.has(preset.key)) {
+    const appIconSrc = `/assets/mbanking/${preset.key}.png`;
+    return (
+      <span
+        className="relative overflow-hidden inline-flex items-center justify-center shrink-0 w-10 h-10 sm:w-11 sm:h-11 bg-white ring-1 ring-white/25 shadow-md"
+        style={{ borderRadius: '22.5%' }}
         aria-label={preset.label}
         title={preset.label}
       >

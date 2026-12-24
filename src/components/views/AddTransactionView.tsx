@@ -408,7 +408,7 @@ export function AddTransactionModal() {
                   required
                   value={convertAmount}
                   onValueChange={setConvertAmount}
-                  placeholder="Rp. 0,00"
+                  placeholder="Rp. 0"
                   className="w-full bg-transparent text-2xl sm:text-3xl font-semibold tracking-tight text-[#F5F5F7] placeholder:text-[#8E8E93] tabular-nums focus:outline-none"
                 />
               </div>
@@ -573,7 +573,7 @@ export function AddTransactionModal() {
                   required
                   value={amount}
                   onValueChange={setAmount}
-                  placeholder="Rp. 0,00"
+                  placeholder="Rp. 0"
                   className="w-full bg-transparent text-2xl sm:text-3xl font-semibold tracking-tight text-[#F5F5F7] placeholder:text-[#8E8E93] tabular-nums focus:outline-none"
                 />
               </div>

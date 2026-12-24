@@ -105,7 +105,7 @@ export function HutangPiutangPanel() {
             required
             value={amount}
             onValueChange={setAmount}
-            placeholder="Jumlah total (Rp. 0,00)"
+            placeholder="Jumlah total (Rp. 0)"
             className="apple-input w-full rounded-xl px-3.5 py-2 text-sm tabular-nums"
           />
         </div>
