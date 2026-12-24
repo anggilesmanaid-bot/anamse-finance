@@ -9,7 +9,8 @@ import {
 } from '../ui/IOS27Icon';
 import { useFinance } from '../../context/FinanceContext';
 import { formatCurrency, formatDateID, todayISO } from '../../lib/format';
-import { FIELD_LIMITS, type AddTransactionMode, type FinanceAccount } from '../../types/finance';
+import { parseAccountTypeFromNote } from '../../data/bankAccountTypes';
+import { FIELD_LIMITS, type AddTransactionMode, type CurrencyCode, type FinanceAccount } from '../../types/finance';
 import { CategoryIcon } from '../ui/CategoryIcon';
 import { CurrencyInput } from '../ui/CurrencyInput';
 import { Modal } from '../ui/Modal';
@@ -18,7 +19,18 @@ import {
   type TransactionReceiptData,
 } from '../ui/TransactionReceiptModal';
 
-const QUICK_AMOUNTS = [25000, 50000, 100000, 250000, 500000, 1000000];
+const CURRENCY_DENOMINATIONS: Record<CurrencyCode, number[]> = {
+  IDR: [2000, 5000, 10000, 20000, 50000, 100000],
+  USD: [1, 5, 10, 20, 50, 100],
+  SGD: [2, 5, 10, 20, 50, 100],
+};
+
+function formatQuickAmountLabel(val: number, currency: CurrencyCode): string {
+  if (currency === 'USD') return `+$${val}`;
+  if (currency === 'SGD') return `+S$${val}`;
+  return `+Rp ${val.toLocaleString('id-ID')}`;
+}
+
 const QUICK_CONVERT_AMOUNTS = [50000, 100000, 250000, 500000, 1000000];
 
 function isCashAccount(acc: FinanceAccount): boolean {
@@ -26,6 +38,29 @@ function isCashAccount(acc: FinanceAccount): boolean {
     (acc.kind === 'rekening' || acc.kind === 'tabungan') &&
     /(tunai|cash|dompet tunai|uang tunai)/i.test(`${acc.name} ${acc.institution}`)
   );
+}
+
+function getAccountTypeLabel(acc: FinanceAccount): string {
+  const { accountType } = parseAccountTypeFromNote(acc.note);
+  const inst = (acc.institution || '').trim();
+  const name = (acc.name || '').trim();
+
+  if (isCashAccount(acc)) {
+    if (accountType) return `Tunai · ${accountType}`;
+    return name || 'Tunai';
+  }
+
+  if (accountType) {
+    if (inst && !accountType.toLowerCase().includes(inst.toLowerCase())) {
+      return `${inst} · ${accountType}`;
+    }
+    return accountType;
+  }
+
+  if (inst && name && name.toLowerCase() !== inst.toLowerCase()) {
+    return `${inst} · ${name}`;
+  }
+  return inst || name || 'Rekening';
 }
 
 export function AddTransactionModal() {
@@ -46,7 +81,7 @@ export function AddTransactionModal() {
   const [amount, setAmount] = useState('');
   const [title, setTitle] = useState('');
   const [categoryName, setCategoryName] = useState('');
-  const [accountName, setAccountName] = useState('');
+  const [selectedAccountId, setSelectedAccountId] = useState('');
   const [date, setDate] = useState(todayISO());
   const [note, setNote] = useState('');
   const [updateBalance, setUpdateBalance] = useState(true);
@@ -97,10 +132,11 @@ export function AddTransactionModal() {
     filteredCats.find((c) => c.name === categoryName)?.name ||
     filteredCats[0]?.name ||
     (txType === 'pemasukan' ? 'Pemasukan' : 'Lainnya');
-  const selectedAcc =
-    txSourceAccounts.find((a) => a.name === accountName)?.name ||
-    txSourceAccounts[0]?.name ||
-    '';
+  const selectedAccObj =
+    txSourceAccounts.find((a) => a.id === selectedAccountId) ||
+    txSourceAccounts[0] ||
+    null;
+  const selectedAccLabel = selectedAccObj ? getAccountTypeLabel(selectedAccObj) : '';
   const selectedMember = members[0]?.name || profile.displayName;
 
   const selectedBank =
@@ -144,9 +180,8 @@ export function AddTransactionModal() {
     try {
       const cleanTitle = title.trim();
       const cleanNote = note.trim();
-      const matchedAcc = updateBalance
-        ? accounts.find((a) => a.name === selectedAcc && a.kind !== 'kewajiban')
-        : undefined;
+      const matchedAcc = updateBalance && selectedAccObj ? selectedAccObj : undefined;
+      const accountLabel = selectedAccLabel.slice(0, FIELD_LIMITS.accountName);
 
       const ok = await saveTransaction(
         {
@@ -154,13 +189,14 @@ export function AddTransactionModal() {
           title: cleanTitle,
           amount: numAmount,
           categoryName: selectedCat,
-          accountName: selectedAcc,
+          accountName: accountLabel,
           memberName: selectedMember,
           date,
           note: cleanNote,
         },
         undefined,
-        updateBalance
+        updateBalance,
+        selectedAccObj?.id
       );
 
       if (ok) {
@@ -181,10 +217,10 @@ export function AddTransactionModal() {
           title: cleanTitle,
           amount: numAmount,
           categoryName: selectedCat,
-          accountName: selectedAcc || undefined,
+          accountName: accountLabel || undefined,
           dateISO: date,
           note: cleanNote || undefined,
-          updatedAccountLabel: matchedAcc ? `Saldo ${matchedAcc.name}` : undefined,
+          updatedAccountLabel: matchedAcc ? `Saldo ${accountLabel}` : undefined,
           updatedAccountBalance: nextBalance,
         });
       }
@@ -542,14 +578,14 @@ export function AddTransactionModal() {
                 />
               </div>
               <div className="flex items-center gap-1.5 flex-wrap">
-                {QUICK_AMOUNTS.map((val) => (
+                {(CURRENCY_DENOMINATIONS[profile.currency] || CURRENCY_DENOMINATIONS.IDR).map((val) => (
                   <button
                     key={val}
                     type="button"
                     onClick={() => handleAddQuick(val)}
-                    className="px-2.5 py-1 rounded-lg bg-white/[0.08] hover:bg-white/[0.15] text-[11px] font-medium text-[#F5F5F7] tabular-nums transition-colors cursor-pointer"
+                    className="px-2.5 py-1 rounded-lg bg-white/[0.08] hover:bg-white/[0.15] text-[11px] font-medium text-[#F5F5F7] tabular-nums whitespace-nowrap transition-colors cursor-pointer"
                   >
-                    +{val >= 1000000 ? `${val / 1000000}jt` : `${val / 1000}rb`}
+                    {formatQuickAmountLabel(val, profile.currency)}
                   </button>
                 ))}
               </div>
@@ -613,20 +649,20 @@ export function AddTransactionModal() {
 
             <div>
               <label htmlFor="tx-acc" className="block text-xs font-medium text-[#A1A1A6] mb-1.5">
-                Rekening / Sumber Dana
+                Jenis Rekening
               </label>
               <select
                 id="tx-acc"
-                value={selectedAcc}
-                onChange={(e) => setAccountName(e.target.value)}
+                value={selectedAccObj?.id || ''}
+                onChange={(e) => setSelectedAccountId(e.target.value)}
                 className="apple-input w-full rounded-xl px-3.5 py-2.5 text-sm"
               >
                 {txSourceAccounts.length === 0 && (
-                  <option value="">Tidak ada akun tunai / rekening</option>
+                  <option value="">Tidak ada jenis rekening tersedia</option>
                 )}
                 {txSourceAccounts.map((a) => (
-                  <option key={a.id} value={a.name} className="bg-[#1C1C1E]">
-                    {a.name}
+                  <option key={a.id} value={a.id} className="bg-[#1C1C1E]">
+                    {getAccountTypeLabel(a)}
                   </option>
                 ))}
               </select>
@@ -664,7 +700,7 @@ export function AddTransactionModal() {
             </div>
 
             {/* Toggle auto update account balance */}
-            {txSourceAccounts.some((a) => a.name === selectedAcc) && (
+            {Boolean(selectedAccObj) && (
               <button
                 type="button"
                 onClick={() => setUpdateBalance((v) => !v)}
@@ -675,7 +711,7 @@ export function AddTransactionModal() {
                     Sesuaikan saldo rekening otomatis
                   </p>
                   <p className="text-[11px] text-[#8E8E93] mt-0.5">
-                    Saldo {selectedAcc} akan langsung berubah saat disimpan.
+                    Saldo {selectedAccLabel} akan langsung berubah saat disimpan.
                   </p>
                 </div>
                 <span

@@ -152,7 +152,7 @@ interface FinanceContextValue {
   saveDebt: (payload: Omit<DebtItem, 'id' | 'ownerId'>, existingId?: string) => Promise<void>;
   recordDebtPayment: (debt: DebtItem, addAmount: number) => Promise<void>;
   deleteDebt: (id: string) => Promise<void>;
-  saveTransaction: (payload: Omit<TransactionItem, 'id' | 'ownerId'>, existingId?: string, updateAccountBalance?: boolean) => Promise<boolean>;
+  saveTransaction: (payload: Omit<TransactionItem, 'id' | 'ownerId'>, existingId?: string, updateAccountBalance?: boolean, targetAccountId?: string) => Promise<boolean>;
   deleteTransaction: (id: string) => Promise<void>;
   saveCategory: (payload: Omit<CategoryItem, 'id' | 'ownerId'>, existingId?: string) => Promise<void>;
   deleteCategory: (id: string) => Promise<void>;
@@ -1577,7 +1577,8 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
     async (
       payload: Omit<TransactionItem, 'id' | 'ownerId'>,
       existingId?: string,
-      updateAccountBalance = false
+      updateAccountBalance = false,
+      targetAccountId?: string
     ): Promise<boolean> => {
       const clean = {
         type: payload.type,
@@ -1592,7 +1593,10 @@ export function FinanceProvider({ children }: { children: React.ReactNode }) {
       const id = existingId || sanitizeIdSegment('tx');
       const matchedAccount =
         !existingId && updateAccountBalance
-          ? accounts.find((a) => a.name === clean.accountName && a.kind !== 'kewajiban')
+          ? (targetAccountId
+              ? accounts.find((a) => a.id === targetAccountId && a.kind !== 'kewajiban')
+              : undefined) ||
+            accounts.find((a) => a.name === clean.accountName && a.kind !== 'kewajiban')
           : undefined;
 
       if (!uid) {
